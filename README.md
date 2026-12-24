@@ -1,10 +1,10 @@
-# LearnFlow 1.0 · Phase 1
+# LearnFlow 1.1 · StudyMate (Phase 2)
 
 Jean Michel Mujyambere
 
 LearnFlow is a learning platform built with Python 3.12, Flask 3, Jinja, CSS and browser JavaScript. One account covers course enrollment, lessons, discussions, reviews and certificates. The default local database is SQLite. The production configuration targets Neon PostgreSQL and the Fly app `michel-learnflow`.
 
-[Desktop catalog](docs/catalog.png) · [Mobile catalog](docs/mobile.png) · [SQLite results](docs/sqlite.txt) · [PostgreSQL results](docs/postgresql.txt)
+[Desktop catalog](docs/catalog.png) · [Mobile catalog](docs/mobile.png) · [SQLite results](docs/sqlite.txt) · [PostgreSQL results](docs/postgresql.txt) · [Browser results](docs/browser.txt)
 
 ## First run
 
@@ -35,9 +35,30 @@ unset DEMO_PASSWORD
 | instructor@learnflow.demo | Open Builder, save a new course, add a module and lesson, and submit for approval. |
 | admin@learnflow.demo | Open Admin, preview the pending course, approve it and inspect the audit log. |
 
-Visitors can browse published courses, search lesson titles and verify certificates. Ctrl+K or Cmd+K opens search. StudyMate and PyJudge are marked as upcoming. Phase 1 includes Python lab labels and a shared text and AST similarity engine. It does not execute student code.
+Visitors can browse published courses, search lesson titles and verify certificates. Ctrl+K or Cmd+K opens search. Signed-in users can open StudyMate from search or the main menu. PyJudge is planned for Phase 3. LearnFlow includes Python lab labels and a shared text and AST similarity engine. It does not execute student code.
 
 ![LearnFlow catalog](docs/catalog.png)
+
+## StudyMate
+
+Open `/study` after signing in. The five tabs share the same session, search, language, theme and course permissions. Migrations run at startup. Make an encrypted backup before upgrading. An older Phase 1 backup restores with empty study tables.
+
+[Flashcards on desktop](docs/study-cards.png) · [Notebook on mobile](docs/study-notes-mobile.png)
+
+| Tab | How to use it |
+| --- | --- |
+| Flashcards (`/study/cards`) | Review 24 Russian and English pairs in two starter decks. Search words and synonyms in the bundled dictionary. Open a course to link a new private deck. Each review updates that learner's interval and ease using an SM-2 variant. |
+| Notebook (`/study/notes`) | Choose a PNG, JPEG or WebP up to 12 MB. OpenCV finds the page outline when possible, corrects perspective and enhances contrast. Tesseract reads English and Russian together. Edit the text before saving. Concurrent edits are checked by revision. |
+| Writing (`/study/writing`) | Open a saved note or paste text. TF-IDF ranks unique sentences and keeps up to five in reading order. Short inputs may yield fewer than three. Save the generated fill-in-the-blank prompts as a deck. |
+| Practice (`/study/practice`) | Review course questions or build a personal topic. Answer three trivia questions in 60 seconds. Type in English or Russian to see correct characters per five-letter word per minute, accuracy and frequent errors. |
+| Grades (`/study/gpa`) | Enter each subject, grade and credits. Set a target and remaining credits to see the average needed. Save semesters separately by scale. |
+
+Similarity compares your draft with pasted references, the chosen published course you own or attend, and your last 30 saved drafts. Save a draft for comparison only by opting in. The engine ranks sources by cosine similarity and highlights matching word triples. The originality estimate counts unmatched words, counting overlapping matches once. It cannot prove authorship or check the public web.
+
+US grades use 0 to 4, Russian grades use 2 to 5 and percentages use 0 to 100. ECTS calculations use illustrative percentage values A 95, B 85, C 75, D 65, E 55, FX 45 and F 0. Check the rules at your university before relying on a conversion.
+
+Photos and microphone audio stay on the device. OCR assets load from this app on demand. See `static/vendor/LICENSES.txt` for versions. Use HTTPS or localhost. Pronunciation needs an installed English (US) or Russian voice. Dictation requires a browser that supports local speech recognition and an installed language pack. When those are missing, type or paste text into the same editor. Saving sends the note text and title to the server.
+
 
 ## Application structure
 
@@ -45,6 +66,7 @@ Visitors can browse published courses, search lesson titles and verify certifica
 |---|---|
 | app.py, core_store.py, sso.py | Sessions, login, account roles, TOTP, optional identity providers, CLI commands and request protection |
 | db.py, store.py | Startup schema and indexes, transactions, backend selection and mixin order |
+| study_store.py, study_views.py | Study records, review scheduling, summaries, practice and grade planning |
 | lms_store.py, lms_views.py | Course authoring and approval state, access, quiz checks, Q&A and progress |
 | admin_store.py, admin_views.py | Settings, moderation, redacted table downloads, activity records and encrypted snapshots |
 | certificates.py, world.py, i18n.py | PDF generation, verification QR, localized dates and progress, six language catalogs |
@@ -60,7 +82,7 @@ Set a stable, random SECRET_KEY with at least 32 characters. Back it up separate
 
 Five consecutive failed password or authenticator attempts lock the account for 15 minutes. Sessions expire after an hour. TOTP enrollment and account changes revoke affected sessions. To enroll, copy the key shown in Profile into an authenticator and submit the current code. Use a fresh code on the next sign-in.
 
-The admin database viewer displays up to 150 rows. CSV export includes the entire selected table with sensitive fields masked. Backups are encrypted JSON envelopes. They contain account data, media, course records and audit history. Sessions and temporary rate counters are excluded. Restore requires the original secret and an active admin present in the snapshot. Test a restore on a separate database first. Restore replaces application data in a transaction and clears sessions. The default restore request limit is 128 MiB. Set RESTORE_LIMIT_MB before importing a larger file and allow enough memory for decoding.
+The admin database viewer displays up to 150 rows. CSV export includes the entire selected table with sensitive fields masked. Backups are encrypted JSON envelopes. They contain account data, media, course records, private study records and audit history. Sessions and temporary rate counters are excluded. Restore requires the original secret and an active admin present in the snapshot. Test a restore on a separate database first. Restore replaces application data in a transaction and clears sessions. The default restore request limit is 128 MiB. Set RESTORE_LIMIT_MB before importing a larger file and allow enough memory for decoding.
 
 ## Optional identity providers
 
@@ -84,6 +106,8 @@ python -m unittest discover -s tests -v
 TEST_DATABASE_URL='postgresql://localhost/learnflow_test' python -m unittest discover -s tests -v
 ```
 
+The suite includes 27 platform tests and 23 StudyMate tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation and Russian typing.
+
 Use a disposable PostgreSQL database with permission to create schemas and a direct connection. Each test creates and removes its own schema. The suite checks both successful and rejected workflows, including concurrent completions, foreign course edits, expired sessions, untrusted uploads, wrong quiz answers and invalid backup files.
 
 For browser QA, install Playwright, Chromium and axe-core separately. Pass the location of axe.min.js. A second argument can specify an existing directory for screenshots. Use disposable data only because the Profile screenshot shows a temporary authenticator key.
@@ -92,13 +116,14 @@ For browser QA, install Playwright, Chromium and axe-core separately. Pass the l
 python -m pip install playwright pyflakes bandit
 python -m playwright install chromium
 npm install --prefix .venv/qa axe-core@4.10.2
+python tools/ocr_check.py
 python tools/release_check.py .venv/qa/node_modules/axe-core/axe.min.js
 python -m pyflakes *.py tests/*.py tools/*.py
 python -m bandit -q *.py
 ```
 
-The browser script checks 14 role-specific views across six languages in light mode at 1200 by 1130 and dark mode at 390 by 844. It runs axe on the English pages in both configurations. Automated checks cannot establish full WCAG compliance. Admin SQL uses a fixed table allowlist. Two Bandit B608 exceptions mark the allowlisted table names for read and restore.
+The browser script checks 19 role-specific views across six languages in light mode at 1200 by 1130 and dark mode at 390 by 844. It runs axe on the English pages in both configurations. Automated checks cannot establish full WCAG compliance. Admin SQL uses a fixed table allowlist. Two Bandit B608 exceptions mark the allowlisted table names for read and restore.
 
 ## Deployment preparation
 
-The Dockerfile starts two Gunicorn workers under an unprivileged user. The Fly configuration forces HTTPS and checks /healthz. Provision the app name and a Neon database before deployment. Configure DATABASE_URL with TLS, SECRET_KEY, and optional provider secrets in Fly secrets. The Fly configuration sets PUBLIC_URL to https://michel-learnflow.fly.dev. Use `flyctl deploy` from this folder, then run `flyctl ssh console -C 'python -m flask --app app create-admin'` for initial setup. Confirm that /healthz returns version 1.0. No production credentials are included.
+The Dockerfile starts two Gunicorn workers under an unprivileged user. The Fly configuration forces HTTPS and checks /healthz. Provision the app name and a Neon database before deployment. Configure DATABASE_URL with TLS, SECRET_KEY, and optional provider secrets in Fly secrets. The Fly configuration sets PUBLIC_URL to https://michel-learnflow.fly.dev. Use `flyctl deploy` from this folder, then run `flyctl ssh console -C 'python -m flask --app app create-admin'` for initial setup. Confirm that /healthz returns version 1.1. No production credentials are included.

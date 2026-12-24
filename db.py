@@ -28,6 +28,36 @@ CREATE TABLE IF NOT EXISTS reviews (uid TEXT NOT NULL,cid TEXT NOT NULL,rating I
 CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY,actor TEXT NOT NULL,event TEXT NOT NULL,target TEXT NOT NULL,created BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES users,expires BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS limits (bucket TEXT PRIMARY KEY,hits INTEGER NOT NULL,expires BIGINT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS decks (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, title TEXT NOT NULL,
+ cid TEXT REFERENCES courses, UNIQUE(uid,title));
+CREATE TABLE IF NOT EXISTS cards (
+ id TEXT PRIMARY KEY, deck TEXT NOT NULL REFERENCES decks,
+ front TEXT NOT NULL, back TEXT NOT NULL, UNIQUE(deck,front,back));
+CREATE TABLE IF NOT EXISTS study_reviews (
+ uid TEXT NOT NULL REFERENCES users, card TEXT NOT NULL, due BIGINT NOT NULL,
+ repetitions INTEGER NOT NULL, days INTEGER NOT NULL, ease INTEGER NOT NULL,
+ PRIMARY KEY (uid,card));
+CREATE TABLE IF NOT EXISTS notes (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, title TEXT NOT NULL,
+ body TEXT NOT NULL, updated BIGINT NOT NULL, revision INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS essays (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, body TEXT NOT NULL,
+ created BIGINT NOT NULL, digest TEXT NOT NULL, UNIQUE(uid,digest));
+CREATE TABLE IF NOT EXISTS questions (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, topic TEXT NOT NULL,
+ question TEXT NOT NULL, answer TEXT NOT NULL, UNIQUE(uid,topic,question));
+CREATE TABLE IF NOT EXISTS attempts (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, mode TEXT NOT NULL,
+ payload TEXT NOT NULL, started BIGINT NOT NULL, finished BIGINT, result TEXT);
+CREATE TABLE IF NOT EXISTS semesters (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, title TEXT NOT NULL,
+ scale TEXT NOT NULL, grades TEXT NOT NULL, created BIGINT NOT NULL, UNIQUE(uid,title,scale));
+CREATE INDEX IF NOT EXISTS notes_owner ON notes(uid,updated);
+CREATE INDEX IF NOT EXISTS essays_owner ON essays(uid,created);
+CREATE INDEX IF NOT EXISTS attempts_owner ON attempts(uid,started);
+CREATE INDEX IF NOT EXISTS semesters_owner ON semesters(uid,created);
 CREATE INDEX IF NOT EXISTS course_state ON courses(state,created);
 CREATE INDEX IF NOT EXISTS module_order ON modules(cid,pos);
 CREATE INDEX IF NOT EXISTS lesson_order ON lessons(mid,pos);
@@ -35,7 +65,7 @@ CREATE INDEX IF NOT EXISTS thread_order ON posts(lid,created);
 CREATE INDEX IF NOT EXISTS review_course ON reviews(cid);
 CREATE INDEX IF NOT EXISTS lf_session_user ON sessions(uid);
 """
-TABLES = "settings users identities courses modules lessons files enrollments completions certificates posts reviews audit".split()
+BASE_TABLES = "settings users identities courses modules lessons files enrollments completions certificates posts reviews audit".split()
 
 
 def key():
@@ -44,6 +74,12 @@ def key():
 
 def now():
     return int(time.time())
+
+
+STUDY_TABLES = (
+    "decks cards study_reviews notes essays questions attempts semesters".split()
+)
+TABLES = BASE_TABLES + STUDY_TABLES
 
 
 class Missing(Exception):

@@ -4,6 +4,7 @@
 <section class="panel intro"><span class="badge">{{t(c.level)}} · {{langs[c.language]}}</span><h1 translate="no">{{c.title}}</h1>
 <p translate="no">{{c.summary}}</p>
 {% if enrolled %}
+<div class="row"><a href="/study/cards?cid={{c.id}}#new">{{t('New deck')}}</a><a href="/study/practice?cid={{c.id}}">{{t('Practice')}}</a></div>
 <div id="resume" class="row"><progress value="{{done}}" max="{{lessons|length}}" aria-label="{{t('Progress')}}"></progress>{{progress(done,lessons|length)}}
 {% if done<lessons|length %}<a class="btn" href="/lesson/{{resume.id}}">{{t('Resume lesson')}}</a>{% endif %}
 {% if cert %}<a class="btn" href="/certificate/{{cert.id}}.pdf">{{t('Download certificate')}}</a><a href="/verify/{{cert.id}}">{{t('Verify')}}</a>{% endif %}</div>

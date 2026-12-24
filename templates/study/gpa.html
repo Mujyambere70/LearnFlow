@@ -1,0 +1,27 @@
+{% extends 'study/hub.html' %}
+{% macro grade_row(r=['','','']) %}
+<div class="grade-row">{{input('subject','Subject',r[0],required=false)}}{{input('grade','Grade',r[1],required=false)}}{{input('credits','Credits',r[2],required=false)}}<button type="button" class="quiet remove" aria-label="{{t('Remove')}}">×</button></div>
+{% endmacro %}
+{% block tool %}
+<div class="split">
+<section class="panel"><h2>{{t('Grade calculator')}}</h2>
+<form method="post" action="#estimate">{{token()}}
+<label>{{t('Scale')}}<select name="scale">{% for k,name in scales.items() %}<option value="{{k}}" {% if request.form.get('scale')==k %}selected{% endif %}>{{t(name)}}</option>{% endfor %}</select></label>
+<details><summary>{{t('Scale guide')}}</summary>
+<p>US 0–4 · 5 Отлично · 4 Хорошо · 3 Удовлетворительно · 2 Неудовлетворительно</p>
+<p>{{t('Illustrative bands only. ECTS averages and targets use percentages.')}}</p>
+<p dir="ltr">A ≥90 · B ≥80 · C ≥70 · D ≥60 · E ≥50 · FX ≥40 · F &lt;40</p><p dir="ltr">A=95 · B=85 · C=75 · D=65 · E=55 · FX=45 · F=0</p></details>
+<div id="grades">{% if rows %}{% for r in rows %}{{grade_row(r)}}{% endfor %}{% else %}{{grade_row()}}{{grade_row()}}{{grade_row()}}{% endif %}</div>
+<button type="button" class="outline" id="add">{{t('Add subject')}}</button>
+<h3>{{t('Target planner')}}</h3><div class="row">{{input('target','Target average',request.form.get('target',''),required=false)}}{{input('remaining','Remaining credits',request.form.get('remaining',''),required=false)}}</div>
+<button name="action" value="calculate">{{t('Calculate')}}</button>
+<hr>{{input('title','Semester',request.form.get('title',''),required=false)}}<button name="action" value="save">{{t('Save semester')}}</button></form></section>
+<div><section class="panel" id="estimate"><h2>{{t('Weighted average')}}</h2>
+{% if plan %}<strong class="metric">{{plan.average}} {{plan.letter or ''}}</strong>
+{% if plan.required is not none %}<p>{{t('Required average')}} · {{plan.required}}</p>{% if not plan.possible %}<p>{{t('Target exceeds this scale')}}</p>{% endif %}{% endif %}
+{% else %}{{t('Enter grades and credits to calculate.')}}{% endif %}</section>
+<section class="panel"><h2>{{t('Semester history')}}</h2>
+{% for term in history %}<details><summary><span translate="no">{{term.title}}</span> · {{term.average}} {{term.letter or ''}}</summary>
+<p>{{t(scales[term.scale])}} · {{term.credits}} {{t('Credits')}}</p>
+{% for name,grade,weight in term.rows %}<p translate="no">{{name}} · {{grade}} × {{weight}}</p>{% endfor %}</details>{% else %}{{t('No records')}}{% endfor %}</section></div></div>
+{% endblock %}

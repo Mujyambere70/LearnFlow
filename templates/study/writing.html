@@ -1,0 +1,22 @@
+{% extends 'study/hub.html' %}
+{% block tool %}
+<div class="split"><section class="panel"><h2>{{t('Writing')}}</h2>
+{% if notes %}<form method="get" class="row"><label>{{t('Notebook')}}<select name="note">{% for n in notes %}<option value="{{n.id}}" translate="no" {% if note.id==n.id %}selected{% endif %}>{{n.title}}</option>{% endfor %}</select></label>{{submit('Load')}}</form>{% endif %}
+<form method="post" action="/study/writing#results">{{token()}}
+<label>{{t('Your text')}}<textarea name="body" translate="no" dir="auto" rows="11" maxlength="30000" required>{{request.form.get('body',note.body)}}</textarea></label>
+<button name="action" value="summary">{{t('Summarize')}}</button>
+<h3>{{t('Similarity')}}</h3><p>{{t('Checks supplied references, a selected course and your last 30 saved drafts. No web search.')}}</p>
+{{course_picker()}}{{area('reference','References (blank line between texts)',request.form.get('reference',''),false)}}
+<label><input name="archive" type="checkbox"> {{t('Keep this draft for future checks')}}</label>
+<button name="action" value="compare">{{t('Compare')}}</button></form></section>
+<section class="panel" id="results"><h2>{{t('Results')}}</h2>
+{% if summary %}<ul>{% for term,line in summary %}<li translate="no">{{line}}</li>{% endfor %}</ul>
+<h3>{{t('Generated cards')}}</h3>
+{% for front,back in summary %}<details translate="no"><summary>{{front}}</summary>{{back}}</details>{% endfor %}
+<form method="post">{{action('generate')}}<input type="hidden" name="body" value="{{request.form.body}}">{{input('title','New deck')}}{{course_picker()}}{{submit('Save cards')}}</form>
+{% elif no_sources %}<p>{{t('No sources available')}}</p>
+{% elif scores %}<h3>{{t('Estimated originality')}} · {{original}}%</h3><p>{{t('Unmatched words, not proof of authorship. Source scores use cosine similarity.')}}</p>
+<p class="matches" dir="auto" translate="no">{% for text,hit in parts %}{% if hit %}<mark>{{text}}</mark>{% else %}{{text}}{% endif %}{% endfor %}</p>
+{% for label,score in scores %}<p>{% if label is string %}<span translate="no">{{label}}</span>{% else %}{{t(label[0])}} {{label[1]}}{% endif %} · {{score}}%</p>{% endfor %}
+{% else %}<p>{{t('Choose a note or paste text to begin.')}}</p>{% endif %}</section></div>
+{% endblock %}

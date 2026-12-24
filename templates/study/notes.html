@@ -1,0 +1,15 @@
+{% extends 'study/hub.html' %}
+{% block tool %}
+<div class="columns"><aside class="panel"><h2>{{t('Notebook')}}</h2><a href="/study/notes">{{t('New note')}}</a>
+{% for n in notes %}<a translate="no" class="deck" href="?note={{n.id}}" {% if note.id==n.id %}aria-current="page"{% endif %}>{{n.title}}</a>{% endfor %}</aside>
+<section class="panel"><h2>{{t('Lecture notes')}}</h2>
+<p>{{t('Photos and audio stay on this device. Only saved text is sent.')}}</p>
+<div class="row">{{voice()}}<button id="dictate" class="outline" type="button" data-start="{{t('Dictate')}}" data-stop="{{t('Stop')}}">{{t('Dictate')}}</button></div>
+<label>{{t('Scan a page')}}<input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label>
+<label>{{t('Take a photo')}}<input type="file" id="camera" accept="image/*" capture="environment"></label>
+<div id="preview" hidden><canvas id="page"></canvas><div class="row"><button id="read" type="button">{{t('Extract text')}}</button><button class="outline" type="button" id="clear">{{t('Remove photo')}}</button></div></div>
+<p role="status" id="ocr-status" data-busy="{{t('Reading…')}}" data-error="{{t('Cannot read this image')}}" data-local="{{t('On-device dictation unavailable')}}" data-ok="{{t('Text added')}}"></p>
+<form method="post">{{token()}}<input type="hidden" name="id" value="{{note.id}}"><input type="hidden" name="revision" value="{{note.revision}}">
+{{input('title','Title',note.title,extra='translate="no"')}}<label>{{t('Notes')}}<textarea required name="body" id="editor" dir="auto" translate="no" maxlength="30000" rows="12">{{note.body}}</textarea></label>
+<div class="row">{{submit()}}{% if note %}<a href="/study/writing?note={{note.id}}">{{t('Open in Writing')}}</a>{% endif %}</div></form></section></div>
+{% endblock %}

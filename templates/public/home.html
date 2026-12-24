@@ -19,5 +19,5 @@
 {% else %}<p>{{ t('No courses found') }}</p>{% endfor %}
 </div>
 {% if hits %}<h2>{{ t('Lessons') }}</h2>{% for l in hits %}<a class="panel block" href="/course/{{l.cid}}#{{l.id}}" translate="no">{{ l.course }} · {{ l.title }} {{ l.lab }}</a>{% endfor %}{% endif %}
-{% if q %}{% for tool in ['StudyMate','PyJudge'] if q|lower in tool|lower or q|lower in ('python','quiz','code','study') %}<p>{{ tool }} · {{ t('Coming soon') }}</p>{% endfor %}{% endif %}
+{% if q %}<div class="row">{% for k,label in study_tabs.items() if q|lower in study_terms[k] or q|lower in t(label)|lower or q|lower in 'studymate' %}<a href="/study/{{k}}">StudyMate · {{t(label)}}</a>{% endfor %}</div>{% for tool in ['PyJudge'] if q|lower in tool|lower or q|lower in ('python','quiz','code','study') %}<p>{{ tool }} · {{ t('Coming soon') }}</p>{% endfor %}{% endif %}
 {% endblock %}

@@ -8,6 +8,7 @@ from flask import Flask, render_template, request, redirect, g, session, abort
 from markdown_it import MarkdownIt
 from werkzeug.exceptions import HTTPException
 import pyotp
+import study_views
 import admin_views, lms_views, sso, world, demo_data
 from store import Store
 from db import Invalid, Missing
@@ -120,12 +121,23 @@ def create_app(config=None):
         forms = "'self'"
         if request.endpoint == "start":
             forms += " https://accounts.google.com https://login.microsoftonline.com https://appleid.apple.com https://github.com https://oauth.yandex.com https://www.facebook.com"
+        # WebAssembly runs only in dedicated, same-origin OCR workers.
+        notebook = request.path == "/study/notes"
+        worker = request.path in (
+            "/static/vendor/lecture_worker.js",
+            "/static/vendor/tess/worker.min.js",
+        )
+        wasm = " 'wasm-unsafe-eval'" if worker or notebook else ""
         r.headers.update(
             {
-                "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'nonce-{nonce}'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action {forms}",
+                "Content-Security-Policy": f"default-src 'self'; worker-src 'self'; script-src 'self' 'nonce-{nonce}'{wasm}; style-src 'self' 'nonce-{nonce}'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action {forms}",
                 "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "same-origin",
-                "Permissions-Policy": "camera=(), microphone=()",
+                "Permissions-Policy": (
+                    "camera=(self), microphone=(self)"
+                    if notebook
+                    else "camera=(), microphone=()"
+                ),
             }
         )
         if request.endpoint != "static":
@@ -213,7 +225,7 @@ def create_app(config=None):
     def health():
         with s.tx() as t:
             t.one("SELECT 1 AS healthy")
-        return {"ok": True, "version": "1.0"}
+        return {"ok": True, "version": "1.1"}
 
     @app.cli.command("seed")
     def seed():
@@ -236,6 +248,7 @@ def create_app(config=None):
             "admin",
         )
 
+    study_views.setup(app, s, require)
     lms_views.setup(app, s, require)
     admin_views.setup(app, s, require)
     sso.setup(app, s, signin)

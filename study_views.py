@@ -1,0 +1,98 @@
+"""One study hub, with shareable tab URLs and private records."""
+
+from flask import g, request, render_template, redirect, url_for, abort
+from db import Invalid
+from study_store import BUILTIN, SCALES
+
+TABS = {
+    "cards": "Flashcards",
+    "notes": "Notebook",
+    "writing": "Writing",
+    "practice": "Practice",
+    "gpa": "Grades",
+}
+TERMS = {
+    "cards": "sm2 cards flashcards dictionary thesaurus vocabulary pronunciation",
+    "notes": "lecture scanner notes ocr voice dictation",
+    "writing": "essay writing plagiarism summary summarize similarity",
+    "practice": "quiz quizzes trivia typing speed practice",
+    "gpa": "gpa grade credits ects semester",
+}
+
+
+def setup(app, s, require):
+    app.jinja_env.globals.update(study_tabs=TABS, study_terms=TERMS)
+
+    @app.get("/study")
+    @require()
+    def study():
+        return redirect(url_for("study_tab", tab="cards"))
+
+    @app.route("/study/<tab>", methods=["GET", "POST"])
+    @require()
+    def study_tab(tab):
+        if tab not in TABS:
+            abort(404)
+        uid = g.user["id"]
+        data = request.form
+        action = data.get("action")
+        post = request.method == "POST"
+        ctx = dict(
+            tab=tab, courses=s.study_courses(uid), builtin=BUILTIN, scales=SCALES
+        )
+
+        if tab == "practice":
+            ctx["courses"] = [c for c in ctx["courses"] if c["has_quiz"]]
+
+        def go(page=tab, **args):
+            return redirect(url_for("study_tab", tab=page, **args), 303)
+
+        if tab == "cards":
+            if post:
+                handlers = {"new": s.new_deck, "card": s.add_card, "rate": s.rate_card}
+                if action not in handlers:
+                    raise Invalid()
+                return go(deck=handlers[action](uid, data))
+            ctx.update(
+                s.deck_cards(
+                    uid,
+                    request.args.get("deck", "academic"),
+                    request.args.get("word", "")[:100],
+                )
+            )
+        elif tab == "notes":
+            if post:
+                return go(note=s.save_note(uid, data))
+            ctx.update(s.notebook(uid, request.args.get("note")))
+        elif tab == "writing":
+            if post:
+                if action not in ("generate", "summary", "compare"):
+                    raise Invalid()
+                result = s.writing(uid, data)
+                if action == "generate":
+                    return go("cards", deck=result)
+                ctx.update(result)
+            ctx.update(s.notebook(uid, request.args.get("note")))
+        elif tab == "practice":
+            if post:
+                if action == "question":
+                    s.add_question(uid, data)
+                    return go()
+                if action == "start":
+                    return go(attempt=s.start_attempt(uid, data))
+                if action == "finish":
+                    return go(attempt=s.attempt(uid, data.get("id"), data))
+                raise Invalid()
+            aid = request.args.get("attempt")
+            ctx.update(
+                topics=s.topics(uid), attempt=s.attempt(uid, aid) if aid else None
+            )
+        else:
+            if post:
+                if action not in ("save", "calculate"):
+                    raise Invalid()
+                ctx.update(s.grades(uid, data))
+                if action == "save":
+                    return go()
+            ctx.update(history=s.history(uid))
+        return render_template("study/" + tab + ".html", **ctx)

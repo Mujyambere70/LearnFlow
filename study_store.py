@@ -1,0 +1,506 @@
+"""Private study records. The course access predicate is shared by every tool."""
+
+import hashlib
+import json
+import math
+import re
+import secrets
+from collections import Counter
+from decimal import Decimal, ROUND_HALF_UP
+from difflib import SequenceMatcher
+from pathlib import Path
+from core_store import field, number
+from db import Invalid, Missing, key, now
+from similarity import compare
+
+WORDS = json.loads(
+    Path(__file__).with_name("study_words.json").read_text(encoding="utf-8")
+)
+BUILTIN = {"academic": "Academic", "everyday": "Everyday"}
+SCALES = {
+    "us": "US · 4.0",
+    "ru": "Russia · 5.0",
+    "percent": "Percentage",
+    "ects": "ECTS",
+}
+MAXIMUM = {"us": 4, "ru": 5, "percent": 100, "ects": 100}
+TRIVIA = {
+    "general": [
+        ("How many days are in a leap year?", "366"),
+        ("How many minutes are in two hours?", "120"),
+        ("How many continents in the seven-continent model?", "7"),
+        ("How many months are in a year?", "12"),
+    ],
+    "academic": [
+        ("What is the median of 3, 5 and 10?", "5"),
+        ("How many bits are in a byte?", "8"),
+        ("What is the square root of 144?", "12"),
+        ("What is 25% of 80?", "20"),
+    ],
+}
+PASSAGES = {
+    "en": "Learning a language takes patience. Read a page each morning and write down three new words.",
+    "ru": "Изучение языка требует терпения. Читайте по странице каждое утро и записывайте три новых слова.",
+}
+STOP = set(
+    "the of on are was in is but for to this from and with that you have can not our как при для или это его что она они был будет этом чтобы после так под над".split()
+)
+
+
+def summarize(text):
+    sentences = list(
+        dict.fromkeys(
+            x.strip()
+            for x in re.split(r"(?<=[.!?。！？])\s+|\n+|(?<=[。！？])", text)
+            if x.strip()
+        )
+    )
+    if not sentences:
+        raise Invalid()
+    counts = [
+        Counter(w for w in re.findall(r"\w{2,}", x.casefold()) if w not in STOP)
+        for x in sentences
+    ]
+    df = Counter(w for c in counts for w in c)
+    ranked = []
+    for i, c in enumerate(counts):
+        weights = {
+            k: (1 + math.log(v)) * (1 + math.log((1 + len(counts)) / (1 + df[k])))
+            for k, v in c.items()
+        }
+        score = sum(weights.values()) / math.sqrt(max(1, sum(c.values())))
+        term = max(weights, key=weights.get) if weights else sentences[i][:30]
+        ranked.append((score, i, term))
+    size = min(5, max(3, math.ceil(len(sentences) / 4)))
+    chosen = sorted(ranked, key=lambda row: (-row[0], row[1]))[:size]
+    return [
+        (re.sub(re.escape(term), "____", sentences[i], flags=re.I), sentences[i])
+        for _, i, term in sorted(chosen, key=lambda row: row[1])
+    ]
+
+
+def schedule(old, grade):
+    if grade not in ("1", "3", "4", "5"):
+        raise Invalid()
+    q = int(grade)
+    reps = old["repetitions"] if old else 0
+    ease = old["ease"] if old else 250
+    days = (
+        1
+        if q < 3 or reps == 0
+        else 6 if reps == 1 else min(36500, round(old["days"] * ease / 100))
+    )
+    return (
+        now() + days * 86400,
+        0 if q < 3 else reps + 1,
+        days,
+        max(130, ease + 10 - (5 - q) * (8 + (5 - q) * 2)),
+    )
+
+
+def decimal(value, top):
+    raw = str(value).strip().replace(",", ".")
+    if not re.fullmatch(r"\d{1,4}(?:\.\d{1,3})?", raw):
+        raise Invalid()
+    x = Decimal(raw)
+    if x > top:
+        raise Invalid()
+    return x
+
+
+def rounded(x):
+    return str(x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def grade_plan(scale, rows, target="", remaining=""):
+    if scale not in SCALES or not 1 <= len(rows) <= 60:
+        raise Invalid()
+    top = MAXIMUM[scale]
+    total = points = Decimal(0)
+    for title, grade, weight in rows:
+        if not title.strip() or len(title) > 120 or "\x00" in title:
+            raise Invalid()
+        w = decimal(weight, 500)
+        if not w:
+            raise Invalid()
+        if scale == "ects":
+            g = {"A": 95, "B": 85, "C": 75, "D": 65, "E": 55, "FX": 45, "F": 0}.get(
+                grade.strip().upper()
+            )
+            if g is None:
+                raise Invalid()
+        else:
+            g = decimal(grade, top)
+        if scale == "ru" and g not in (2, 3, 4, 5):
+            raise Invalid()
+        points += g * w
+        total += w
+    avg = points / total
+    result = dict(
+        average=rounded(avg), credits=total, letter=None, required=None, possible=True
+    )
+    if scale in ("percent", "ects"):
+        result["letter"] = next(
+            k
+            for a, k in [
+                (90, "A"),
+                (80, "B"),
+                (70, "C"),
+                (60, "D"),
+                (50, "E"),
+                (40, "FX"),
+                (0, "F"),
+            ]
+            if avg >= a
+        )
+    if target or remaining:
+        aim = decimal(target, top)
+        future = decimal(remaining, 1000)
+        if not future or (scale == "ru" and aim < 2):
+            raise Invalid()
+        need = (aim * (total + future) - points) / future
+        result.update(
+            required=rounded(max(Decimal(2 if scale == "ru" else 0), need)),
+            possible=need <= top,
+        )
+    return result
+
+
+def typing_score(expected, actual, seconds):
+    errors = Counter()
+    correct = 0
+    for op, a, b, x, y in SequenceMatcher(
+        None, expected, actual, autojunk=False
+    ).get_opcodes():
+        if op == "equal":
+            correct += b - a
+        else:
+            errors.update(expected[a:b])
+            errors.update(actual[x + (b - a) : y])
+    return dict(
+        wpm=round(correct * 12 / max(seconds, 1), 1),
+        accuracy=round(100 * correct / max(1, correct + sum(errors.values())), 1),
+        errors=errors.most_common(),
+    )
+
+
+class StudyMixin:
+    def study_courses(self, uid):
+        with self.tx() as t:
+            return t.all(
+                """SELECT c.id,c.title, EXISTS(
+     SELECT 1 FROM modules m JOIN lessons l ON l.mid=m.id
+     WHERE m.cid=c.id AND l.question<>'') AS has_quiz FROM courses c LEFT JOIN enrollments e ON c.id=e.cid AND e.uid=?
+     WHERE c.state='published' AND (e.uid IS NOT NULL OR c.owner=?) ORDER BY c.title""",
+                (uid, uid),
+            )
+
+    def course_material(self, uid, cid):
+        with self.tx() as t:
+            rows = t.all(
+                """SELECT l.title,l.notes,l.question,l.answer FROM lessons l JOIN modules m ON m.id=l.mid
+   JOIN courses c ON c.id=m.cid LEFT JOIN enrollments e ON e.cid=c.id AND e.uid=?
+   WHERE c.id=? AND c.state='published' AND (e.uid IS NOT NULL OR c.owner=?) ORDER BY m.pos,l.pos,l.id""",
+                (uid, cid, uid),
+            )
+            if not rows:
+                raise PermissionError()
+            return rows
+
+    def decks(self, uid):
+        with self.tx() as t:
+            return [dict(id=k, title=v, cid=None) for k, v in BUILTIN.items()] + t.all(
+                "SELECT * FROM decks WHERE uid=? ORDER BY title", (uid,)
+            )
+
+    def new_deck(self, uid, data, pairs=()):
+        title = field(data, "title", 80)
+        cid = data.get("cid") or None
+        if cid and cid not in {r["id"] for r in self.study_courses(uid)}:
+            raise PermissionError()
+        deck = key()
+        with self.tx(True) as t:
+            if not t.run(
+                "INSERT INTO decks VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+                (deck, uid, title, cid),
+            ).rowcount:
+                raise Invalid()
+            for front, back in pairs:
+                t.run(
+                    "INSERT INTO cards VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+                    (key(), deck, front, back),
+                )
+            return deck
+
+    def add_card(self, uid, data):
+        with self.tx(True) as t:
+            deck = field(data, "deck")
+            if not t.one("SELECT id FROM decks WHERE uid=? AND id=?", (uid, deck)):
+                raise PermissionError()
+            if not t.run(
+                "INSERT INTO cards VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+                (key(), deck, field(data, "front", 500), field(data, "back", 3000)),
+            ).rowcount:
+                raise Invalid()
+            return deck
+
+    def deck_cards(self, uid, deck, term=""):
+        decks = self.decks(uid)
+        selected = next((d for d in decks if d["id"] == deck), None)
+        if not selected:
+            raise Missing()
+        with self.tx() as t:
+            cards = (
+                [
+                    dict(id=deck + ":" + ru, front=ru, back=en)
+                    for k, ru, en, *_ in WORDS
+                    if k == deck
+                ]
+                if deck in BUILTIN
+                else t.all("SELECT * FROM cards WHERE deck=? ORDER BY id", (deck,))
+            )
+            reviews = {
+                r["card"]: r
+                for r in t.all("SELECT * FROM study_reviews WHERE uid=?", (uid,))
+            }
+        for c in cards:
+            c["due"] = reviews.get(c["id"], {}).get("due", 0)
+        cards.sort(key=lambda c: c["due"])
+        due = [c for c in cards if c["due"] <= now()]
+        return dict(
+            decks=decks,
+            selected=selected,
+            cards=cards,
+            due=due,
+            term=term,
+            words=[w for w in WORDS if term.casefold() in " ".join(w[1:]).casefold()],
+        )
+
+    def rate_card(self, uid, data):
+        deck = field(data, "deck")
+        card = field(data, "card", 160)
+        if not any(c["id"] == card for c in self.deck_cards(uid, deck)["due"]):
+            raise Invalid()
+        with self.tx(True) as t:
+            old = t.one(
+                "SELECT * FROM study_reviews WHERE uid=? AND card=?", (uid, card), True
+            )
+            args = schedule(old, data.get("grade"))
+            if not t.run(
+                """INSERT INTO study_reviews VALUES(?,?,?,?,?,?) ON CONFLICT(uid,card) DO UPDATE SET
+   due=excluded.due,repetitions=excluded.repetitions,days=excluded.days,ease=excluded.ease WHERE study_reviews.due<=?""",
+                (uid, card, *args, now()),
+            ).rowcount:
+                raise Invalid()
+        return deck
+
+    def notebook(self, uid, nid=None):
+        with self.tx() as t:
+            note = (
+                t.one("SELECT * FROM notes WHERE uid=? AND id=?", (uid, nid))
+                if nid
+                else {}
+            )
+            if note is None:
+                raise Missing()
+            return dict(
+                note=note,
+                notes=t.all(
+                    "SELECT id,title FROM notes WHERE uid=? ORDER BY updated DESC,id",
+                    (uid,),
+                ),
+            )
+
+    def save_note(self, uid, data):
+        nid = data.get("id")
+        fields = (field(data, "title"), field(data, "body", 30000), now())
+        with self.tx(True) as t:
+            if nid:
+                if not t.run(
+                    "UPDATE notes SET title=?,body=?,updated=?,revision=revision+1 WHERE id=? AND uid=? AND revision=?",
+                    (*fields, nid, uid, number(data.get("revision"))),
+                ).rowcount:
+                    raise Invalid()
+            else:
+                nid = key()
+                t.run(
+                    "INSERT INTO notes(id,uid,title,body,updated) VALUES(?,?,?,?,?)",
+                    (nid, uid, *fields),
+                )
+            return nid
+
+    def writing(self, uid, data):
+        draft = field(data, "body", 30000)
+        if not re.search(r"\w", draft):
+            raise Invalid()
+        if data.get("action") == "generate":
+            return self.new_deck(uid, data, summarize(draft))
+        if data.get("action") == "summary":
+            return dict(summary=summarize(draft))
+        sources = []
+        refs = field(data, "reference", 30000, True)
+        if refs:
+            sources.extend(
+                (("Reference", i), r)
+                for i, r in enumerate(re.split(r"\n\s*\n", refs), 1)
+                if r.strip()
+            )
+        if data.get("cid"):
+            sources.extend(
+                (r["title"], r["notes"]) for r in self.course_material(uid, data["cid"])
+            )
+        with self.tx(True) as t:
+            prior = t.all(
+                "SELECT body FROM essays WHERE uid=? ORDER BY created DESC,id LIMIT 30",
+                (uid,),
+            )
+            sources.extend((("Draft", i), r["body"]) for i, r in enumerate(prior, 1))
+            if data.get("archive"):
+                t.run(
+                    "INSERT INTO essays VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
+                    (
+                        key(),
+                        uid,
+                        draft,
+                        now(),
+                        hashlib.sha256(draft.encode()).hexdigest(),
+                    ),
+                )
+        if not sources:
+            return dict(no_sources=True)
+        scores, parts, original = compare(draft, sources)
+        return dict(scores=scores, parts=parts, original=original)
+
+    def topics(self, uid):
+        with self.tx() as t:
+            return [
+                r["topic"]
+                for r in t.all(
+                    "SELECT DISTINCT topic FROM questions WHERE uid=? ORDER BY topic",
+                    (uid,),
+                )
+            ]
+
+    def add_question(self, uid, data):
+        with self.tx(True) as t:
+            t.run(
+                """INSERT INTO questions VALUES(?,?,?,?,?) ON CONFLICT(uid,topic,question)
+   DO UPDATE SET answer=excluded.answer""",
+                (
+                    key(),
+                    uid,
+                    field(data, "topic", 80),
+                    field(data, "question", 400),
+                    field(data, "answer", 200),
+                ),
+            )
+
+    def start_attempt(self, uid, data):
+        mode = field(data, "mode")
+        if mode == "course":
+            items = [
+                (l["question"], l["answer"])
+                for l in self.course_material(uid, field(data, "cid"))
+                if l["question"]
+            ]
+        elif mode == "topic":
+            with self.tx() as t:
+                items = [
+                    (r["question"], r["answer"])
+                    for r in t.all(
+                        "SELECT question,answer FROM questions WHERE uid=? AND topic=? LIMIT 20",
+                        (uid, field(data, "topic", 80)),
+                    )
+                ]
+        elif mode in TRIVIA:
+            items = secrets.SystemRandom().sample(TRIVIA[mode], 3)
+        elif mode in PASSAGES:
+            items = [(PASSAGES[mode], "")]
+        else:
+            raise Invalid()
+        if not items:
+            raise Invalid()
+        attempt = key()
+        with self.tx(True) as t:
+            t.run(
+                "DELETE FROM attempts WHERE uid=? AND started<?", (uid, now() - 86400)
+            )
+            t.run(
+                "INSERT INTO attempts(id,uid,mode,payload,started) VALUES(?,?,?,?,?)",
+                (attempt, uid, mode, json.dumps(items[:20]), now()),
+            )
+        return attempt
+
+    def attempt(self, uid, aid, data=None):
+        with self.tx(data is not None) as t:
+            a = t.one(
+                "SELECT * FROM attempts WHERE uid=? AND id=?",
+                (uid, aid),
+                data is not None,
+            )
+            if not a:
+                raise Missing()
+            mode = a["mode"]
+            items = json.loads(a["payload"])
+            elapsed = now() - a["started"]
+            timed = mode in TRIVIA
+            typing = mode in PASSAGES
+            if data is not None:
+                if a["finished"] is not None:
+                    raise Invalid()
+                if typing:
+                    result = typing_score(
+                        items[0][0], field(data, "typed", 500), elapsed
+                    )
+                else:
+                    correct = [
+                        data.get("answer" + str(i), "").strip().casefold()
+                        == v.casefold()
+                        for i, (_, v) in enumerate(items)
+                    ]
+                    result = dict(
+                        score=0 if timed and elapsed > 60 else sum(correct),
+                        expired=timed and elapsed > 60,
+                        correct=correct,
+                    )
+                if not t.run(
+                    "UPDATE attempts SET result=?,finished=? WHERE uid=? AND id=? AND finished IS NULL",
+                    (json.dumps(result), now(), uid, aid),
+                ).rowcount:
+                    raise Invalid()
+                return aid
+            return dict(
+                id=aid,
+                questions=[x[0] for x in items],
+                mode=mode,
+                typing=typing,
+                timed=timed,
+                left=max(0, 60 - elapsed),
+                result=json.loads(a["result"]) if a["result"] else None,
+            )
+
+    def grades(self, uid, data):
+        scale = field(data, "scale")
+        columns = [data.getlist(k) for k in ("subject", "grade", "credits")]
+        if len({len(c) for c in columns}) != 1:
+            raise Invalid()
+        rows = [r for r in zip(*columns) if any(x.strip() for x in r)]
+        result = grade_plan(scale, rows, data.get("target"), data.get("remaining"))
+        if data.get("action") == "save":
+            with self.tx(True) as t:
+                if not t.run(
+                    "INSERT INTO semesters VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                    (key(), uid, field(data, "title"), scale, json.dumps(rows), now()),
+                ).rowcount:
+                    raise Invalid()
+        return dict(plan=result, rows=rows)
+
+    def history(self, uid):
+        with self.tx() as t:
+            terms = t.all(
+                "SELECT * FROM semesters WHERE uid=? ORDER BY created DESC,id", (uid,)
+            )
+        for term in terms:
+            term["rows"] = json.loads(term.pop("grades"))
+            term.update(grade_plan(term["scale"], term["rows"]))
+        return terms

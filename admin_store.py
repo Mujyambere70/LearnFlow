@@ -3,7 +3,7 @@ import io
 import json
 import re
 from cryptography.fernet import InvalidToken
-from db import Missing, TABLES, Invalid
+from db import Missing, TABLES, Invalid, BASE_TABLES, STUDY_TABLES
 from core_store import field, ROLES
 from lms_store import upload
 from i18n import LANGS
@@ -27,6 +27,23 @@ class AdminMixin:
                 sql = self.table_sql(table)
                 rows = t.all(sql if export else sql + " LIMIT 150")
             for row in rows:
+                if table in STUDY_TABLES:
+                    for col in row.keys() - {
+                        "id",
+                        "uid",
+                        "created",
+                        "updated",
+                        "started",
+                        "finished",
+                        "revision",
+                        "mode",
+                        "scale",
+                        "due",
+                        "repetitions",
+                        "days",
+                        "ease",
+                    }:
+                        row[col] = "[private]"
                 for k in ("password", "otp", "content", "logo", "subject", "answer"):
                     if k in row:
                         row[k] = "[private]"
@@ -109,6 +126,8 @@ class AdminMixin:
     def restore(self, actor, blob):
         try:
             data = json.loads(self.fernet.decrypt(json.loads(blob)["encrypted"]))
+            if set(data) == set(BASE_TABLES):
+                data.update({name: [] for name in STUDY_TABLES})
             if set(data) != set(TABLES) or not any(
                 r["id"] == actor and r["role"] == "admin" and r["active"]
                 for r in data["users"]

@@ -53,7 +53,11 @@ def main(folder):
                 "/?q=variables",
                 "/verify/" + code,
             ],
-            "student": ["/profile", "/", course, "/lesson/" + lessons[0]["id"]],
+            "student": ["/profile", "/", course, "/lesson/" + lessons[0]["id"]]
+            + [
+                "/study/" + tab
+                for tab in ("cards", "notes", "writing", "practice", "gpa")
+            ],
             "instructor": ["/builder", "/builder/" + cid],
             "admin": ["/admin", "/admin?table=users"],
         }.items():

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block head %}
+<link rel="stylesheet" href="/static/study.css">
+<script defer src="/static/study.js"></script>
+{% if tab=='notes' %}<script defer src="/static/lecture_ocr.js"></script>{% endif %}
+{% endblock %}
+{% block title %}{{t(study_tabs[tab])}} · StudyMate{% endblock %}
+{% macro course_picker(optional=true) %}
+<label>{{t('Course')}}<select name="cid" {% if not optional %}required{% endif %}>
+{% if optional %}<option value="">{{t('None')}}</option>{% endif %}
+{% for c in courses %}<option translate="no" value="{{c.id}}" {% if c.id==request.form.get('cid',request.args.get('cid')) %}selected{% endif %}>{{c.title}}</option>{% endfor %}
+</select></label>
+{% endmacro %}
+{% macro voice() %}<label>{{t('Language')}}<select id="voice"><option value="en-US">English</option><option value="ru-RU">Русский</option></select></label>{% endmacro %}
+{% block body %}
+<div class="study">
+<div class="between"><h1>Study<em>Mate</em></h1><span>{{t('My workspace')}}</span></div>
+<nav aria-label="StudyMate" class="tabs">{% for k,label in study_tabs.items() %}<a href="/study/{{k}}" {% if k==tab %}aria-current="page"{% endif %}>{{t(label)}}</a>{% endfor %}</nav>
+{% block tool %}{% endblock %}
+</div>
+{% endblock %}

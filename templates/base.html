@@ -1,15 +1,16 @@
 {% from 'ui.html' import input,area,submit,select,action,token,search %}
 <!doctype html>
 <html lang="{{ g.lang }}" dir="{{ 'rtl' if g.lang=='ar' else 'ltr' }}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% block title %}{{ t('Catalog') }}{% endblock %} · {{ site.brand }}</title>
+<head><link rel="icon" href="/static/books.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% block title %}{{ t('Catalog') }}{% endblock %} · {{ site.brand }}</title>
 <link rel="stylesheet" href="/static/style.css">
 <style nonce="{{ csp_nonce }}">:root{--accent:{{site.accent}}}</style>
 <script nonce="{{ csp_nonce }}">document.documentElement.dataset.theme=localStorage.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
-<script defer src="/static/app.js"></script></head>
+<script defer src="/static/app.js"></script>{% block head %}{% endblock %}</head>
 <body><a class="skip" href="#main">{{ t('Skip to content') }}</a>
 <header><nav class="wrap row">
 <a class="brand" href="/">{% if site.logo %}<img width="34" height="34" alt="" src="data:image/png;base64,{{ site.logo }}">{% else %}<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="var(--accent)"/><path d="M7 10Q12 10 17 14V27Q12 23 7 23M29 10Q24 10 19 14V27Q24 23 29 23" fill="white"/><circle cx="18" cy="8" r="3" fill="#ffb448"/></svg>{% endif %}{{ site.brand }}</a>
 <a href="/">{{ t('Catalog') }}</a>
+{% if user %}<a href="/study" {% if request.endpoint in ('study','study_tab') %}aria-current="true"{% endif %}>StudyMate</a>{% endif %}
 {% if user.role in ['instructor','admin'] %}<a href="/builder">{{ t('Builder') }}</a>{% endif %}
 {% if user.role=='admin' %}<a href="/admin">{{ t('Admin') }}</a>{% endif %}
 <button type="button" class="quiet" id="find" aria-label="{{ t('Search') }}"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg><kbd>Ctrl K</kbd></button>
@@ -19,6 +20,6 @@
 {% else %}<a href="/login">{{ t('Sign in') }}</a><a class="btn" href="/register">{{ t('Join free') }}</a>{% endif %}
 </nav></header>
 <main id="main" class="wrap">{% block body %}{% endblock %}</main>
-<dialog aria-labelledby="dialogtitle"><button class="quiet close" aria-label="{{ t('Close') }}">×</button><h2 id="dialogtitle">{{ t('Search') }}</h2>{{ search() }}<div class="row"><a href="/">{{ t('Catalog') }}</a><a href="/?q=Python">Python</a>{% if user %}<a href="/profile">{{ t('Profile') }}</a>{% endif %}</div></dialog>
-<footer class="wrap row">{{ site.brand }} 1.0 <span>Jean Michel Mujyambere</span></footer>
+<dialog aria-labelledby="dialogtitle"><button class="quiet close" aria-label="{{ t('Close') }}">×</button><h2 id="dialogtitle">{{ t('Search') }}</h2>{{ search() }}<div class="row"><a href="/">{{ t('Catalog') }}</a><a href="/?q=Python">Python</a>{% if user %}{% for k,v in study_tabs.items() %}<a href="/study/{{k}}">{{t(v)}}</a>{% endfor %}{% endif %}{% if user %}<a href="/profile">{{ t('Profile') }}</a>{% endif %}</div></dialog>
+<footer class="wrap row">{{ site.brand }} 1.1 <span>Jean Michel Mujyambere</span></footer>
 </body></html>

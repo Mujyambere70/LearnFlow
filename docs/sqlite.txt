@@ -25,8 +25,31 @@ test_timeout_logout (test_phase1.PhaseOne.test_timeout_logout) ... ok
 test_totp (test_phase1.PhaseOne.test_totp) ... ok
 test_unpublished_lessons_are_private (test_phase1.PhaseOne.test_unpublished_lessons_are_private) ... ok
 test_wrong_owner_and_url (test_phase1.PhaseOne.test_wrong_owner_and_url) ... ok
+test_generated_prompt_hides_keyword (test_phase2.Algorithms.test_generated_prompt_hides_keyword) ... ok
+test_grade_scales (test_phase2.Algorithms.test_grade_scales) ... ok
+test_overlap_counted_once (test_phase2.Algorithms.test_overlap_counted_once) ... ok
+test_reject_bad_grades (test_phase2.Algorithms.test_reject_bad_grades) ... ok
+test_sm2 (test_phase2.Algorithms.test_sm2) ... ok
+test_study_translations (test_phase2.Algorithms.test_study_translations) ... ok
+test_summary_is_stable (test_phase2.Algorithms.test_summary_is_stable) ... ok
+test_target (test_phase2.Algorithms.test_target) ... ok
+test_typing_unicode_and_insertions (test_phase2.Algorithms.test_typing_unicode_and_insertions) ... ok
+test_backup_and_redacted_export (test_phase2.PhaseTwo.test_backup_and_redacted_export) ... ok
+test_course_sources (test_phase2.PhaseTwo.test_course_sources) ... ok
+test_dictionary_review_and_replay (test_phase2.PhaseTwo.test_dictionary_review_and_replay) ... ok
+test_grade_history (test_phase2.PhaseTwo.test_grade_history) ... ok
+test_linked_deck_and_ownership (test_phase2.PhaseTwo.test_linked_deck_and_ownership) ... ok
+test_locale_and_csp (test_phase2.PhaseTwo.test_locale_and_csp) ... ok
+test_notebook_revision_and_access (test_phase2.PhaseTwo.test_notebook_revision_and_access) ... ok
+test_private_essay_sources (test_phase2.PhaseTwo.test_private_essay_sources) ... ok
+test_questions_and_practice (test_phase2.PhaseTwo.test_questions_and_practice) ... ok
+test_review_race (test_phase2.PhaseTwo.test_review_race) ... ok
+test_routes_and_protection (test_phase2.PhaseTwo.test_routes_and_protection) ... ok
+test_summary_to_deck (test_phase2.PhaseTwo.test_summary_to_deck) ... ok
+test_trivia_timeout (test_phase2.PhaseTwo.test_trivia_timeout) ... ok
+test_typing_practice (test_phase2.PhaseTwo.test_typing_practice) ... ok
 
 ----------------------------------------------------------------------
-Ran 27 tests in 32.814s
+Ran 50 tests in 67.484s
 
 OK

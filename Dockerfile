@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-co
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home --uid 10001 learnflow && mkdir -p instance && chown learnflow instance
 COPY --chown=learnflow:learnflow *.py ./
+COPY --chown=learnflow:learnflow study_words.json ./
 COPY --chown=learnflow:learnflow templates templates
 COPY --chown=learnflow:learnflow static static
 COPY --chown=learnflow:learnflow translations translations

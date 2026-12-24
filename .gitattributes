@@ -1,0 +1,3 @@
+static/vendor/tess/** -diff
+static/vendor/opencv.js -diff
+static/vendor/Apache-2.0.txt -diff

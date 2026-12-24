@@ -17,7 +17,7 @@ from i18n import LANGS, CATALOGS
 PASSWORD = "Local-testing-29"
 
 
-class PhaseOne(unittest.TestCase):
+class PlatformCase(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -56,6 +56,8 @@ class PhaseOne(unittest.TestCase):
         with self.c.session_transaction() as sess:
             return self.s.current(sess["sid"])
 
+
+class PhaseOne(PlatformCase):
     def test_schema_twice(self):
         Store(self.s.url)
         seed(self.s, PASSWORD)

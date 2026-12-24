@@ -1,0 +1,31 @@
+{% extends 'study/hub.html' %}
+{% macro say(text,lang) %}<button type="button" class="quiet pronounce" data-lang="{{lang}}" data-text="{{text}}" aria-label="{{t('Listen')}} · {{text}}">▷ {{t('Listen')}}</button>{% endmacro %}
+{% block tool %}
+<div class="columns"><aside class="panel">
+<h2>{{t('Decks')}}</h2>
+{% for d in decks %}<a class="deck" href="?deck={{d.id}}" {% if selected.id==d.id %}aria-current="page"{% endif %}>{% if d.id in builtin %}{{t(d.title)}}{% else %}<span translate="no">{{d.title}}</span>{% endif %}</a>{% endfor %}
+<details id="new" {% if request.args.get('cid') %}open{% endif %}><summary>{{t('New deck')}}</summary>
+<form method="post">{{action('new')}}{{input('title','Title')}}{{course_picker()}}{{submit()}}</form></details>
+</aside><div>
+<section class="panel">
+<div class="between"><h2>{% if selected.id in builtin %}{{t(selected.title)}}{% else %}<span translate="no">{{selected.title}}</span>{% endif %}</h2><span class="badge">{{t('Due')}} · {{due|length}} / {{cards|length}}</span></div>
+{% for c in courses if selected.cid==c.id %}<a href="/course/{{c.id}}" translate="no">{{c.title}}</a>{% endfor %}
+{% if due %}{% set card=due[0] %}
+<div class="study-card">
+<strong translate="no" dir="auto">{{card.front}}</strong>
+{% if selected.id in builtin %}{{say(card.front,'ru-RU')}}{% endif %}
+<details><summary>{{t('Show answer')}}</summary><p translate="no" dir="auto">{{card.back}}</p>
+{% if selected.id in builtin %}{{say(card.back,'en-US')}}{% endif %}
+<form method="post" class="row">{{action('rate')}}<input type="hidden" name="deck" value="{{selected.id}}"><input type="hidden" name="card" value="{{card.id}}">
+{% for grade,name in [('1','Again'),('3','Hard'),('4','Good'),('5','Easy')] %}<button name="grade" value="{{grade}}">{{t(name)}}</button>{% endfor %}</form></details></div>
+{% elif cards %}<p>{{t('Next review')}} · {{date(cards[0].due)}}</p>{% else %}<p>{{t('Add your first card')}}</p>{% endif %}
+{% if selected.id not in builtin %}
+<details {% if not cards %}open{% endif %}><summary>{{t('Add card')}}</summary><form method="post">{{action('card')}}<input type="hidden" name="deck" value="{{selected.id}}">{{input('front','Front')}}{{area('back','Back')}}{{submit()}}</form></details>{% endif %}
+</section>
+</div></div>
+<section class="panel"><h2>{{t('Dictionary and synonyms')}}</h2>
+<p id="speech-status" role="status" data-error="{{t('No local voice available')}}"></p>
+<form class="search" method="get" action="#dictionary"><input type="hidden" name="deck" value="{{selected.id}}"><input id="dictionary" name="word" type="search" aria-label="{{t('Dictionary and synonyms')}}" value="{{term}}" placeholder="Русский / English"><button>{{t('Search')}}</button></form>
+<div id="words">{% for category,ru,en,syn,rsyn in words %}<div class="wordpair" translate="no" dir="ltr">
+{% for text,related,lang in [(ru,rsyn,'ru-RU'),(en,syn,'en-US')] %}<div lang="{{lang}}"><b>{{text}}</b> {{say(text,lang)}}<br><small>{{related}}</small></div>{% endfor %}</div>{% else %}{{t('No records')}}{% endfor %}</div></section>
+{% endblock %}
