@@ -1,28 +1,5 @@
 {% extends 'code/hub.html' %}
-{% block head %}{{super()}}<script defer src="/static/pyjudge.js"></script>{% endblock %}
+{% block head %}{{super()}}<script defer src="/static/runner.js"></script><script defer src="/static/pyjudge.js"></script>{% endblock %}
 {% block tool %}
-<div class="workspace">
-<section class="panel"><div class="between"><span class="badge">{{t(p.level)}}</span><strong>{{p.xp}} XP</strong></div>
-<h2 lang="en">{{p.title}}</h2><p lang="en">{{p.task}}</p>
-{% if user.role!='student' %}<a href="/code/review/{{p.slug}}">{{t('Review matches')}}</a>{% endif %}
-<h3>{{t('Examples')}}</h3>
-{% for args,expected in p.tests[:2] %}<pre dir="ltr" translate="no">solve({{args[0]|py_literal}}) → {{expected|py_literal}}</pre>{% endfor %}
-<p>{{t('Additional tests are delivered to your browser.')}}</p>
-<div id="hint-box"><h3 id="hints">{{t('Hints')}}</h3>
-{% for hint in p.hints %}
-{% if user.role!='student' or 'hint:'+p.slug+':'+loop.index|string in events %}<p lang="en">{{loop.index}}. {{hint}}</p>
-{% elif loop.first or 'hint:'+p.slug+':1' in events %}<form method="post" action="/code/{{p.slug}}/hint">{{token()}}<button class="quiet" name="level" value="{{loop.index}}" {% if balance<2 %}disabled{% endif %}>{{t('Unlock hint')}} {{loop.index}} (−2 XP)</button></form>{% endif %}
-{% endfor %}
-</div>{% for l in lessons %}<p><a href="/lesson/{{l.id}}">{{t('Resume lesson')}} · <span translate="no">{{l.title}}</span></a></p>{% endfor %}
-{% if latest %}<p>{{t('Last result')}} · {{latest.passed}} / {{latest.total}}</p>{% endif %}
-</section>
-<section class="panel ide" id="ide" data-slug="{{p.slug}}" data-tests="{{p.tests|tojson|forceescape}}" data-token="{{g.csrf}}" data-ready="{{t('Ready')}}"
- data-loading="{{t('Loading Python')}}" data-busy="{{t('Running tests')}}" data-timeout="{{t('Stopped after five seconds')}}" data-failed="{{t('Check failed. Try again.')}}" data-complexity="{{t('Complexity')}}" data-expected="{{t('Expected')}}" data-actual="{{t('Actual')}}" data-saved="{{t('Saved')}}" data-ok="{{t('Passed')}}" data-no="{{t('Failed')}}">
-<div class="between"><label for="source">Python · solve()</label><small>Pyodide · 5 s</small></div>
-<div class="editor" dir="ltr"><pre id="lines" aria-hidden="true"></pre><textarea translate="no" id="source" wrap="off" spellcheck="false" maxlength="8000" autocapitalize="off" autocomplete="off" aria-describedby="keys">{{latest.source if latest else p.starter}}</textarea></div>
-<small id="keys">{{t('Tab indents. Escape then Tab leaves the editor.')}}</small>
-<div class="row actions"><button id="review" class="quiet">{{t('Review code')}}</button><button id="run">{{t('Run tests')}}</button>{% if user.role=='student' %}<button id="send">{{t('Submit')}}</button>{% endif %}</div>
-<div id="feedback" aria-live="polite"></div><h3>{{t('Test output')}}</h3>
-<pre id="console" dir="ltr" role="status" translate="no">{{t('Ready')}}</pre>
-</section></div>
+{% include 'code/workspace.html' %}
 {% endblock %}

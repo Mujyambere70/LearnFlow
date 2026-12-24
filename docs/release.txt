@@ -1,0 +1,28 @@
+LearnFlow Phase 7 | 25 December 2026 | Local release verification
+The release archive label is v1.1. The runtime health contract is version 1.5.
+Phase 6 passed 150 tests per database before this phase. Restored baseline bc10368.
+
+Commands and observed shell exit codes
+The working directory is the project root. ../qa, ../shots and ../.qa were disposable local directories. Set CHROMIUM to the browser executable or use Playwright's installed Chromium. Always use a disposable TEST_DATABASE_URL.
+
+sqlite | exit 0 | python -m unittest discover -s tests -v
+Ran 157 tests in 86.492s; OK, no skips
+postgres | exit 0 | TEST_DATABASE_URL=<isolated PostgreSQL 16.2> python -m unittest discover -s tests -v
+Ran 157 tests in 163.353s; OK, no skips
+lint | exit 0 | python -m pyflakes admin_store.py admin_views.py app.py assistant_search.py certificates.py cms_store.py code_reviewer.py cohorts.py core_store.py db.py demo_data.py ecosystem_schema.py ecosystem_views.py enterprise_schema.py flow_store.py flow_views.py i18n.py insights.py judge_store.py judge_views.py lms_store.py lms_views.py paths.py portfolio.py problems.py records.py reminder_worker.py reminders.py roles.py similarity.py sso.py store.py study_store.py study_views.py world.py tests/test_phase1.py tests/test_phase2.py tests/test_phase3.py tests/test_phase4.py tests/test_phase5.py tests/test_phase6.py tests/test_phase7.py tools/focus_check.py tools/judge_check.py tools/learning_check.py tools/ocr_check.py tools/office_check.py tools/offline_check.py tools/opencv_csp.py tools/release_check.py tools/release_files.py
+bandit | exit 0 | python -m bandit -q admin_store.py admin_views.py app.py assistant_search.py certificates.py cms_store.py code_reviewer.py cohorts.py core_store.py db.py demo_data.py ecosystem_schema.py ecosystem_views.py enterprise_schema.py flow_store.py flow_views.py i18n.py insights.py judge_store.py judge_views.py lms_store.py lms_views.py paths.py portfolio.py problems.py records.py reminder_worker.py reminders.py roles.py similarity.py sso.py store.py study_store.py study_views.py world.py
+scan | exit 1 | python -m bandit -q admin_store.py admin_views.py app.py assistant_search.py certificates.py cms_store.py code_reviewer.py cohorts.py core_store.py db.py demo_data.py ecosystem_schema.py ecosystem_views.py enterprise_schema.py flow_store.py flow_views.py i18n.py insights.py judge_store.py judge_views.py lms_store.py lms_views.py paths.py portfolio.py problems.py records.py reminder_worker.py reminders.py roles.py similarity.py sso.py store.py study_store.py study_views.py world.py tools/focus_check.py tools/judge_check.py tools/learning_check.py tools/ocr_check.py tools/office_check.py tools/offline_check.py tools/opencv_csp.py tools/release_check.py tools/release_files.py
+browser | exit 0 | python tools/release_check.py ../.qa/node_modules/axe-core/axe.min.js ../shots
+focus | exit 0 | python tools/focus_check.py ../shots
+office | exit 0 | python tools/office_check.py
+learning | exit 0 | python tools/learning_check.py
+judge | exit 0 | python tools/judge_check.py
+offline | exit 0 | python tools/offline_check.py ../.qa/node_modules/axe-core/axe.min.js
+ocr | exit 0 | python tools/ocr_check.py
+live | exit 22 | curl -fsS --max-time 12 -o ../qa/live -w "%{http_code}" https://michel-learnflow.fly.dev/healthz
+
+The wider Bandit scan found 58 test assertions and five Git subprocess warnings, all low. There were no medium or high results on the repeat. Run tests without -O and with trusted tools on PATH. The application-only scan uses the project's existing reviewed nosec annotations.
+778 route loads including 389 at 390px. Six locales. 1200px light and 390px dark. Zero unexpected statuses, document-width overflow or detected axe violations. 72 restricted requests denied as expected. The matrix bypasses CSP to inject axe. Other browser checks use the normal page policy.
+Manual sample reviewed keyboard focus, skip links, labels, dark and light field contrast and wrapping. Border-to-surface ratios rose from 1.36 and 1.93 to 6.18 and 9.16. Four additional views at 320px. No claim of full WCAG compliance.
+No live provider calls, screen reader test, real microphone test, production load test or alternate engine browser run. No Docker CLI available. Browser speech tests used simulations.
+Local smoke tests verified HTTP 200 on /healthz, /, /login, /register and /static/manifest.json. Public /healthz returned HTTP 503. No production smoke success. The checkout uses a local bundle origin, GitHub requires reauthentication, Fly access lacks app deployment permissions and flyctl and a deploy token are absent. No push or live deployment. README.md contains the commands to use with a confirmed target.

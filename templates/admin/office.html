@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Back office{% endblock %}
+{% block body %}
+<section class="office">
+<div class="between"><div><small>{{user.role|title}} · {{user.name}}</small><h1>Back office</h1></div><a class="btn" href="/admin/my-profile">My profile</a></div>
+<nav class="staff-nav" aria-label="Back office">
+{% for href,name in [('/admin','Overview'),('/admin/team','Team'),('/admin/abilities','Abilities'),('/admin/cms','Website'),('/admin/catalog','Catalog'),('/admin/problems','Python'),('/admin/data','Data'),('/admin/analytics','Analytics'),('/admin/audit','Activity')] %}
+{% if owner or href=='/admin' or pages.get(href) in grants %}
+<a href="{{href}}" {% if request.path==href %}aria-current="page"{% endif %}>{{name}}</a>
+{% endif %}{% endfor %}</nav>
+{% block work %}
+<h2>Your permissions</h2><section class="cards">{% for k in grants|sort %}<div class="panel"><small>{{k}}</small><h3>{{abilities[k]}}</h3></div>{% else %}<p>No active permissions. Contact the Owner for access.</p>{% endfor %}</section>
+{% endblock %}</section>{% endblock %}

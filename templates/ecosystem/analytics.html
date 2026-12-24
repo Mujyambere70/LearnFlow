@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Analytics{% endblock %}
+{% block body %}
+{% if admin %}<a href="/admin">Back office</a>{% endif %}
+<div class="between"><h1>{{'Learning overview' if admin else 'My progress'}}</h1>
+<nav class="row" aria-label="Period">{% for n in (7,28,84) %}<a {% if days==n %}aria-current="page" class="btn"{% endif %} href="?days={{n}}">{{n}} days</a>{% endfor %}</nav></div>
+<p>UTC · Includes today. Missing counts appear as zero. Rates without observations show no data. Minute, recall and quiz tracking starts with this release. {% if admin %}Only active student accounts are included.{% endif %}</p>
+<div class="split">{% for chart in charts %}<article class="panel"><h2>{{chart.title}}</h2><p>{{chart.description}}</p>
+{% if chart.rows %}<div class="bars" tabindex="0" role="region" aria-label="{{chart.title}}">
+{% for r in chart.rows %}<div class="bar-item"><div class="between"><span>{{r.label}}</span><strong>{{r.value}}</strong></div>
+<svg width="100%" height="12" role="img" aria-label="{{r.label}} · {{r.value}}"><rect width="100%" height="10" rx="5" fill="var(--hero)"/><rect width="{{r.width}}%" height="10" rx="5" fill="var(--green)"/></svg></div>{% endfor %}</div>
+{% else %}<p>No data</p>{% endif %}</article>{% endfor %}</div>{% endblock %}

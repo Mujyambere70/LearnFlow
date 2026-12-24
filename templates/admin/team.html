@@ -1,0 +1,32 @@
+{% extends 'admin/office.html' %}
+{% macro verify() %}{{input('current_password','Current password','','password')}}{% endmacro %}
+{% block work %}
+{% if request.path.endswith('team') %}
+<h2>Team · {{team|length}}</h2>
+<p>Changes end the affected account's sessions. Accounts with dependent records must be deactivated instead of deleted.</p>
+{% for u in team %}<details class="panel"><summary>{{u.name}} · {{u.role|title}} · {{u.email}}{% if not u.active %} · Disabled{% endif %}</summary>
+<form method="post">{{token()}}<input type="hidden" name="id" value="{{u.id}}">
+{{select('role','Role',roles,u.role)}}<label><input type="checkbox" name="active" {% if u.active %}checked{% endif %}>Active</label>
+{{verify()}}<div class="row"><button name="action" value="user">Save account</button>
+<details><summary>Delete account</summary><button name="action" value="delete">Confirm deletion</button></details></div></form></details>
+{% endfor %}
+{% else %}
+<h2>Ability matrix</h2>
+<p>Checked boxes grant permanent access. Temporary permissions expire in UTC. Changing access signs the Manager out.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Manager abilities"><table><thead><tr><th>Manager</th>{% for k in abilities %}<th>{{k}}</th>{% endfor %}</tr></thead><tbody>
+{% for u in team if u.role=='manager' and u.active %}<tr><th>{{u.name}}</th>{% for k in abilities %}
+{% set grant=ability_matrix.get((u.id,k)) %}<td><input aria-label="{{u.email}} {{k}}" form="manager-{{u.id}}" type="checkbox" name="ability" value="{{k}}" {% if grant and not grant.expires %}checked{% endif %}>
+{% if grant and grant.expires %}{{'Expired' if grant.expires<=stamp else 'Temporary'}} · {{date(grant.expires)}} · {{grant.reason}}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+{% for u in team if u.role=='manager' and u.active %}
+<section class="panel"><h3>{{u.name}} · {{u.email}}</h3>
+<form id="manager-{{u.id}}" class="row" method="post">{{action('matrix')}}<input type="hidden" name="id" value="{{u.id}}">{{verify()}}{{submit('Save permanent permissions')}}</form>
+<details><summary>Temporary grant or revoke access</summary>
+<form method="post">{{token()}}<input type="hidden" name="id" value="{{u.id}}">
+{{select('ability','Ability',abilities)}}{{input('expires','Expires UTC','','datetime-local',false)}}{{input('reason','Reason','','text',false)}}{{verify()}}
+<button name="action" value="temporary">Grant until expiry</button> <button class="quiet" name="action" value="revoke">Revoke</button></form></details></section>
+{% else %}<p>Assign a Manager in Team to start.</p>{% endfor %}
+<h2>Page rules</h2><p>The base ability is always required. Select it again to remove an additional requirement.</p>
+{% for path,base in pages.items() %}<form class="panel row" method="post">{{action('rule')}}<input type="hidden" name="path" value="{{path}}"><b>{{path}} · {{base}}</b>
+{{select('ability','Also require',abilities,rules.get(path,base))}}{{verify()}}{{submit()}}</form>{% endfor %}
+{% endif %}{% endblock %}

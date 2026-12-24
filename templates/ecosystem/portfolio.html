@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}{{data.name}} · Portfolio{% endblock %}
+{% block body %}
+<article class="narrow">
+{% if private %}<div class="between"><h1>My portfolio</h1><a class="btn" href="/portfolio/resume.pdf">Download PDF resume</a></div>
+<details class="panel" {% if not data.headline %}open{% endif %}><summary>Edit portfolio</summary>
+<form method="post">{{action('save')}}{{input('headline','Skill headline',data.headline or '')}}{{area('projects','Projects and skills',data.projects or '',false)}}{{area('languages','Language results, test and score',data.languages or '',false)}}
+<p>Saving makes your profile private and invalidates the previous link.</p>{{submit('Save privately')}}</form></details>
+{% if data.public_id %}<div class="panel"><a href="/p/{{data.public_id}}">{{origin}}/p/{{data.public_id}}</a>
+<form method="post">{{action('revoke')}}{{submit('Revoke public sharing')}}</form></div>
+{% elif data.headline %}<form class="panel" method="post">{{action('publish')}}<p>Anyone with the link can see your name, profile, projects, scores, course and track certificates, and current and future Python solves.</p>{{submit('Publish public link')}}</form>{% endif %}{% endif %}
+<section class="panel"><small>LearnFlow · Skills portfolio</small><h2>{{data.name}}</h2><p>{{data.headline or ''}}</p>
+{% if data.projects %}<h3>Projects and skills · Self-reported</h3><p class="preline">{{data.projects}}</p>{% endif %}
+{% if data.languages %}<h3>Language scores · Self-reported</h3><p class="preline">{{data.languages}}</p>{% endif %}
+<h3>Recorded course completions</h3>{% for c in data.courses %}<p><a href="/verify/{{c.id}}">{{c.title}} ↗</a></p>{% else %}<p>None yet</p>{% endfor %}
+{% for c in data.tracks %}<p>Track · <a href="/verify/track/{{c.id}}">{{c.title}} ↗</a></p>{% endfor %}
+<h3>Python · Browser-reported practice only</h3><p>{{data.solved|join(', ') or 'No solves yet'}}</p>
+</section></article>{% endblock %}

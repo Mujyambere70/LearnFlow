@@ -1,0 +1,10 @@
+<dialog id="ask-flow" aria-labelledby="ask-title">
+<div class="between"><h2 id="ask-title">Ask LearnFlow</h2><button class="quiet" type="button" id="ask-close">Close</button></div>
+<form id="ask-form" method="post" action="/api/ask">{{token()}}
+<label>Your question<input name="question" required maxlength="400" placeholder="How do I review flashcards?"></label>
+<details><summary>Optional external answer</summary>
+<label>Provider<select name="provider"><option value="local">Local search</option><option value="gemini">Gemini</option><option value="groq">Groq</option></select></label>
+<p>External services may charge fees. Never enter secrets. Notes, card text and lesson bodies stay in LearnFlow.</p>
+<label><input name="consent" type="checkbox" value="yes">Send this question and up to three matched course or FAQ titles to the selected provider for this request.</label></details>
+<button>Ask</button></form>
+<div role="status" id="answers"></div></dialog>

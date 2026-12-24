@@ -28,11 +28,28 @@ def pdf(cert, url, brand):
     doc.setFillColor("#133d36")
     for text, y, sz in [
         (brand, 491, 24),
-        ("CERTIFICATE OF COMPLETION", 425, 31),
+        (
+            (
+                "TRACK COMPLETION CERTIFICATE"
+                if "evidence" in cert
+                else "CERTIFICATE OF COMPLETION"
+            ),
+            425,
+            31,
+        ),
         (cert["learner"], 337, 38),
         ("completed", 283, 15),
         (cert["title"], 235, 26),
         (date(cert["issued"], "en"), 181, 15),
+        (
+            (
+                "Verified course records · Coding practice is browser-reported"
+                if "evidence" in cert
+                else "Course record only · Python practice is browser-reported"
+            ),
+            145,
+            12,
+        ),
         (cert["id"], 97, 11),
     ]:
         use_face = face

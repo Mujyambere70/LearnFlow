@@ -1,15 +1,26 @@
 {% extends 'base.html' %}
 {% block title %}{{l.title}}{% endblock %}
 {% macro post(parent='') %}<form method="post">{{action('post')}}<input type="hidden" name="parent" value="{{parent}}">{{area('body','Reply' if parent else 'Ask a question')}}{{submit('Post')}}</form>{% endmacro %}
+{% block head %}{% if p %}<link rel="stylesheet" href="/static/pyjudge.css">
+<script defer src="/static/runner.js"></script><script defer src="/static/pyjudge.js"></script>{% endif %}{% endblock %}
 {% block body %}
 <a href="/course/{{c.id}}" translate="no">{{c.title}}</a>
 <h1 translate="no">{{l.title}}</h1>
+{% if l.deadline %}<p>{{t('Deadline')}} · <time>{{l.deadline}}</time></p>{% endif %}
+{% if p %}<section class="judge"><div class="between"><strong>{{t('Client-reported practice')}}</strong>
+<span><span id="balance">{{balance}}</span> XP</span></div>
+<p>{{t('Python practice cannot certify a course alone. Pass a server-checked quiz or lesson question too.')}}</p>
+{% include 'code/workspace.html' %}</section>{% endif %}
 <div class="split"><article class="panel">
 {% if 'video' in media %}<video controls preload="metadata" src="/lesson/{{l.id}}/video" aria-label="{{l.title}}"></video>{% endif %}
 {% if l.video %}<a href="{{l.video}}" rel="noopener noreferrer">{{t('Watch video')}}</a>{% endif %}
 <div class="notes" translate="no">{{l.notes|notes|safe}}</div>
 {% if 'attachment' in media %}<a href="/lesson/{{l.id}}/attachment">{{t('Download attachment')}}</a>{% endif %}
-{% if l.lab %}<p>{% if l.lab.startswith('code:') and l.lab[5:] in problems %}<a href="/code/{{l.lab[5:]}}">{{t('Graded Python lab')}} · {{problems[l.lab[5:]].title}}</a> · {% if lab_passed %}✓ {{t('Solved')}}{% else %}{{t('Pass all tests before completing this lesson.')}}{% endif %} {{t('Client-reported practice')}}{% else %}<a href="/code">PyJudge · <span translate="no">{{l.lab}}</span></a>{% endif %}</p>{% endif %}
+{% if l.lab.startswith('deck:') %}
+<p>{{t('Flashcards')}} · {{t('Server-checked quiz')}} {% if deck_passed %}✓ {{t('Solved')}}{% endif %}</p>
+<div class="deck-preview">{% for front,back in pairs %}<details><summary>{{front}}</summary><p>{{back}}</p></details>{% endfor %}</div>
+{% if enrolled %}<form method="post" action="/study/practice">{{action('deck')}}<input type="hidden" name="lesson" value="{{l.id}}"><input type="hidden" name="deck" value="{{l.lab[5:]}}">{{submit('Practice quiz')}}</form>{% endif %}
+{% elif l.lab %}<p>{% if l.lab.startswith('code:') and l.lab[5:] in problems %}<a href="/code/{{l.lab[5:]}}">{{t('Client-reported practice')}} · {{problems[l.lab[5:]].title}}</a> · {% if lab_passed %}✓ {{t('Solved')}}{% else %}{{t('Pass all tests before completing this lesson.')}}{% endif %} {{t('Client-reported practice')}}{% else %}<a href="/code">PyJudge · <span translate="no">{{l.lab}}</span></a>{% endif %}</p>{% endif %}
 {% if enrolled %}<form method="post">{{action('finish')}}{% if l.question %}<label><span translate="no">{{l.question}}</span><input name="answer" required></label>{% endif %}{{submit('Complete lesson')}}</form>{% endif %}</article>
 <div><h2>{{t('Discussion')}}</h2>{{post()}}
 {% for p in posts if not p.parent %}<section class="panel"><strong translate="no">{{p.name}}</strong><p translate="no">{{p.body}}</p>

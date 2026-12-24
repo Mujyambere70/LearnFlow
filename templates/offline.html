@@ -1,0 +1,25 @@
+<!doctype html><html lang="{{g.lang}}" dir="{{'rtl' if g.lang=='ar' else 'ltr'}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearnFlow · Offline</title><link rel="manifest" href="/static/manifest.json"><link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/runner.js"></script><script defer src="/static/sync.js"></script><script defer src="/static/offline.js"></script></head>
+<body><main class="wrap daily" id="workspace" data-frame="{{frame|forceescape}}">
+<div class="between"><a href="/">LearnFlow</a><h1 data-label>Offline workspace</h1></div>
+<p id="info" role="status"></p>
+<section class="panel" id="setup"><h2>{{t('Offline workspace')}}</h2>
+<p>{{t('Use a private device. Local copies are readable in this browser profile. Sync before signing out to avoid losing changes.')}}</p>
+<button id="prepare">{{t('Save for offline use')}}</button> <a href="/login">{{t('Sign in')}}</a></section>
+<div id="tools" hidden>
+<div class="row"><button id="sync" data-label>Sync</button><button class="quiet" id="remove" data-label>Remove</button></div>
+<div class="split">
+<section class="panel"><h2 data-label>Notes</h2><label><span data-label>Notes</span><select id="notes"></select></label>
+<label><span data-label>Title</span><input id="title" maxlength="120"></label>
+<label><span data-label>Notes</span><textarea rows="7" id="body" maxlength="30000"></textarea></label>
+<button id="save" data-label>Save</button></section>
+<section class="panel"><h2 data-label>Flashcards</h2><label><span data-label>Flashcards</span><select id="decks"></select></label>
+<p id="due"></p><h3 id="front" dir="auto"></h3><details id="reveal"><summary data-label>Show answer</summary>
+<p id="back" dir="auto"></p><div class="row" id="grades"><button value="1">1</button><button value="3">3</button><button value="4">4</button><button value="5">5</button></div></details>
+</section></div>
+<section class="panel"><h2>PyJudge</h2><p data-label>Client-reported practice</p>
+<label><span data-label>Practice</span><select id="problems"></select></label><p id="task" lang="en"></p>
+<label>Python<textarea class="playground" id="source" dir="ltr" spellcheck="false" maxlength="8000" rows="10"></textarea></label>
+<button id="run" data-label>Run tests</button><pre id="result" dir="ltr" role="status"></pre></section>
+</div></main></body></html>

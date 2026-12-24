@@ -1,0 +1,29 @@
+"""Private tables stay outside the legacy admin preview and CSV allowlist."""
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tracks(id TEXT PRIMARY KEY, author TEXT NOT NULL REFERENCES users, title TEXT NOT NULL, published INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS stages(id TEXT PRIMARY KEY, track TEXT NOT NULL REFERENCES tracks, pos INTEGER NOT NULL, title TEXT NOT NULL, requirements TEXT NOT NULL, UNIQUE(track,pos));
+CREATE TABLE IF NOT EXISTS journeys(uid TEXT REFERENCES users, track TEXT REFERENCES tracks, started BIGINT NOT NULL, PRIMARY KEY(uid,track));
+CREATE TABLE IF NOT EXISTS badges(uid TEXT REFERENCES users, stage TEXT REFERENCES stages, earned BIGINT NOT NULL, PRIMARY KEY(uid,stage));
+CREATE TABLE IF NOT EXISTS track_certs(id TEXT PRIMARY KEY,uid TEXT REFERENCES users, track TEXT REFERENCES tracks,learner TEXT NOT NULL,title TEXT NOT NULL, issued BIGINT NOT NULL, evidence TEXT NOT NULL, UNIQUE(uid,track));
+CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,host TEXT NOT NULL REFERENCES users,title TEXT NOT NULL, invite TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS members(room TEXT REFERENCES rooms,uid TEXT REFERENCES users,joined BIGINT NOT NULL,blocked INTEGER NOT NULL, PRIMARY KEY(room,uid));
+CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY,room TEXT REFERENCES rooms,uid TEXT REFERENCES users,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,room TEXT REFERENCES rooms,title TEXT NOT NULL,brief TEXT NOT NULL,due BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS work(id TEXT PRIMARY KEY,task TEXT REFERENCES tasks,uid TEXT REFERENCES users,body TEXT NOT NULL,shared INTEGER NOT NULL,UNIQUE(task,uid));
+CREATE TABLE IF NOT EXISTS feedback(work_id TEXT REFERENCES work ON DELETE CASCADE,uid TEXT REFERENCES users,accuracy INTEGER,clarity INTEGER,evidence INTEGER,comment TEXT NOT NULL,PRIMARY KEY(work_id,uid));
+CREATE TABLE IF NOT EXISTS study_minutes(uid TEXT REFERENCES users,minute BIGINT NOT NULL,PRIMARY KEY(uid,minute));
+CREATE TABLE IF NOT EXISTS recall_events(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,stamp BIGINT NOT NULL,grade INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS quiz_events(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,stamp BIGINT NOT NULL,passed INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS portfolios(uid TEXT PRIMARY KEY REFERENCES users, headline TEXT NOT NULL, projects TEXT NOT NULL,languages TEXT NOT NULL, public_id TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS preferences(uid TEXT REFERENCES users,channel TEXT NOT NULL,destination TEXT NOT NULL,token TEXT NOT NULL UNIQUE, PRIMARY KEY(uid,channel));
+CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,channel TEXT NOT NULL,event TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL,attempts INTEGER NOT NULL,available BIGINT NOT NULL,lease TEXT,created BIGINT NOT NULL,seen INTEGER DEFAULT 0, UNIQUE(uid,channel,event));
+CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state,available);
+CREATE INDEX IF NOT EXISTS outbox_user ON outbox(uid,channel,created);
+CREATE INDEX IF NOT EXISTS room_members ON members(uid,blocked);
+CREATE INDEX IF NOT EXISTS room_tasks ON tasks(room,due);
+CREATE INDEX IF NOT EXISTS room_shares ON shares(room);
+CREATE INDEX IF NOT EXISTS recall_time ON recall_events(uid,stamp);
+CREATE INDEX IF NOT EXISTS quiz_time ON quiz_events(stamp);
+CREATE INDEX IF NOT EXISTS active_minutes ON study_minutes(minute,uid);
+"""

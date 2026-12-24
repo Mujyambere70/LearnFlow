@@ -1,0 +1,2 @@
+SQLite Phase 5 to 6 upgrade and restart passed. Users, courses, lessons, audit, settings and owner guard unchanged. No portfolio or delivery created.
+PostgreSQL Phase 5 to 6 upgrade and restart passed. Users, courses, lessons, audit, settings and owner guard unchanged. No portfolio or delivery created.

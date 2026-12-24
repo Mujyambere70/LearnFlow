@@ -6,7 +6,7 @@ from cryptography.fernet import Fernet
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import Invalid, now, key
 
-ROLES = ("student", "instructor", "admin")
+ROLES = ("student", "instructor", "manager", "owner")
 
 
 def field(data, k, size=120, optional=False):
@@ -55,7 +55,7 @@ class CoreMixin:
         if (
             not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
             or not 12 <= len(pw) <= 256
-            or role not in ROLES
+            or role not in ROLES or role == "owner"
         ):
             raise Invalid()
         uid = key()

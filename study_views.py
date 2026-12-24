@@ -73,6 +73,12 @@ def setup(app, s, require):
         elif tab == "notes":
             if post:
                 nid = s.save_note(uid, data)
+                if action == "quick":
+                    from study_store import summarize
+                    from db import key
+                    deck = s.new_deck(uid, dict(title=data["title"][:68]+" · "+key()[:6]),
+                                      summarize(data["body"]))
+                    return go("practice", attempt=s.start_deck(uid, deck))
                 return go("writing" if action == "write" else "notes", note=nid)
             ctx.update(s.notebook(uid, request.args.get("note")))
         elif tab == "writing":
@@ -86,6 +92,8 @@ def setup(app, s, require):
             ctx.update(s.notebook(uid, request.args.get("note")))
         elif tab == "practice":
             if post:
+                if action == "deck":
+                    return go(attempt=s.start_deck(uid, data.get("deck",""), data.get("lesson","")))
                 if action == "question":
                     s.add_question(uid, data)
                     return go()

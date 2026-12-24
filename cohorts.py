@@ -1,0 +1,262 @@
+"""Rooms use explicit snapshot sharing. A moderator never sees private drafts."""
+
+import hashlib
+import json
+import secrets
+from core_store import field, number
+from db import Invalid, Missing, key, now
+from cms_store import timestamp
+from paths import author
+
+
+def digest(code):
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+def monday(stamp):
+    day = stamp // 86400
+    return day - (day + 3) % 7
+
+
+def access(t, room, uid, write=False):
+    row = t.one("SELECT * FROM rooms WHERE id=?", (room,), write)
+    if not row:
+        raise Missing()
+    if not t.one(
+        """SELECT 1 FROM members m JOIN users u ON m.uid=u.id
+        WHERE room=? AND uid=? AND blocked=0 AND u.active=1""",
+        (room, uid),
+    ):
+        raise PermissionError()
+    host = row["host"] == uid
+    if host:
+        author(t, uid, "cohorts.manage")
+    return host
+
+
+def withdraw(t, room, uid):
+    t.run("DELETE FROM shares WHERE room=? AND uid=?", (room, uid))
+    t.run(
+        "UPDATE work SET shared=0 WHERE uid=? AND task IN (SELECT id FROM tasks WHERE room=?)",
+        (uid, room),
+    )
+    t.run(
+        """DELETE FROM feedback WHERE uid=? AND work_id IN
+        (SELECT w.id FROM work w JOIN tasks a ON a.id=w.task WHERE a.room=?)""",
+        (uid, room),
+    )
+
+
+class CohortMixin:
+    def rooms(self, uid):
+        with self.tx() as t:
+            try:
+                author(t, uid, "cohorts.manage")
+            except PermissionError:
+                create = False
+            else:
+                create = True
+            return dict(
+                can_create=create,
+                rooms=t.all(
+                    """SELECT r.id,r.title,r.host FROM rooms r JOIN members m ON r.id=m.room
+                WHERE m.uid=? AND blocked=0 ORDER BY r.title""",
+                    (uid,),
+                ),
+            )
+
+    def enter(self, uid, d):
+        with self.tx(True) as t:
+            if d.get("action") == "create":
+                author(t, uid, "cohorts.manage")
+                rid = key()
+                t.run(
+                    "INSERT INTO rooms VALUES(?,?,?,NULL)",
+                    (rid, uid, field(d, "title")),
+                )
+                t.log(uid, "create cohort", rid)
+            elif d.get("action") == "join":
+                r = t.one(
+                    "SELECT id FROM rooms WHERE invite=?",
+                    (digest(field(d, "code")),),
+                    True,
+                )
+                if not r:
+                    raise Invalid()
+                rid = r["id"]
+                if t.one(
+                    "SELECT 1 FROM members WHERE room=? AND uid=? AND blocked=1",
+                    (rid, uid),
+                ):
+                    raise PermissionError()
+            else:
+                raise Invalid()
+            t.run(
+                "INSERT INTO members VALUES(?,?,?,0) ON CONFLICT DO NOTHING",
+                (rid, uid, now()),
+            )
+            return rid
+
+    def room(self, uid, rid):
+        with self.tx() as t:
+            host = access(t, rid, uid)
+            r = t.one("SELECT id,title,host FROM rooms WHERE id=?", (rid,))
+            board = t.all(
+                """SELECT u.id,u.name,COALESCE(SUM(x.xp),0) xp FROM members m JOIN users u ON m.uid=u.id
+                LEFT JOIN rewards x ON x.uid=m.uid AND x.day>=? AND x.day<=? AND x.day>=CAST(m.joined/86400 AS BIGINT) AND x.xp>0
+                WHERE m.room=? AND m.blocked=0 AND u.active=1 GROUP BY u.id,u.name ORDER BY xp DESC,u.name,u.id""",
+                (monday(now()), now() // 86400, rid),
+            )
+            shares = t.all(
+                """SELECT s.*,u.name FROM shares s JOIN users u ON u.id=s.uid
+                WHERE s.room=? AND u.active=1 ORDER BY s.title""",
+                (rid,),
+            )
+            for s in shares:
+                if s["kind"] == "deck":
+                    s["cards"] = json.loads(s.pop("body"))
+            assignments = t.all("SELECT * FROM tasks WHERE room=? ORDER BY due", (rid,))
+            works = t.all(
+                """SELECT w.*,u.name FROM work w JOIN tasks a ON a.id=w.task JOIN users u ON u.id=w.uid
+                WHERE a.room=? AND u.active=1 AND (w.uid=? OR w.shared=1)""",
+                (rid, uid),
+            )
+            reviews = t.all(
+                """SELECT f.*,u.name FROM feedback f JOIN work w ON w.id=f.work_id
+                JOIN tasks a ON w.task=a.id JOIN users u ON u.id=f.uid WHERE a.room=? AND
+                (w.uid=? OR (w.shared=1 AND (f.uid=? OR ?=1)))""",
+                (rid, uid, uid, int(host)),
+            )
+            return dict(
+                room=r,
+                host=host,
+                board=board,
+                shares=shares,
+                tasks=assignments,
+                works=works,
+                reviews=reviews,
+                notes=t.all("SELECT id,title FROM notes WHERE uid=?", (uid,)),
+                decks=t.all("SELECT id,title FROM decks WHERE uid=?", (uid,)),
+                stamp=now(),
+            )
+
+    def room_action(self, uid, rid, d):
+        action = field(d, "action")
+        with self.tx(True) as t:
+            host = access(t, rid, uid, True)
+            if (
+                action
+                in ("issue", "revoke", "block", "assign", "moderate", "hide_review")
+                and not host
+            ):
+                raise PermissionError()
+            if action in ("issue", "revoke"):
+                code = secrets.token_urlsafe(24) if action == "issue" else None
+                t.run(
+                    "UPDATE rooms SET invite=? WHERE id=?",
+                    (digest(code) if code else None, rid),
+                )
+                t.log(uid, "invite " + action, rid)
+                return code
+            if action in ("leave", "block"):
+                target = uid if action == "leave" else field(d, "id")
+                if target == t.one("SELECT host FROM rooms WHERE id=?", (rid,))["host"]:
+                    raise Invalid()
+                withdraw(t, rid, target)
+                if action == "block":
+                    t.run(
+                        "UPDATE members SET blocked=1 WHERE uid=? AND room=?",
+                        (target, rid),
+                    )
+                else:
+                    t.run("DELETE FROM members WHERE uid=? AND room=?", (target, rid))
+            elif action == "share":
+                kind, src = field(d, "kind"), field(d, "id")
+                if kind == "note":
+                    data = t.one(
+                        "SELECT title,body FROM notes WHERE uid=? AND id=?", (uid, src)
+                    )
+                elif kind == "deck":
+                    data = t.one(
+                        "SELECT title FROM decks WHERE uid=? AND id=?", (uid, src)
+                    )
+                    if data:
+                        pairs = self.deck_pairs(t, src)
+                        if not pairs:
+                            raise Invalid()
+                        data["body"] = json.dumps(pairs)
+                else:
+                    raise Invalid()
+                if not data:
+                    raise Missing()
+                t.run(
+                    "INSERT INTO shares VALUES(?,?,?,?,?,?)",
+                    (key(), rid, uid, kind, data["title"], data["body"]),
+                )
+            elif action == "unshare":
+                if not t.run(
+                    "DELETE FROM shares WHERE id=? AND room=? AND (uid=? OR ?=1)",
+                    (field(d, "id"), rid, uid, int(host)),
+                ).rowcount:
+                    raise Missing()
+            elif action == "assign":
+                due = timestamp(d.get("due"))
+                if due <= now():
+                    raise Invalid()
+                t.run(
+                    "INSERT INTO tasks VALUES(?,?,?,?,?)",
+                    (key(), rid, field(d, "title"), field(d, "brief", 4000), due),
+                )
+            elif action == "submit":
+                task = field(d, "task")
+                if not t.one(
+                    "SELECT 1 FROM tasks WHERE room=? AND id=? AND due>?",
+                    (rid, task, now()),
+                ):
+                    raise Invalid()
+                # Replacing a draft clears scores for the previous version and resets visibility.
+                t.run("DELETE FROM work WHERE uid=? AND task=?", (uid, task))
+                t.run(
+                    "INSERT INTO work VALUES(?,?,?,?,0)",
+                    (key(), task, uid, field(d, "body", 12000)),
+                )
+            elif action in ("open", "close", "moderate", "review", "hide_review"):
+                wid = field(d, "id")
+                w = t.one(
+                    "SELECT w.*,a.due FROM work w JOIN tasks a ON a.id=w.task WHERE w.id=? AND a.room=?",
+                    (wid, rid),
+                )
+                if not w:
+                    raise Missing()
+                if action == "review":
+                    if w["uid"] == uid or not w["shared"]:
+                        raise PermissionError()
+                    values = [
+                        number(d.get(k), 5) for k in ("accuracy", "clarity", "evidence")
+                    ]
+                    t.run(
+                        "INSERT INTO feedback VALUES(?,?,?,?,?,?)",
+                        (wid, uid, *values, field(d, "comment", 1500)),
+                    )
+                elif action == "hide_review":
+                    if not w["shared"]:
+                        raise PermissionError()
+                    t.run(
+                        "DELETE FROM feedback WHERE work_id=? AND uid=?",
+                        (wid, field(d, "reviewer")),
+                    )
+                else:
+                    if action != "moderate" and w["uid"] != uid:
+                        raise PermissionError()
+                    if action == "moderate":
+                        if not w["shared"]:
+                            raise PermissionError()
+                        t.run("DELETE FROM work WHERE id=?", (wid,))
+                    else:
+                        t.run(
+                            "UPDATE work SET shared=? WHERE id=?",
+                            (int(action == "open"), wid),
+                        )
+            else:
+                raise Invalid()
+            t.log(uid, "cohort " + action, rid)

@@ -16,6 +16,7 @@ from demo_data import seed
 from i18n import LANGS
 from werkzeug.datastructures import MultiDict
 from study_store import PASSAGES
+from problems import PROBLEMS
 
 
 def main(folder):
@@ -30,6 +31,13 @@ def main(folder):
     )
     s = app.store
     seed(s, pwd)
+    mid = s.register(
+        dict(name="Site editor", email="manager@learnflow.demo", password=pwd),
+        "manager",
+    )
+    with s.tx(True) as t:
+        for ability in ("cms.manage", "catalog.manage", "data.view"):
+            t.run("INSERT INTO manager_grants VALUES(?,?,0,'')", (mid, ability))
     cid = s.catalog(q="Programming")[0][0]["id"]
     lessons = s.detail(cid, None)["lessons"]
     u = s.current(s.authenticate("student@learnflow.demo", pwd))
@@ -58,6 +66,49 @@ def main(folder):
             )
         ),
     )
+    with s.tx(True) as t:
+        for lesson, lab in zip(lessons, ("code:howler", "deck:academic")):
+            t.run("UPDATE lessons SET lab=? WHERE id=?", (lab, lesson["id"]))
+            s.deadline(t, lesson["id"], "2099-01-01")
+    teacher = s.current(s.authenticate("instructor@learnflow.demo", pwd))["id"]
+    path = s.path_action(
+        teacher, dict(action="create", title="Python Backend Engineer Track")
+    )
+    for name, k, v in [("Basics", "courses", cid), ("Practice", "problems", "howler")]:
+        s.path_action(
+            teacher, MultiDict(dict(action="stage", track=path, title=name, **{k: v}))
+        )
+    s.path_action(teacher, dict(action="publish", track=path))
+    with s.tx(True) as t:
+        s.reward(t, uid, "solve:howler", 10)
+    s.path_action(uid, dict(action="join", track=path))
+    track_code = next(iter(s.paths(u)["tracks"]))["cert"]
+    rid = s.enter(teacher, dict(action="create", title="Backend team"))
+    invite = s.room_action(teacher, rid, dict(action="issue"))
+    s.enter(uid, dict(action="join", code=invite))
+    s.room_action(uid, rid, dict(action="share", kind="deck", id=deck))
+    s.room_action(
+        teacher,
+        rid,
+        dict(
+            action="assign",
+            title="First program",
+            brief="Review the code.",
+            due="2099-01-01T10:00",
+        ),
+    )
+    s.save_portfolio(
+        uid,
+        dict(
+            action="save",
+            headline="Student developer",
+            projects="LearnFlow",
+            languages="Russian B1",
+        ),
+    )
+    s.save_portfolio(uid, dict(action="publish"))
+    link = s.portfolio(uid)["public_id"]
+    quiz = s.start_deck(uid, deck)
     course = "/course/" + cid
     server = make_server("127.0.0.1", 0, app, threaded=True)
     base = "http://127.0.0.1:" + str(server.server_port)
@@ -65,10 +116,13 @@ def main(folder):
     axe = Path(sys.argv[1]).read_text()
     errors = []
     checks = 0
+    denied = 0
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=getenv("CHROMIUM"))
         for role, urls in {
             "guest": [
+                "/verify/track/" + track_code,
+                "/p/" + link,
                 "/",
                 "/login",
                 "/register",
@@ -76,12 +130,26 @@ def main(folder):
                 "/?q=variables",
                 "/verify/" + code,
             ],
-            "student": ["/profile", "/", course, "/lesson/" + lessons[0]["id"]]
+            "student": [
+                "/paths",
+                "/cohorts",
+                "/cohorts/" + rid,
+                "/analytics",
+                "/portfolio",
+                "/notifications",
+                "/offline",
+                "/profile",
+                "/",
+                course,
+                "/lesson/" + lessons[0]["id"],
+            ]
             + [
                 "/study/" + tab
                 for tab in ("cards", "notes", "writing", "practice", "gpa")
             ]
             + [
+                "/lesson/" + lessons[1]["id"],
+                "/study/practice?attempt=" + quiz,
                 "/study/cards?deck=" + deck,
                 "/study/notes?note=" + note,
                 "/study/writing?note=" + note,
@@ -90,14 +158,40 @@ def main(folder):
                 "/code/leaderboard",
                 "/code/howler",
                 "/code/grid",
+                "/code/roll-call",
+                "/code/running-balance",
+                "/code/word-podium",
             ],
             "instructor": [
+                "/paths",
+                "/cohorts/" + rid,
                 "/builder",
                 "/builder/" + cid,
                 "/code/review/howler",
                 "/code/hello",
             ],
-            "admin": ["/admin", "/admin?table=users", "/code/review/hello"],
+            "manager": [
+                "/admin",
+                "/admin/my-profile",
+                "/admin/cms",
+                "/admin/catalog",
+                "/admin/data",
+                "/builder/" + cid,
+            ],
+            "admin": [
+                "/admin/analytics",
+                "/admin/my-profile",
+                "/admin/team",
+                "/admin/abilities",
+                "/admin/cms",
+                "/admin/catalog",
+                "/admin/problems",
+                "/admin/data",
+                "/admin/audit",
+                "/admin",
+                "/admin?table=users",
+                "/code/review/hello",
+            ],
         }.items():
             ctx = b.new_context(bypass_csp=True)
             p = ctx.new_page()
@@ -115,37 +209,96 @@ def main(folder):
                 with p.expect_navigation():
                     p.click(".locale button")
                 assert p.locator("html").get_attribute("lang") == lang
-                for url in urls:
+                assert p.locator("html").get_attribute("dir") == (
+                    "rtl" if lang == "ar" else "ltr"
+                )
+                if role != "admin":
+                    for restricted in (
+                        "/admin/team",
+                        "/admin/abilities",
+                        "/admin/analytics",
+                    ):
+                        result = ctx.request.get(base + restricted, max_redirects=0)
+                        assert result.status in (302, 303, 401, 403, 404), (
+                            role,
+                            restricted,
+                            result.status,
+                        )
+                        denied += 1
+                views = list(urls)
+                if lang == "en" and role == "student":
+                    views.extend(
+                        "/code/" + slug
+                        for slug in PROBLEMS
+                        if "/code/" + slug not in urls
+                    )
+                if lang == "en" and role == "guest":
+                    views.append("/unknown-page")
+                for url in views:
                     for w, h, theme in [(1200, 1130, "light"), (390, 844, "dark")]:
                         p.evaluate("v=>localStorage.theme=v", theme)
                         p.set_viewport_size(dict(width=w, height=h))
                         response = p.goto(base + url)
                         checks += 1
-                        if response.status != 200 or p.evaluate(
+                        if response.status != (
+                            404 if url == "/unknown-page" else 200
+                        ) or p.evaluate(
                             "document.documentElement.scrollWidth>innerWidth"
                         ):
                             errors.append(
                                 (role, url, w, lang, response.status, "layout")
                             )
-                        if lang == "en":
+                        if response.status < 500:
                             p.add_script_tag(content=axe)
                             result = p.evaluate(
                                 """async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>[v.id,v.nodes[0].target,v.nodes[0].failureSummary])"""
                             )
                             if result:
                                 errors.append((role, url, w, result))
-                            if len(sys.argv) > 2:
+                            if len(sys.argv) > 2 and (
+                                (
+                                    role == "student"
+                                    and url
+                                    in (
+                                        "/",
+                                        "/study/cards",
+                                        "/code/howler",
+                                        course,
+                                        "/lesson/" + lessons[0]["id"],
+                                    )
+                                    and lang in ("en", "ru", "ar", "zh")
+                                )
+                                or (
+                                    role == "instructor"
+                                    and url == "/code/review/howler"
+                                    and lang in ("en", "fr")
+                                )
+                                or (
+                                    role in ("admin", "manager")
+                                    and url == "/admin/cms"
+                                    and lang == "en"
+                                )
+                                or (
+                                    role == "guest"
+                                    and url == "/"
+                                    and lang in ("fr", "es")
+                                )
+                            ):
                                 p.screenshot(
                                     path=str(
                                         Path(sys.argv[2])
-                                        / f"{role}-{urls.index(url)}-{w}.png"
+                                        / f"{role}-{lang}-{views.index(url)}-{w}.png"
                                     )
                                 )
+                p.keyboard.press("Tab")
+                assert p.evaluate("document.activeElement !== document.body")
                 p.keyboard.press("Control+k")
-                assert p.locator("dialog").is_visible()
+                assert p.locator("dialog").first.is_visible()
                 p.keyboard.press("Escape")
+                assert not p.locator("dialog").first.is_visible()
             ctx.close()
             print(role, checks, len(errors), flush=True)
+        print("Denied", denied, flush=True)
         b.close()
     server.shutdown()
     for error in errors:

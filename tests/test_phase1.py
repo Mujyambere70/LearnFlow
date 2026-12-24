@@ -222,8 +222,8 @@ class PhaseOne(PlatformCase):
         self.assertEqual(self.app.test_client().get("/course/" + cid).status_code, 403)
         self.login("admin")
         self.assertIn(b"Statistics", self.c.get("/admin").data)
-        self.assertEqual(self.post("/admin", action="approve", id=cid).status_code, 302)
-        self.assertEqual(self.post("/admin", action="approve", id=cid).status_code, 400)
+        self.assertEqual(self.post("/admin", current_password=PASSWORD, action="approve", id=cid).status_code, 302)
+        self.assertEqual(self.post("/admin", current_password=PASSWORD, action="approve", id=cid).status_code, 400)
         rows = self.s.detail(cid, None)["lessons"]
         self.assertEqual([x["pos"] for x in rows], [1, 2])
         self.assertNotIn(b"<script>alert", self.c.get("/lesson/" + rows[0]["id"]).data)
@@ -314,13 +314,13 @@ class PhaseOne(PlatformCase):
         self.login("admin")
         self.assertEqual(
             self.post(
-                "/admin", action="settings", accent="bad", brand="Site", languages="ru"
+                "/admin", current_password=PASSWORD, action="settings", accent="bad", brand="Site", languages="ru"
             ).status_code,
             400,
         )
         self.post(
             "/admin",
-            action="settings",
+            current_password=PASSWORD, action="settings",
             accent="#114433",
             brand="Study",
             languages=["en", "fr"],
@@ -340,23 +340,24 @@ class PhaseOne(PlatformCase):
         admin = self.login("admin")
         self.assertEqual(
             self.post(
-                "/admin", action="user", id=admin["id"], role="student"
+                "/admin", current_password=PASSWORD, action="user", id=admin["id"], role="student"
             ).status_code,
             400,
         )
-        self.post("/admin", action="user", id=u["id"], role="instructor", active="on")
+        self.post("/admin", current_password=PASSWORD, action="user", id=u["id"], role="instructor", active="on")
         self.assertIsNone(self.s.current(sid))
         self.assertEqual(self.login()["role"], "instructor")
 
     def test_restore(self):
         admin = self.login("admin")
-        blob = self.post("/admin/backup").data
+        blob = self.post("/admin/backup",current_password=PASSWORD).data
         self.assertNotIn(b"Alex Kim", blob)
         with self.assertRaises(Invalid):
             self.s.restore(admin["id"], blob[:-10])
-        self.post("/profile", name="New name")
+        with self.s.tx(True) as t:
+            t.run("UPDATE users SET name='New name' WHERE id=?",(admin["id"],))
         r = self.post(
-            "/admin/restore", backup=(BytesIO(blob), "old.json"), confirm="RESTORE"
+            "/admin/restore", backup=(BytesIO(blob), "old.json"), current_password=PASSWORD,confirm="RESTORE"
         )
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.login("admin")["name"], admin["name"])
@@ -469,11 +470,11 @@ class PhaseOne(PlatformCase):
 
     def test_backup_cannot_cross_installations(self):
         self.login("admin")
-        archive = self.post("/admin/backup").data
+        archive = self.post("/admin/backup",current_password=PASSWORD).data
         self.s.protect(key())
         result = self.post(
             "/admin/restore",
-            confirm="RESTORE",
+            current_password=PASSWORD,confirm="RESTORE",
             backup=(BytesIO(archive), "backup.json"),
         )
         self.assertEqual(result.status_code, 400)

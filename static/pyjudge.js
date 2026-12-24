@@ -3,7 +3,7 @@
     const ui = $('ide').dataset, editor = $('source'), output = $('console');
     const tests = JSON.parse(ui.tests);
     const buttons = [...document.querySelectorAll('.actions button')];
-    let escapeTab = false, runtime;
+    let escapeTab = false;
     function lines() {
         $('lines').textContent = editor.value.split('\n').map((_,i)=>i+1).join('\n');
         $('lines').scrollTop = editor.scrollTop;
@@ -19,39 +19,6 @@
         escapeTab = e.key === 'Escape';
     };
     lines();
-    async function assets() {
-        const root = '/static/vendor/pyodide/';
-        const scripts = [], files = {};
-        await Promise.all(['pyodide.js','pyodide.asm.js','pyjudge_worker.js','pyodide.asm.wasm','pyodide-lock.json','python_stdlib.zip'].map(async (name,i)=>{
-            const r = await fetch(i===2 ? '/static/pyjudge_worker.js' : root+name);
-            if (!r.ok) throw Error();
-            if (i<3) scripts[i] = (await r.text())+'\n;\n';
-            else files[name] = await r.arrayBuffer();
-        }));
-        return {scripts,files};
-    }
-    async function run(source) {
-        runtime ??= assets();
-        const {scripts,files} = await runtime;
-        return new Promise((resolve,reject)=>{
-            const frame = document.createElement('iframe');
-            frame.hidden = true;
-            frame.title = 'Pyodide';
-            frame.setAttribute('sandbox','allow-scripts');
-            const channel = new MessageChannel();
-            const cleanup = () => { clearTimeout(timer); frame.remove(); channel.port1.close(); };
-            const timer = setTimeout(()=>{cleanup();reject(Error());},45000);
-            channel.port1.onmessage = ({data})=>{
-                if (data.type === 'ready') { output.textContent = ui.busy; return; }
-                cleanup();
-                resolve(data);
-            };
-            frame.onload = () => frame.contentWindow.postMessage({scripts,
-                payload:{assets:files,source,tests:ui.tests}},'*',[channel.port2]);
-            frame.src = '/code/runtime';
-            document.body.append(frame);
-        });
-    }
     async function post(action,body) {
         const headers = {'X-CSRF-Token':ui.token};
         if (typeof body==='string') headers['Content-Type']='application/json';
@@ -71,22 +38,24 @@
             output.textContent = report.valid ? ui.ready || '✓' : ui.failed;
             if (action==='review' || !report.valid) return;
             output.textContent = ui.loading;
-            const data = await run(source);
+            const data = await window.runPractice(source,ui,output);
             if (data.type==='timeout') {output.textContent=ui.timeout;return;}
             if (data.type!=='done') {output.textContent=ui.failed+'\n'+String(data.message).slice(-600);return;}
             const passed = data.results.map(row=>row[0]);
             const count = passed.filter(Boolean).length;
             output.textContent = [count+' / '+tests.length+' · '+data.ms+' ms',
-                ...data.results.map(([ok,actual,expected],i)=>
-                    '#'+(i+1)+' '+(ok?ui.ok:ui.no)+' · solve('+JSON.stringify(tests[i][0][0])+')\n'+
-                    ui.expected+': '+expected+'\n'+ui.actual+': '+actual)].join('\n\n');
+                ...data.results.map(([ok,actual,expected],i)=>{
+                    const input = JSON.stringify(tests[i][0][0]);
+                    const call = ui.mode === 'stdio' ? 'stdin: '+input : 'solve('+input+')';
+                    return '#'+(i+1)+' '+(ok?ui.ok:ui.no)+' · '+call+'\n'+
+                        ui.expected+': '+expected+'\n'+ui.actual+': '+actual;
+                })].join('\n\n');
             if (action==='send') {
                 const result = await post('submit',JSON.stringify({problem,source,ticket:report.ticket,ms:data.ms,passed}));
                 $('balance').textContent = result.balance;
                 output.textContent += '\n\n'+ui.saved+' · +'+result.xp+' XP';
             }
         } catch {
-            runtime = null;
             output.textContent += '\n'+ui.failed;
         } finally {
             buttons.forEach(b=>b.disabled=false);

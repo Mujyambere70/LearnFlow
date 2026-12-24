@@ -1,0 +1,13 @@
+<section class="daily">
+<div class="between"><h1>{{web.single.dashboard.title if web.single.dashboard else t('Today')}}</h1><a href="/offline">{{t('Offline workspace')}} ↗</a></div>
+<div class="daily-grid">
+<section class="daily-main"><div class="between"><h2>{{t('Active courses')}}</h2><b>{{today.streak}} · {{t('Streak days')}}</b></div>
+{% for c in courses if c.started and c.resume_id %}
+<div class="between daily-course"><div><strong translate="no">{{c.title}}</strong><br>{{progress(c.done,c.total)}}</div><a class="btn" href="/lesson/{{c.resume_id}}">{{t('Resume lesson')}}</a></div>
+{% else %}<a href="#catalog">{{t('Explore courses')}}</a>{% endfor %}
+{{search()}}</section>
+<section class="panel"><h2>{{t('Daily challenge')}}</h2>{% if today.challenge %}<a href="/code/{{today.challenge.slug}}">{{today.challenge.title}} →</a><p>{{t(today.challenge.level)}} · {{today.challenge.xp}} XP</p>{% endif %}<a href="/code/leaderboard">{{t('Leaderboard')}}</a></section>
+<section class="panel"><h2>{{t('Flashcards')}} · {{t('Due')}}</h2>{% for d in today.due %}<a class="between" href="/study/cards?deck={{d.id}}">{{t(d.title) if d.builtin else d.title}} <b>{{d.n}}</b></a>{% else %}0{% endfor %}</section>
+<section class="panel"><h2>{{t('Upcoming deadlines')}}</h2>{% for d in today.deadlines %}<a class="between" href="/lesson/{{d.id}}">{{d.course}} · {{d.title}} <time>{{d.day}}</time></a>{% else %}{{t('No records')}}{% endfor %}</section>
+<section class="panel"><h2>{{t('Grades')}}</h2>{% if today.term %}<strong>{{today.term.title}} · {{today.term.average}} ({{today.term.scale}})</strong>{% endif %}<p><a href="/study/gpa">GPA →</a></p></section>
+</div></section><div id="catalog"></div>

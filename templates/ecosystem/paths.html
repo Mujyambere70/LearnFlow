@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Learning paths{% endblock %}
+{% block body %}
+<div class="between"><h1>Learning paths</h1><a href="/cohorts">Study cohorts ↗</a></div>
+<p>Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.</p>
+{% if manage %}<form class="panel row" method="post">{{action('create')}}{{input('title','Track title',extra='placeholder="Python Backend Engineer Track"')}}{{submit('Start a roadmap')}}</form>{% endif %}
+<div class="cards">{% for track in tracks %}
+<article class="panel" id="track-{{track.id}}"><small>{{'Published' if track.published else 'Draft'}} · {{track.steps|length}} stages</small>
+<h2>{{track.title}}</h2>
+{% if track.started %}<progress value="{{track.steps|selectattr('earned')|list|length}}" max="{{track.steps|length}}" aria-label="Completed stages"></progress>{% endif %}
+{% for stage in track.steps %}<section class="milestone"><strong>{{stage.pos}} · {{stage.title}}</strong>
+{% if stage.earned %}<p class="badge">✓ Badge earned · {{date(stage.earned)}}</p>{% endif %}
+{% for k in stage.courses %}<p>Course · <a href="/course/{{k}}">{{courses.get(k,'Unavailable')}}</a></p>{% endfor %}
+{% for k in stage.problems %}<p>Practice · <a href="/code/{{k}}">{{exercises[k].title if k in exercises else k}}</a></p>{% endfor %}</section>{% endfor %}
+{% if track.cert %}<a class="btn" href="/paths/certificate/{{track.cert}}.pdf">Track certificate · PDF</a> <a href="/verify/track/{{track.cert}}">Verify</a>
+{% elif track.published and not track.started and user.role=='student' %}<form method="post">{{action('join')}}<input type="hidden" name="track" value="{{track.id}}">{{submit('Join path')}}</form>
+{% elif not track.published and manage %}<form method="post">{{action('stage')}}<input type="hidden" name="track" value="{{track.id}}">
+{{input('title','Stage name')}}<details><summary>Choose courses</summary>{% for k,v in courses.items() %}<label><input type="checkbox" name="courses" value="{{k}}">{{v}}</label>{% endfor %}</details>
+<details><summary>Choose coding problems</summary>{% for k,v in exercises.items() %}<label><input type="checkbox" name="problems" value="{{k}}">{{v.title}}</label>{% endfor %}</details>
+{{submit('Append stage')}}</form><p>Include at least two stages and one course. Publication locks the stage list.</p>
+<form method="post" class="row">{{token()}}<input type="hidden" name="track" value="{{track.id}}"><button class="quiet" name="action" value="undo">Undo last</button><button name="action" value="publish">Publish</button></form>
+{% endif %}</article>{% else %}<p>No paths published yet.</p>{% endfor %}</div>
+{% endblock %}

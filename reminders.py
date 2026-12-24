@@ -1,0 +1,317 @@
+"""Durable delivery. A lease is a fencing token, not a held network transaction."""
+
+import json
+import os
+import re
+import smtplib
+import ssl
+from email.message import EmailMessage
+from urllib.parse import urlsplit
+import requests
+from db import Invalid, key, now
+from cohorts import monday
+from insights import admin_metrics
+
+DELAYS = (60, 300, 1800, 7200)
+CHANNELS = ("inapp", "email", "telegram", "push")
+
+
+def push_payload(raw):
+    try:
+        data = json.loads(raw)
+        url = data["endpoint"]
+        parts = urlsplit(url)
+        if (
+            not re.fullmatch(
+                r"https://(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com)/[a-zA-Z0-9._:/%?=&+-]+",
+                url,
+            )
+            or len(url) > 2500
+            or parts.fragment
+        ):
+            raise Invalid()
+        keys = {k: data["keys"][k] for k in ("auth", "p256dh")}
+        if not all(
+            re.fullmatch(r"[a-zA-Z0-9_-]{16,160}={0,2}", v) for v in keys.values()
+        ):
+            raise Invalid()
+        return json.dumps(dict(endpoint=url, keys=keys))
+    except (ValueError, AttributeError, TypeError, KeyError, RecursionError):
+        raise Invalid() from None
+
+
+class Reminders:
+    def preferences(self, uid, d):
+        with self.tx(True) as t:
+            user = t.one(
+                "SELECT email FROM users WHERE id=? AND active=1", (uid,), True
+            )
+            if not user:
+                raise PermissionError()
+            selected = set(d.getlist("channel"))
+            if not selected <= set(CHANNELS):
+                raise Invalid()
+            for channel in CHANNELS:
+                old = t.one(
+                    "SELECT destination FROM preferences WHERE uid=? AND channel=?",
+                    (uid, channel),
+                )
+                if channel not in selected:
+                    t.run(
+                        "DELETE FROM preferences WHERE uid=? AND channel=?",
+                        (uid, channel),
+                    )
+                    cancel(t, uid, channel)
+                    continue
+                destination = ""
+                if channel == "telegram":
+                    destination = d.get("chat", "").strip()
+                    if not destination and old:
+                        continue
+                    if not re.fullmatch("[1-9][0-9]{3,15}", destination):
+                        raise Invalid()
+                if channel == "push":
+                    if not d.get("subscription") and old:
+                        continue
+                    destination = push_payload(d.get("subscription"))
+                if channel == "email":
+                    destination = user["email"]
+                if (
+                    old
+                    and self.fernet.decrypt(old["destination"]).decode() == destination
+                ):
+                    continue
+                cancel(t, uid, channel)
+                t.run(
+                    """INSERT INTO preferences VALUES(?,?,?,?) ON CONFLICT(uid,channel)
+                  DO UPDATE SET destination=excluded.destination,token=excluded.token""",
+                    (
+                        uid,
+                        channel,
+                        self.fernet.encrypt(destination.encode()).decode(),
+                        key(),
+                    ),
+                )
+            t.log(uid, "notification preferences")
+
+    def unsubscribe(self, token):
+        with self.tx(True) as t:
+            r = t.one(
+                "SELECT uid,channel FROM preferences WHERE token=?", (token,), True
+            )
+            if r:
+                t.run("DELETE FROM preferences WHERE token=?", (token,))
+                cancel(t, r["uid"], r["channel"])
+
+    def alerts(self, uid):
+        with self.tx() as t:
+            return dict(
+                enabled={
+                    r["channel"]
+                    for r in t.all(
+                        "SELECT channel FROM preferences WHERE uid=?", (uid,)
+                    )
+                },
+                messages=t.all(
+                    "SELECT * FROM outbox WHERE uid=? AND state='sent' AND channel='inapp' ORDER BY created DESC LIMIT 50",
+                    (uid,),
+                ),
+                failed=t.all(
+                    "SELECT id,channel,created FROM outbox WHERE uid=? AND state='dead' ORDER BY created DESC LIMIT 20",
+                    (uid,),
+                ),
+            )
+
+    def schedule(self, stamp=None):
+        stamp = now() if stamp is None else stamp
+        day = stamp // 86400
+        with self.tx(True) as t:
+            users = t.all(
+                """SELECT DISTINCT u.id,u.role FROM users u JOIN preferences p ON p.uid=u.id WHERE u.active=1"""
+            )
+            roles = {u["id"]: u["role"] for u in users}
+
+            def enqueue(uid, event, body):
+                t.run(
+                    """INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                    SELECT ? || channel,uid,channel,?,?,'pending',0,?,? FROM preferences WHERE uid=?
+                    ON CONFLICT DO NOTHING""",
+                    (key(), event, body, stamp, stamp, uid),
+                )
+
+            for r in t.all(
+                "SELECT uid,count(*) n FROM study_reviews WHERE due<=? GROUP BY uid",
+                (stamp,),
+            ):
+                if r["uid"] in roles:
+                    enqueue(
+                        r["uid"],
+                        "cards:" + str(day),
+                        f"{r['n']} flashcards are due for review.",
+                    )
+            for r in t.all(
+                """SELECT a.id,m.uid,a.due FROM tasks a JOIN members m ON m.room=a.room
+                 WHERE m.blocked=0 AND a.due>? AND a.due<=?""",
+                (stamp, stamp + 86400),
+            ):
+                if r["uid"] in roles:
+                    enqueue(
+                        r["uid"],
+                        "task:" + r["id"],
+                        "A cohort assignment is due within 24 hours. Open Cohorts for details.",
+                    )
+            week = monday(stamp)
+            if "owner" in roles.values():
+                summary = admin_metrics(t, week * 86400 - 1, 7)
+                body = "Weekly Owner summary · " + ", ".join(
+                    r["label"] + " " + r["value"]
+                    for c in summary[:2]
+                    for r in c["rows"]
+                )
+                for uid, role in roles.items():
+                    if role == "owner":
+                        enqueue(uid, "owner:" + str(week), body)
+
+    def claim(self, stamp):
+        with self.tx(True) as t:
+            sql = """SELECT id FROM outbox WHERE state IN ('pending','sending') AND available<=?
+                ORDER BY available,id LIMIT 1"""
+            if self.pg:
+                sql += " FOR UPDATE SKIP LOCKED"
+            row = t.one(sql, (stamp,))
+            if not row:
+                return None
+            return t.one(
+                """UPDATE outbox SET state='sending',lease=?,available=? WHERE id=? RETURNING *""",
+                (key(), stamp + 180, row["id"]),
+            )
+
+    def deliver_one(self, origin, stamp=None, sender=None):
+        stamp = now() if stamp is None else stamp
+        job = self.claim(stamp)
+        if not job:
+            return False
+        with self.tx() as t:
+            pref = t.one(
+                """SELECT p.*,u.email,u.role FROM preferences p JOIN users u ON u.id=p.uid
+                JOIN outbox o ON o.uid=p.uid AND o.channel=p.channel WHERE o.lease=? AND o.id=? AND u.active=1""",
+                (job["lease"], job["id"]),
+            )
+            if (
+                pref
+                and job["event"].startswith("cards:")
+                and not t.one(
+                    "SELECT 1 FROM study_reviews WHERE uid=? AND due<=?",
+                    (job["uid"], stamp),
+                )
+            ):
+                pref = None
+            if pref and job["event"].startswith("owner:") and pref["role"] != "owner":
+                pref = None
+            if (
+                pref
+                and job["event"].startswith("task:")
+                and not t.one(
+                    """SELECT 1 FROM tasks a JOIN members m ON m.room=a.room
+                WHERE a.id=? AND m.uid=? AND m.blocked=0 AND a.due>?""",
+                    (job["event"][5:], job["uid"], stamp),
+                )
+            ):
+                pref = None
+        state = "cancelled"
+        available = stamp
+        attempt = job["attempts"] + 1
+        if pref:
+            try:
+                dest = self.fernet.decrypt(pref["destination"]).decode()
+                if job["channel"] != "email" or dest == pref["email"]:
+                    if job["channel"] != "inapp":
+                        (sender or send)(
+                            job,
+                            dest,
+                            origin.rstrip("/") + "/unsubscribe/" + pref["token"],
+                        )
+                    state = "sent"
+            except Exception:
+                # Do not log exceptions that may contain chat IDs, push URLs or provider keys.
+                state = "dead"
+                if attempt <= len(DELAYS):
+                    available = stamp + DELAYS[attempt - 1]
+                    state = "pending"
+        with self.tx(True) as t:
+            t.run(
+                """UPDATE outbox SET attempts=?,available=?,state=?,lease=NULL WHERE id=? AND lease=?""",
+                (attempt, available, state, job["id"], job["lease"]),
+            )
+        return True
+
+
+def cancel(t, uid, channel):
+    t.run(
+        """UPDATE outbox SET state='cancelled',lease=NULL WHERE uid=? AND channel=? AND state IN ('pending','sending')""",
+        (uid, channel),
+    )
+
+
+def post(url, body, headers=None):
+    r = requests.post(
+        url, json=body, headers=headers, timeout=(3, 10), allow_redirects=False
+    )
+    if not 200 <= r.status_code < 300:
+        raise RuntimeError("Delivery rejected")
+
+
+def send(job, dest, unsubscribe):
+    text = job["body"] + "\n\nManage this channel or unsubscribe\n" + unsubscribe
+    if job["channel"] == "telegram":
+        post(
+            "https://api.telegram.org/bot"
+            + os.environ["TELEGRAM_BOT_TOKEN"]
+            + "/sendMessage",
+            dict(chat_id=dest, text=text, disable_web_page_preview=True),
+        )
+    elif job["channel"] == "email":
+        sender = os.environ["MAIL_FROM"]
+        if os.getenv("BREVO_API_KEY"):
+            post(
+                "https://api.brevo.com/v3/smtp/email",
+                dict(
+                    sender={"email": sender},
+                    to=[{"email": dest}],
+                    subject="LearnFlow reminder",
+                    textContent=text,
+                    headers={"X-LearnFlow-Event": job["id"]},
+                ),
+                {"api-key": os.environ["BREVO_API_KEY"]},
+            )
+        else:
+            msg = EmailMessage()
+            msg["From"], msg["To"], msg["Subject"] = sender, dest, "LearnFlow reminder"
+            msg["Message-ID"] = "<" + job["id"] + "@" + sender.split("@")[-1] + ">"
+            msg.set_content(text)
+            with smtplib.SMTP_SSL(
+                os.environ["SMTP_HOST"],
+                int(os.getenv("SMTP_PORT", "465")),
+                context=ssl.create_default_context(),
+                timeout=10,
+            ) as smtp:
+                smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+                smtp.send_message(msg)
+    elif job["channel"] == "push":
+        from pywebpush import webpush
+
+        with requests.Session() as session:
+            session.max_redirects = 0
+            webpush(
+                subscription_info=json.loads(push_payload(dest)),
+                data=json.dumps(
+                    dict(body="You have a new LearnFlow reminder.", id=job["id"])
+                ),
+                vapid_private_key=os.environ["VAPID_PRIVATE_KEY"],
+                vapid_claims={"sub": os.environ["VAPID_SUBJECT"]},
+                timeout=10,
+                ttl=3600,
+                requests_session=session,
+            )
+    else:
+        raise Invalid()

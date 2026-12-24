@@ -1,15 +1,107 @@
-Cumulative page checks by role and error count
-guest 72 0
-student 276 0
-instructor 324 0
-admin 360 0
-60 English axe checks at 1200px and 390px. No violations detected.
-Pyodide browser run, 24 exercises, 99 reference cases passed.
-Mobile review and hint passed
-4 / 4 · 89 ms
-1 / 4 · 130 ms
+Chromium 131.0.6778.0. Cumulative counts. guest = Visitor, admin = Owner. Last column counts errors.
+python tools/release_check.py ../.qa/node_modules/axe-core/axe.min.js ../shots
+guest 98 0
+student 490 0
+instructor 562 0
+manager 634 0
+admin 778 0
+Denied 72
+python tools/focus_check.py ../shots
+Chromium 131.0.6778.0
+/healthz 200
+{'ok': True, 'version': '1.5'}
+/ 200
+/login 200
+/register 200
+/static/manifest.json 200
+light first control email
+returned focus email
+dark first control email
+returned focus email
+/paths width 320
+/study/cards width 320
+/code/howler width 320
+/portfolio width 320
+python tools/office_check.py
+Owner grant, Manager isolation, two CMS publications and one-click rollback passed at 390px.
+python tools/learning_check.py
+Local assistant, publication and anonymous revocation, in-app preference passed at 390px.
+python tools/judge_check.py
+4 / 4 · 37 ms
+
+#1 Passed · solve("Hi!")
+Expected: 'HI!'
+Actual: 'HI!'
+
+#2 Passed · solve("наука")
+Expected: 'НАУКА'
+Actu
+1 / 4 · 39 ms
+
+#1 Failed · solve("Hi!")
+Expected: 'HI!'
+Actual: 'Hi!'
+
+#2 Failed · solve("наука")
+Expected: 'НАУКА'
+Actu
 Stopped after five seconds
-4 / 4 · 98 ms
-4 / 4 · 56 ms
-4 / 4 · 127 ms
+4 / 4 · 41 ms
+
+#1 Passed · solve("Hi!")
+Expected: 'HI!'
+Actual: 'HI!'
+
+#2 Passed · solve("наука")
+Expected: 'НАУКА'
+Actu
+4 / 4 · 43 ms
+
+#1 Passed · solve("Hi!")
+Expected: 'HI!'
+Actual: 'HI!'
+
+#2 Passed · solve("наука")
+Expected: 'НАУКА'
+Actu
+4 / 4 · 89 ms
+
+#1 Passed · solve([4,1,2])
+Expected: 2.0
+Actual: 2.0
+
+#2 Passed · solve([8,3])
+Expected: 5.5
+Actual: 5.5
+
+roll-call 4 / 4 · 42 ms
+
+#1 Passed · stdin: "Ada\nLovelace\n"
+Expected: 'Lovelace, Ada\n'
+Actual: 'Lovelace, A
+running-balance 4 / 4 · 56 ms
+
+#1 Passed · stdin: "3\n5\n-2\n4\n"
+Expected: '5\n3\n7\n'
+Actual: '5\n3\n7\n'
+
+#2 Pass
+word-podium 4 / 4 · 43 ms
+
+#1 Passed · stdin: "Red blue red green\n"
+Expected: 'red 2\nblue 1\ngreen 1\n'
+Actual
 Isolation probe blocked. Runtime origin is opaque.
+python tools/offline_check.py ../.qa/node_modules/axe-core/axe.min.js
+4 / 4 · 35 ms
+1 ✓ 'HI!' → 'HI!'
+2 ✓ 'НАУКА' → 'НАУКА'
+3 ✓ ' A B ' → ' A B '
+4 ✓ '' → ''
+Activated offline workspace passed axe at 390px in dark mode.
+Offline reload, note edit, card review, Python execution and sync passed.
+python tools/ocr_check.py
+Language and science
+Университет и наука 6 requests during OCR
+Saved note, simulated local dictation and Russian typing passed
+Simulated pack install and local voice selection passed

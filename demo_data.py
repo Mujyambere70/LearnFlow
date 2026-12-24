@@ -68,13 +68,18 @@ COURSES = [
 ]
 
 
-def seed(store, password):
+def seed(store, password, roadmaps=False):
+    import os
+
+    if os.getenv("LEARNFLOW_PRODUCTION") or os.getenv("FLY_APP_NAME"):
+        raise RuntimeError("Demo seed is disabled in production")
     with store.tx() as t:
         if t.one("SELECT id FROM users"):
             return
     ids = {
         role: store.register(
-            dict(name=name, email=role + "@learnflow.demo", password=password), role
+            dict(name=name, email=role + "@learnflow.demo", password=password),
+            "manager" if role == "admin" else role,
         )
         for role, name in [
             ("admin", "Jean Michel"),
@@ -82,7 +87,8 @@ def seed(store, password):
             ("student", "Alex Kim"),
         ]
     }
-    admin = {"role": "admin", "id": ids["admin"]}
+    store.designate("admin@learnflow.demo")
+    admin = {"role": "owner", "id": ids["admin"]}
     teacher = {"role": "instructor", "id": ids["instructor"]}
     for title, summary, tags, level, lessons in COURSES:
         cid = store.build(
@@ -115,3 +121,35 @@ def seed(store, password):
             )
         store.build(teacher, dict(action="submit"), cid)
         store.manage(admin, {"action": "approve", "id": cid}, {})
+    if roadmaps:
+        from werkzeug.datastructures import MultiDict
+
+        ids_by_title = {c["title"]: c["id"] for c in store.catalog()[0]}
+        python, language, data = [ids_by_title[row[0]] for row in COURSES]
+        tracks = {
+            "Python Backend Engineer Track": [
+                ("Python foundations", [python], ["hello", "howler"]),
+                ("Transform and validate", [], ["brackets", "ranges"]),
+                ("Data and reporting", [data], ["running-balance"]),
+            ],
+            "International Academic Success Track": [
+                ("Academic vocabulary", [language], []),
+                ("Working with evidence", [data], ["median"]),
+            ],
+        }
+        for title, steps in tracks.items():
+            track = store.path_action(teacher["id"], dict(action="create", title=title))
+            for stage, courses, problems in steps:
+                store.path_action(
+                    teacher["id"],
+                    MultiDict(
+                        dict(
+                            action="stage",
+                            track=track,
+                            title=stage,
+                            courses=courses,
+                            problems=problems,
+                        )
+                    ),
+                )
+            store.path_action(teacher["id"], dict(action="publish", track=track))

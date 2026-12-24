@@ -1,11 +1,11 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-RUN --mount=type=bind,source=requirements.txt,target=/app/requirements.txt \
+RUN --mount=type=bind,source=requirements.lock,target=/app/requirements.lock \
     --mount=type=secret,id=build_ca \
     apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
-    && if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi && pip install --no-cache-dir -r requirements.txt \
+    && if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi && pip install --no-cache-dir --require-hashes -r requirements.lock \
     && useradd --create-home --uid 10001 learnflow \
     && mkdir -p instance && chown learnflow instance
 COPY --chown=learnflow:learnflow . ./

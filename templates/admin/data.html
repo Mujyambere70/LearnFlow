@@ -1,0 +1,12 @@
+{% extends 'admin/office.html' %}
+{% block work %}<h2>Data manager</h2>
+<nav class="row" aria-label="Tables">{% for name in tables %}<a href="?table={{name}}">{{name}}</a>{% endfor %}</nav>
+<section class="panel"><h3>{{table}}</h3><form class="row" method="get">
+<input type="hidden" name="table" value="{{table}}">{{input('q','Search',request.args.get('q',''),'search',false)}}{{select('sort','Sort',columns,request.args.get('sort'))}}{{select('dir','Direction',['asc','desc'],request.args.get('dir'))}}{{input('page','Page',request.args.get('page',1),'number')}}{{submit('Apply')}}</form>
+{% if 'data.export' in grants %}<form method="post">{{action('export')}}{{submit('Export CSV')}}</form>{% endif %}
+{% set edit=editable and 'data.edit' in grants and 'catalog.manage' in grants %}
+{% if edit %}<details><summary>Import updates</summary><p>Use id followed by any of {{editable.keys()|join(', ')}}. Up to 200 rows per file. Course content must be in draft.</p>
+<form method="post" enctype="multipart/form-data">{{action('import')}}{{input('csv','CSV file',type='file')}}{{submit('Preview changes')}}</form></details>{% endif %}</section>
+<div class="scroll" role="region" aria-label="Records" tabindex="0"><table><thead><tr>{% for col in columns %}<th>{{col}}</th>{% endfor %}{% if edit %}<th>Actions</th>{% endif %}</tr></thead>
+<tbody>{% for r in rows %}<tr>{% for col in columns %}<td>{{r[col]}}</td>{% endfor %}
+{% if edit %}<td><details><summary>Edit</summary><form method="post">{{action('edit')}}<input type="hidden" name="id" value="{{r.id}}">{% for k in editable %}{{area(k,k,r[k])}}{% endfor %}{{submit('Preview')}}</form></details></td>{% endif %}</tr>{% endfor %}</tbody></table></div>{% endblock %}

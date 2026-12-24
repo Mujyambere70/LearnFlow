@@ -1,0 +1,272 @@
+"""One authorization policy for staff pages and transactional writes."""
+
+import re
+import json
+from datetime import datetime, timezone
+from werkzeug.security import check_password_hash, generate_password_hash
+from db import Invalid, Missing, now
+from core_store import field, ROLES
+
+ABILITIES = {
+    "paths.manage": "Author learning paths",
+    "cohorts.manage": "Host and moderate cohorts",
+    "analytics.view": "View aggregate analytics",
+    "cms.manage": "Website and media",
+    "catalog.manage": "Course authoring and approval",
+    "problems.manage": "Python exercises",
+    "data.view": "Browse eligible records",
+    "data.export": "Download eligible CSV",
+    "data.edit": "Change eligible records",
+    "audit.read": "Read activity history",
+}
+PAGES = {
+    "/admin/analytics": "analytics.view",
+    "/admin/cms": "cms.manage",
+    "/admin/catalog": "catalog.manage",
+    "/admin/problems": "problems.manage",
+    "/admin/data": "data.view",
+    "/admin/audit": "audit.read",
+}
+
+
+def authorize(t, uid, ability=None, path=None, lock=False):
+    row = t.one("SELECT role,active FROM users WHERE id=?", (uid,), lock)
+    if not row or not row["active"]:
+        raise PermissionError()
+    if row["role"] == "owner":
+        return set(ABILITIES)
+    if row["role"] != "manager" or ability == "owner":
+        raise PermissionError()
+    granted = (
+        {
+            r["ability"]
+            for r in t.all(
+                """SELECT ability FROM manager_grants WHERE uid=?
+           AND (expires=0 OR expires>?)""",
+                (uid, now()),
+            )
+        }
+        & ABILITIES.keys()
+    )
+    if ability and ability not in granted:
+        raise PermissionError()
+    if path:
+        rule = t.one("SELECT ability FROM page_rules WHERE path=?", (path,))
+        if (
+            path not in PAGES
+            or PAGES[path] not in granted
+            or (rule and rule["ability"] not in granted)
+        ):
+            raise PermissionError()
+    return granted
+
+
+def password_check(t, uid, pw):
+    row = t.one("SELECT password FROM users WHERE id=?", (uid,), True)
+    if (
+        not row
+        or not row["password"]
+        or not pw
+        or len(pw) > 256
+        or not check_password_hash(row["password"], pw)
+    ):
+        raise PermissionError()
+
+
+def audit_change(t, actor, event, target, before, after):
+    t.log(
+        actor,
+        event,
+        json.dumps(dict(id=target, old=before, new=after), ensure_ascii=False),
+    )
+
+
+def team_change(t, uid, d):
+    target = field(d, "id")
+    old = t.one("SELECT role,active FROM users WHERE id=?", (target,), True)
+    if not old:
+        raise Missing()
+    if d.get("action") == "delete":
+        # Foreign keys reject accounts that still own learning records.
+        t.run("DELETE FROM sessions WHERE uid=?", (target,))
+        t.run("DELETE FROM users WHERE id=?", (target,))
+        new = None
+    else:
+        role = field(d, "role")
+        if role not in ROLES:
+            raise Invalid()
+        new = dict(role=role, active=int("active" in d))
+        if role == "owner" and not t.one(
+            "SELECT id FROM users WHERE id=? AND password<>''", (target,)
+        ):
+            raise Invalid()
+        t.run(
+            "UPDATE users SET role=?,active=? WHERE id=?", (role, new["active"], target)
+        )
+        if role != "manager" or not new["active"] or old["role"] != "manager":
+            t.run("DELETE FROM manager_grants WHERE uid=?", (target,))
+        t.run("DELETE FROM sessions WHERE uid=?", (target,))
+    audit_change(t, uid, "team", target, old, new)
+
+
+class StaffMixin:
+    def designate(self, email):
+        with self.tx(True) as t:
+            guard = t.one("SELECT n FROM owner_guard WHERE id=1", (), True)
+            if guard["n"]:
+                raise Invalid("An Owner already exists")
+            u = t.one(
+                "SELECT id FROM users WHERE email=? AND active=1 AND password<>''",
+                (email.strip().casefold(),),
+                True,
+            )
+            if not u:
+                raise Missing()
+            team_change(
+                t,
+                u["id"],
+                dict(action="designate", id=u["id"], role="owner", active=True),
+            )
+            t.log("console", "initial owner", u["id"])
+
+    def staff(self, uid, ability=None, path=None):
+        with self.tx() as t:
+            return authorize(t, uid, ability, path)
+
+    def team(self, uid, d=None):
+        with self.tx(d is not None) as t:
+            if d is not None:
+                t.one("SELECT n FROM owner_guard WHERE id=1", (), True)
+            authorize(t, uid, "owner", lock=d is not None)
+            if d is None:
+                rows = t.all(
+                    "SELECT id,name,email,role,active FROM users ORDER BY name,id"
+                )
+                grants = t.all("SELECT * FROM manager_grants")
+                return dict(
+                    team=rows,
+                    ability_matrix={(r["uid"], r["ability"]): r for r in grants},
+                    rules={
+                        r["path"]: r["ability"]
+                        for r in t.all("SELECT * FROM page_rules")
+                    },
+                    stamp=now(),
+                )
+            password_check(t, uid, d.get("current_password"))
+            action = field(d, "action")
+            if action in ("user", "delete"):
+                return team_change(t, uid, d)
+            if action == "rule":
+                path, ability = field(d, "path"), field(d, "ability")
+                if path not in PAGES or ability not in ABILITIES:
+                    raise Invalid()
+                t.run(
+                    """INSERT INTO page_rules VALUES(?,?) ON CONFLICT(path)
+                    DO UPDATE SET ability=excluded.ability""",
+                    (path, ability),
+                )
+                t.log(uid, "rule", path + " " + ability)
+                return
+            target = field(d, "id")
+            if not t.one(
+                "SELECT 1 FROM users WHERE role='manager' AND id=? AND active=1",
+                (target,),
+                True,
+            ):
+                raise PermissionError()
+            if action == "matrix":
+                grants = set(d.getlist("ability"))
+                if not grants <= ABILITIES.keys():
+                    raise Invalid()
+                t.run("DELETE FROM manager_grants WHERE uid=? AND expires=0", (target,))
+                for ability in sorted(grants):
+                    t.run(
+                        """INSERT INTO manager_grants VALUES(?,?,0,'') ON CONFLICT(uid,ability)
+                        DO UPDATE SET expires=0,reason=''""",
+                        (target, ability),
+                    )
+                t.log(uid, "abilities", target + " " + ",".join(sorted(grants)))
+            elif action in ("temporary", "revoke"):
+                ability = field(d, "ability")
+                if ability not in ABILITIES:
+                    raise Invalid()
+                if action == "temporary":
+                    try:
+                        expires = int(
+                            datetime.strptime(field(d, "expires"), "%Y-%m-%dT%H:%M")
+                            .replace(tzinfo=timezone.utc)
+                            .timestamp()
+                        )
+                    except (ValueError, OverflowError):
+                        raise Invalid() from None
+                    if expires <= now():
+                        raise Invalid()
+                    t.run(
+                        """INSERT INTO manager_grants VALUES(?,?,?,?) ON CONFLICT(uid,ability)
+                        DO UPDATE SET expires=excluded.expires,reason=excluded.reason""",
+                        (target, ability, expires, field(d, "reason", 300)),
+                    )
+                else:
+                    t.run(
+                        "DELETE FROM manager_grants WHERE uid=? AND ability=?",
+                        (target, ability),
+                    )
+                t.log(uid, action, target + " " + ability)
+            else:
+                raise Invalid()
+            t.run("DELETE FROM sessions WHERE uid=?", (target,))
+
+    def staff_profile(self, uid, d=None, avatar=None):
+        with self.tx(d is not None) as t:
+            authorize(t, uid, lock=d is not None)
+            profile = t.one("SELECT * FROM profiles WHERE uid=?", (uid,)) or dict(
+                phone="", bio="", avatar="", preference="all"
+            )
+            if d is None:
+                events = t.all(
+                    "SELECT event,created FROM audit WHERE actor=? ORDER BY created DESC LIMIT 100",
+                    (uid,),
+                )
+                if profile["preference"] == "security":
+                    events = [
+                        r
+                        for r in events
+                        if r["event"]
+                        in (
+                            "login",
+                            "lock",
+                            "login failed",
+                            "2FA changed",
+                            "credentials",
+                            "team",
+                        )
+                    ]
+                return dict(profile=profile, activity=events)
+            password_check(t, uid, d.get("current_password"))
+            name = field(d, "full_name", 64)
+            email = field(d, "email", 254).casefold()
+            pw = d.get("password", "")
+            pref = d.get("preference", "all")
+            if (
+                pref not in ("all", "security")
+                or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+                or (pw and not 12 <= len(pw) <= 256)
+            ):
+                raise Invalid()
+            t.run(
+                "UPDATE users SET name=?,email=?,password=COALESCE(?,password) WHERE id=?",
+                (name, email, generate_password_hash(pw) if pw else None, uid),
+            )
+            t.run(
+                """INSERT INTO profiles VALUES(?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET
+                    phone=excluded.phone,bio=excluded.bio,avatar=excluded.avatar,preference=excluded.preference""",
+                (
+                    uid,
+                    field(d, "phone", 48, True),
+                    field(d, "bio", 1500, True),
+                    avatar or profile["avatar"],
+                    pref,
+                ),
+            )
+            t.run("DELETE FROM sessions WHERE uid=?", (uid,))
+            t.log(uid, "credentials" if pw else "profile")

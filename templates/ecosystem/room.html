@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% macro control(verb,name,id='',reviewer='') %}<form method="post">{{action(verb)}}<input name="id" type="hidden" value="{{id}}"><input name="reviewer" type="hidden" value="{{reviewer}}"><button class="quiet">{{name}}</button></form>{% endmacro %}
+{% block title %}{{room.title}}{% endblock %}
+{% block body %}
+<a href="/cohorts">All cohorts</a><h1>{{room.title}}</h1>
+{% if host %}<div class="row">{{control('issue','Replace invite code')}}{{control('revoke','Revoke invite')}}</div>
+{% if invite %}<p class="panel">Copy this code now. It is shown only once. <code>{{invite}}</code></p>{% endif %}
+<details class="panel"><summary>New assignment</summary><form method="post">{{action('assign')}}{{input('title','Assignment title')}}{{area('brief','Instructions')}}{{input('due','Deadline UTC','','datetime-local')}}{{submit('Assign')}}</form></details>
+{% else %}<details><summary>Leave cohort</summary>{{control('leave','Leave and withdraw shared work')}}</details>{% endif %}
+<div class="split"><div><h2>Peer review</h2>
+{% for task in tasks %}<article class="panel"><h3>{{task.title}}</h3><p>{{task.brief}}</p><p>{{task.due|utc}}</p>
+{% if task.due>stamp %}<details><summary>Submit privately</summary><form method="post">{{action('submit')}}<input name="task" type="hidden" value="{{task.id}}">{{area('body','Your work')}}<p>Replacing a submission removes earlier reviews. Share separately after saving.</p>{{submit('Save private copy')}}</form></details>{% endif %}
+{% for w in works if w.task==task.id %}<section class="milestone"><b>{{w.name}} · {{'Shared with members' if w.shared else 'Private'}}</b><p class="preline">{{w.body}}</p>
+{% if w.uid==user.id %}{{control('close' if w.shared else 'open','Make private' if w.shared else 'Share with cohort for review',w.id)}}
+{% elif not reviews|selectattr('work_id','equalto',w.id)|selectattr('uid','equalto',user.id)|list %}
+<details><summary>Review using the rubric</summary><form method="post">{{action('review')}}<input type="hidden" name="id" value="{{w.id}}">
+<p>1 = needs revision, 3 = adequate, 5 = excellent. The author and moderator can read your review.</p>
+{% for k in ['accuracy','clarity','evidence'] %}{{select(k,k|title,['1','2','3','4','5'],'3')}}{% endfor %}{{area('comment','One strength and one improvement')}}{{submit('Submit review')}}</form></details>
+{% endif %}
+{% if host and w.shared %}{{control('moderate','Remove submission',w.id)}}{% endif %}
+{% for f in reviews if f.work_id==w.id %}<blockquote>{{f.name}} · Accuracy {{f.accuracy}} · Clarity {{f.clarity}} · Evidence {{f.evidence}}<p>{{f.comment}}</p>
+{% if host and w.shared %}{{control('hide_review','Remove feedback',w.id,f.uid)}}{% endif %}</blockquote>{% endfor %}</section>{% endfor %}</article>
+{% else %}<p>No assignments yet.</p>{% endfor %}</div>
+<div><section class="panel"><h2>Weekly XP</h2><p>Positive XP since Monday UTC or your joining day, whichever came later. Includes practice.</p>
+{% for m in board %}<div class="between"><strong>{{loop.index}} · {{m.name}}</strong><span>{{m.xp}} XP</span></div>{% if host and m.id!=user.id %}<details><summary>Moderate member</summary>{{control('block','Remove and block',m.id)}}</details>{% endif %}{% endfor %}</section>
+<section class="panel"><h2>Shared resources</h2><p>Only the selected snapshot is copied. Later edits stay private.</p>
+{% for k,options in [('deck',decks),('note',notes)] if options %}<form method="post">{{action('share')}}<input type="hidden" name="kind" value="{{k}}"><label>My {{k}}<select name="id">{% for o in options %}<option value="{{o.id}}">{{o.title}}</option>{% endfor %}</select></label>{{submit('Share '+k+' with cohort')}}</form>{% endfor %}
+{% for s in shares %}<details class="milestone"><summary>{{s.title}} · {{s.name}}</summary>
+{% if s.kind=='note' %}<p class="preline">{{s.body}}</p>{% else %}{% for front,back in s.cards %}<details><summary>{{front}}</summary>{{back}}</details>{% endfor %}{% endif %}
+{% if host or s.uid==user.id %}{{control('unshare','Remove shared copy',s.id)}}{% endif %}</details>{% endfor %}</section></div></div>{% endblock %}

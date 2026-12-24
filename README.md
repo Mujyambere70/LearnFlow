@@ -1,10 +1,64 @@
-# LearnFlow 1.2 · PyJudge (Phase 3)
+# LearnFlow 1.5.1 · Continuity update
 
 Jean Michel Mujyambere
 
 LearnFlow is a learning platform built with Python 3.12, Flask 3, Jinja, CSS and browser JavaScript. One account covers course enrollment, lessons, discussions, reviews and certificates. The default local database is SQLite. The production configuration targets Neon PostgreSQL and the Fly app `michel-learnflow`.
 
-[Desktop catalog](docs/catalog.png) · [Mobile catalog](docs/mobile.png) · [SQLite results](docs/sqlite.txt) · [PostgreSQL results](docs/postgresql.txt) · [Browser results](docs/browser.txt)
+[SQLite results](docs/v151/sqlite.txt) · [PostgreSQL results](docs/v151/postgresql.txt) · [Browser results](docs/v151/browser.txt)
+
+## Verification and deployment
+
+LearnFlow_v1.5.1_source.zip contains 61 Flask URL rules including static files and 55 tables with 259 fields. Run `python tools/release_files.py` from the reviewed commit to export into ../output/v1.5.1. The previous logs in docs/ describe earlier releases. See [PROGRESS.md](PROGRESS.md) for current evidence and outstanding checks.
+
+Both SQLite and PostgreSQL passed 168 tests. The browser check covered 778 page loads and 72 expected denials. Automated checks cannot establish full WCAG compliance.
+
+### Changes in 1.5.1
+
+- A course containing a Python lab needs all lessons complete and at least one separate server-checked question or deck result before a new certificate can be issued. The check can come from another lesson in that course. Add a check to coding-only courses. Old certificates are preserved. A new track cannot rely on a legacy coding course without evidence.
+- The V151Mixin migration adds lesson_checks. Back up the entire database before upgrading. Existing practice records provide no evidence for the new table.
+- Offline copies, drafts and pending operations belong to one account. Sync before signing out. Offline devices cannot detect remote revocation until they reconnect. Use a private browser profile.
+- Install production dependencies on Linux x86-64 with Python 3.12 using `python -m pip install --require-hashes -r requirements.lock`. Verify Fly region, memory, PostgreSQL media persistence and the separate notification process before setting FLY_DEPLOY_ENABLED. Keep credentials outside the repository.
+
+### Deployment status
+
+No push or deployment took place. The origin was a local bundle. GitHub required reauthentication. The Fly grant had no app deployment scope and the workspace lacked flyctl and a deploy token. The public health request returned HTTP 503. The local health route returned HTTP 200.
+
+The separate sanitized bundle contains one snapshot with no older history. Inspect it using the following commands.
+
+```sh
+git clone LearnFlow_v1.5.1_sanitized.bundle learnflow-review
+cd learnflow-review
+git status
+```
+
+For an existing repository, copy the reviewed snapshot into a clean checkout of the authorized repository, preserving its .git directory. Check for local configuration before staging. Do not force-push an unrelated root commit.
+
+```sh
+git switch -c release/learnflow-phase7
+git add -A
+git diff --cached --stat
+git commit -m "Verify LearnFlow and prepare Phase 7 release"
+git push -u origin release/learnflow-phase7
+```
+
+For a direct deployment from the app folder, first confirm the target, take a native database backup and provision production secrets. Use an authenticated Fly CLI with app deployment access. These commands create or update billable resources.
+
+```sh
+flyctl status --app michel-learnflow
+flyctl deploy --remote-only --app michel-learnflow
+flyctl scale count web=1 reminders=1 --app michel-learnflow
+flyctl status --app michel-learnflow
+python - <<'PY'
+import requests
+for path in ('/healthz', '/', '/login', '/register', '/static/manifest.json'):
+    response = requests.get('https://michel-learnflow.fly.dev' + path, timeout=30, allow_redirects=False)
+    print(path, response.status_code)
+    if response.status_code != 200 or (path == '/healthz' and response.json() != {'ok': True, 'version': '1.5.1'}):
+        raise SystemExit(1)
+PY
+```
+
+Keep FLY_DEPLOY_ENABLED disabled until the production environment is ready. Test and CI account values are synthetic. Never reuse them as production credentials.
 
 ## First run
 
@@ -20,7 +74,7 @@ python -m flask --app app run
 Open http://localhost:5000. The database starts empty. Before starting the server you can choose one of the following setups.
 
 - For an empty local demo, set a password of at least 12 characters. Run the commands below. The seed command skips databases that already contain users. It is disabled in production.
-- For a real installation, run `python -m flask --app app create-admin` and enter credentials at the prompt. New public registrations are students. An administrator can promote instructors.
+- For a new installation, run `python -m flask --app app create-admin` to create a Manager. Then run `python -m flask --app app designate-owner` and confirm the intended account. Existing installations must designate the first Owner explicitly. Public registration creates students.
 
 ```sh
 read -rs -p "Local demo password: " DEMO_PASSWORD
@@ -33,30 +87,77 @@ unset DEMO_PASSWORD
 |---|---|
 | student@learnflow.demo | Enroll in Python Programming from Scratch. Answer 75 in the first lesson and 100 in the second. Download the certificate. |
 | instructor@learnflow.demo | Open Builder, save a new course, add a module and lesson, and submit for approval. |
-| admin@learnflow.demo | Open Admin, preview the pending course, approve it and inspect the audit log. |
+| admin@learnflow.demo | The local demo explicitly makes this account Owner. Open Admin, preview the pending course, approve it and inspect the audit log. |
 
 Visitors can browse published courses, search lesson titles and verify certificates. Search for PyJudge to find lessons with Python exercises and linked lessons. Search opens a lesson directly for enrolled students, its instructor and admins. Other visitors see the course outline. Resume lesson opens the first unfinished lesson in module order. Ctrl+K or Cmd+K opens search. Signed-in users can open StudyMate from search or the main menu. Open PyJudge from the same menu or press Ctrl+K to find a problem.
 
-![LearnFlow catalog](docs/catalog.png)
+
+## Phase 6
+
+Open Paths to build a draft or join a track. The empty database demo includes Python Backend Engineer Track and International Academic Success Track. Instructors and Owners can create tracks and cohorts. Managers need the separate paths.manage and cohorts.manage abilities. Grant analytics.view for aggregate reports. Check any extra page rules under Abilities.
+
+The student menu includes personal analytics, Portfolio and Notifications. Portfolio links are private until published. Ask LearnFlow runs locally by default. See [the Phase 6 report](docs/LearnFlow_Phase6_Report.md) for calculation rules, permissions, privacy limits and the route inventory.
+
+## Run reminders separately
+
+Start the worker with the same database, SECRET_KEY and PUBLIC_URL as the web process. A local demo needs a shared, stable key. The first command runs continuously. The second runs a single cycle for an external scheduler.
+
+```sh
+python reminder_worker.py
+python reminder_worker.py --once
+```
+
+Use a shared PostgreSQL database for separate Fly machines. The reminders process in fly.toml has no HTTP service. After deploying, provision it independently, for example with `fly scale count web=1 reminders=1 --app michel-learnflow`. Check the process is running even when web stops. Alternatively schedule the one-shot command every minute. Check machine and provider costs before enabling services.
+
+Set credentials through Fly secrets. Never put real keys in this repository. Leave optional providers unset for local search and in-app reminders only. Opt in under Notifications.
+
+| Feature | Configuration |
+|---|---|
+| Gemini | GEMINI_API_KEY and GEMINI_MODEL |
+| Groq | GROQ_API_KEY and GROQ_MODEL |
+| Brevo | MAIL_FROM and BREVO_API_KEY |
+| SMTP with implicit TLS | MAIL_FROM, SMTP_HOST, SMTP_PORT (default 465), SMTP_USER and SMTP_PASSWORD. Leave BREVO_API_KEY unset. |
+| Telegram | TELEGRAM_BOT_TOKEN and the user's own private chat ID in settings |
+| Web Push | HTTPS, VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY and VAPID_SUBJECT. Use a URL-safe public key. |
+
+Before upgrading, take a native database backup and save the application key securely. The built-in export and restore tools do not include Phase 6 tables. Run a full database recovery offline with workers paused. Reconcile revocations, delivery history and consent before restarting. Do not replay old queued messages without checking the current recipients.
+
+## Phase 5
+
+Read the [release and migration guide](docs/LearnFlow_Phase5_Report.md) before upgrading. Keep a database-native backup and preserve the application secret. Existing Admins become Managers with no grants and must sign in again. The only initial Owner is the account explicitly selected in the server console. The application stores processed images in its database. Use persistent PostgreSQL storage in production.
+
+- `/admin/my-profile` edits staff details and 2FA. A personal filter changes the activity display. Audit events remain append-only.
+- `/admin/team` and `/admin/abilities` are Owner-only. Manage roles, check permissions, set UTC expiry and require additional page permissions.
+- `/admin/cms` manages versioned pages, notices, six-language label overrides, graphics, KPI cards, schedules and uploaded images. Draft, publish and roll back per slot.
+- `/admin/catalog` and `/admin/problems` manage courses, modules, lessons, attached quizzes and browser exercises.
+- `/admin/data` provides table search, sorting, CSV updates with a signed preview, confirmation and redacted audit events. See the migration guide for eligible columns and access rules.
+- `/admin/audit` shows recent immutable events. Owners retain the overview, masked CSV downloads and encrypted content restore.
+
+## Phase 4
+
+See the [release audit](docs/LearnFlow_Phase4_Report.md) for all 36 route patterns, 27 database tables, exercises and verification results. Back up the database before upgrading. Startup adds the deadlines and sync receipts tables and five indexes.
+
+- Open the student dashboard at `/` to resume work, check deadlines and grades, find due cards and start the daily exercise.
+- In Notebook, select **Summary → cards → quiz** after scanning or dictating. The saved deck and quiz use the corrected text.
+- In Builder, choose a problem or one of your nonempty or built-in decks and optionally set a deadline. Practice-only lessons complete on a full pass. Required questions are checked separately. Browser Python scores are self-reported, including when a lesson contributes to a certificate.
+- On a private device open `/offline` over HTTPS or localhost. Choose **Save for offline use** and wait for setup. Local copies are readable in the browser profile. Open the workspace to refresh your saved notes, cards and Python exercises. When reconnected, keep LearnFlow open with the same account until all changes sync. Sign-out, account changes or clearing site storage can remove pending work.
 
 ## PyJudge
 
-Open `/code` to search 24 exercises, eight per difficulty. I wrote these as small functions inspired by Ken Youens-Clark's [Tiny Python Projects](https://github.com/kyclark/tiny_python_projects). The exercise text and hints are in English. Navigation and feedback use the six interface languages. Each exercise accepts one argument through `solve` and expects a return value of the specified type. Two examples appear up front. All test inputs and expected values are visible to the browser.
+Open `/code` to search 27 exercises with 111 public test cases, nine exercises per difficulty. I wrote these as small functions inspired by Ken Youens-Clark's [Tiny Python Projects](https://github.com/kyclark/tiny_python_projects). The exercise text and hints are in English. Navigation and feedback use the six interface languages. The 24 function exercises accept one argument through `solve` and check the returned type and value. Roll call, Running balance and Word podium use a zero-argument `solve()`. For those three problems the worker supplies a fresh input stream per case and checks printed text exactly, including the final newline. Output is capped at 4,096 characters per console case. Two examples appear up front. All test inputs and expected values are visible to the browser.
 
-- Review code sends the source to Flask for a read-only AST check. The complexity estimate starts at one and counts branches and Boolean choices. Naming, unused variable and nesting checks are suggestions. They can miss scope-specific cases.
+- Review code sends the source to Flask for a read-only AST and symbol table check. The complexity estimate starts at one and counts branches and Boolean choices. Naming, unused variable and nesting checks are suggestions. They can miss scope-specific cases.
 - Run tests creates a disposable worker inside an opaque sandbox. Pyodide 0.27.7 loads from local assets. After startup, a separate timer terminates the worker after five seconds. Network access is blocked in the frame and worker. Browser memory use is still limited by the device.
-- Submit runs the suite and sends a signed review ticket, source, duration and a pass flag for each case. The server checks the account, problem, revision, source digest, expiry and replay. It never runs the source. A modified browser can forge results. Use the grades for practice only.
+- Submit runs the suite and sends a signed review ticket, source, duration and a pass flag for each case. The server checks the account, problem, revision, source digest, expiry and replay. It never runs the source. A modified browser can forge results. Treat all claims as practice only.
 - Each student starts with 6 XP. A hint costs 2 XP once. The first complete solve earns 10, 20 or 30 XP. A perfect quiz and typing at 90% accuracy or better earn 5 XP each once per UTC day. The leaderboard ranks active learners by solved problems, current streak and balance. It shows display names.
-- In Builder, choose a graded Python lab when editing a lesson and submit the course for approval. Students need a recorded solve and any existing quiz answer before completing the lesson. Previous free-text lab labels remain optional. Solving an exercise once counts for all lessons that link it.
-- Instructors can open Review matches on a problem to see grades for their enrolled learners. Admins can review across the site. PyJudge checks up to 100 recent qualifying successful submissions per problem. It compares normalized syntax and token sequences, ignoring comments and identifier names. Matches above 85% need human review, especially for short tasks with few possible solutions. Stored submissions are included in encrypted backups. CSV and database previews mask source.
+- In Builder, choose a Python practice lab when editing a lesson and submit the course for approval. Students need a recorded solve and any existing quiz answer before completing the lesson. Previous free-text lab labels remain optional. Solving an exercise once counts for all lessons that link it.
+- Instructors can open Review matches on a problem to review practice results for their enrolled learners. Owners can review across the site. PyJudge takes up to 100 qualifying successful submissions per problem, considering one per learner before second and third attempts. It shows the strongest earlier match in that comparison order for each submission. It compares normalized syntax and token sequences, ignoring comments and identifier names. Matches above 85% need human review, especially for short tasks with few possible solutions. Stored submissions are included in encrypted backups. CSV and database previews mask source.
 
-[Problem library](docs/pyjudge.png) · [Mobile workspace](docs/pyjudge-mobile.png)
 
 ## StudyMate
 
 Open `/study` after signing in. The five tabs share the same session, search, language, theme and course permissions. Migrations run at startup. Make an encrypted backup before upgrading. An older Phase 1 backup restores with empty study tables.
 
-[Flashcards on desktop](docs/study-cards.png) · [Notebook on mobile](docs/study-notes-mobile.png)
 
 | Tab | How to use it |
 | --- | --- |
@@ -80,8 +181,16 @@ Photos and microphone audio stay on the device. OCR assets load from this app on
 | app.py, core_store.py, sso.py | Sessions, login, account roles, TOTP, optional identity providers, CLI commands and request protection |
 | db.py, store.py | Startup schema and indexes, transactions, backend selection and mixin order |
 | study_store.py, study_views.py | Study records, review scheduling, summaries, practice and grade planning |
+| flow_store.py, flow_views.py | Dashboard queries, linked quizzes, completion, offline data and reconciliation |
 | lms_store.py, lms_views.py | Course authoring and approval state, access, quiz checks, Q&A and progress |
 | admin_store.py, admin_views.py | Settings, moderation, redacted table downloads, activity records and encrypted snapshots |
+| roles.py, enterprise_schema.py | Staff grants, profile and role changes, migration and database guards |
+| records.py, cms_store.py | CSV transactions, website versions, media processing and catalog management |
+| ecosystem_schema.py, ecosystem_views.py | Phase 6 tables, indexes and HTTP routes |
+| paths.py, cohorts.py | Ordered stages, badges, study rooms and peer feedback |
+| insights.py, portfolio.py | UTC charts and student resume export |
+| assistant_search.py | Scoped search and opt-in external answers |
+| reminders.py, reminder_worker.py | Notification preferences, outbox and scheduler |
 | certificates.py, world.py, i18n.py | PDF generation, verification QR, localized dates and progress, six language catalogs |
 | judge_store.py, judge_views.py, problems.py | Exercises, course gates, reported scores, XP, hints and leaderboards |
 | code_reviewer.py | Static review of Python syntax without execution |
@@ -97,7 +206,7 @@ Set a stable, random SECRET_KEY with at least 32 characters. Back it up separate
 
 Five consecutive failed password or authenticator attempts lock the account for 15 minutes. Sessions expire after an hour. TOTP enrollment and account changes revoke affected sessions. To enroll, copy the key shown in Profile into an authenticator and submit the current code. Use a fresh code on the next sign-in.
 
-The admin database viewer displays up to 150 rows. CSV export includes the entire selected table with sensitive fields masked. Backups are encrypted JSON envelopes. They contain account data, media, course records, private study records and audit history. Sessions and temporary rate counters are excluded. Restore requires the original secret and an active admin present in the snapshot. Test a restore on a separate database first. Restore replaces application data in a transaction and clears sessions. The default restore request limit is 128 MiB. Set RESTORE_LIMIT_MB before importing a larger file and allow enough memory for decoding.
+The admin database viewer displays up to 150 rows. CSV export includes the entire selected table with sensitive fields masked. Backups are encrypted JSON envelopes. They contain account data, media, course records, private study records and audit history. Sessions and temporary rate counters are excluded. Restore requires the original secret, a current Owner present in the snapshot and matching account IDs, roles and activation states. Live credentials, grants, page rules and security history stay in place. Test a restore on a separate database first. Restore replaces application data in a transaction and clears sessions. The default restore request limit is 128 MiB. Set RESTORE_LIMIT_MB before importing a larger file and allow enough memory for decoding.
 
 ## Optional identity providers
 
@@ -121,33 +230,37 @@ python -m unittest discover -s tests -v
 TEST_DATABASE_URL='postgresql://localhost/learnflow_test' python -m unittest discover -s tests -v
 ```
 
-The suite includes 31 platform tests, 32 StudyMate tests and 22 PyJudge tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation, language pack installation, voice selection and Russian typing.
+The suite includes 31 platform tests, 32 StudyMate tests, 31 PyJudge tests, 14 Phase 4 tests, 21 Phase 5 tests, 21 Phase 6 tests 7 Phase 7 tests and 11 continuity tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation, language pack installation, voice selection and Russian typing.
 
 Use a disposable PostgreSQL database with permission to create schemas and a direct connection. Each test creates and removes its own schema. The suite checks both successful and rejected workflows, including concurrent completions, foreign course edits, expired sessions, untrusted uploads, wrong quiz answers and invalid backup files.
 
-For browser QA, install Playwright, Chromium and axe-core separately. Pass the location of axe.min.js. A second argument can specify an existing directory for screenshots. Use disposable data only because the Profile screenshot shows a temporary authenticator key.
+For browser QA, install Playwright, Chromium and axe-core separately. Pass the location of axe.min.js. A second argument can specify an existing directory for selected demonstration screenshots. Use disposable data only.
 
 ```sh
 python -m pip install playwright pyflakes bandit
 python -m playwright install chromium
-npm install --prefix .venv/qa axe-core@4.10.2
+npm install --prefix .venv/qa axe-core@4.14.1
 python tools/ocr_check.py
 python tools/judge_check.py
+python tools/office_check.py
+python tools/learning_check.py
+python tools/focus_check.py /tmp/learnflow-focus
+python tools/offline_check.py .venv/qa/node_modules/axe-core/axe.min.js
 python tools/release_check.py .venv/qa/node_modules/axe-core/axe.min.js
 python -m pyflakes *.py tests/*.py tools/*.py
 python -m bandit -q *.py
 ```
 
-The browser script checks 30 role-specific views across six languages in light mode at 1200 by 1130 and dark mode at 390 by 844. It runs axe on the English pages in both configurations. Automated checks cannot establish full WCAG compliance. Admin SQL uses a fixed table allowlist. Two Bandit B608 exceptions mark the allowlisted table names for read and restore.
+The browser script checks 61 role-specific views across six languages in light mode at 1200 by 1130 and dark mode at 390 by 844. English checks add the remaining exercise workspaces and a missing page. The suite injects axe in every language and checks 72 restricted requests. Run the separate focus test with the normal content security policy. Automated checks cannot establish full WCAG compliance. Admin SQL uses a fixed table allowlist. Bandit B608 annotations cover reviewed table, column and trigger identifiers from fixed internal lists.
 
 ## Deployment preparation
 
-The Dockerfile starts two Gunicorn workers under an unprivileged user. The Fly configuration forces HTTPS and checks /healthz. Provision the app name and a Neon database before deployment. Configure DATABASE_URL with TLS, SECRET_KEY, and optional provider secrets in Fly secrets. The Fly configuration sets PUBLIC_URL to https://michel-learnflow.fly.dev. Use `flyctl deploy` from this folder, then run `flyctl ssh console -C 'python -m flask --app app create-admin'` for initial setup. Confirm that /healthz returns version 1.2. No production credentials are included.
+The Dockerfile starts two Gunicorn workers under an unprivileged user. The Fly configuration forces HTTPS and checks /healthz. Provision the app name and a Neon database before deployment. Configure DATABASE_URL with TLS, SECRET_KEY, and optional provider secrets in Fly secrets. The Fly configuration sets PUBLIC_URL to https://michel-learnflow.fly.dev. Use `flyctl deploy` from this folder, then run `flyctl ssh console -C 'python -m flask --app app create-admin'` followed by `flyctl ssh console -C 'python -m flask --app app designate-owner'` for initial setup. Confirm that /healthz returns version 1.5.1. No production credentials are included.
 
 ### Container and release checks
 
 ```sh
-docker build -t learnflow:1.2 .
+docker build -t learnflow:1.5.1 .
 bash tools/container_check.sh
 ```
 

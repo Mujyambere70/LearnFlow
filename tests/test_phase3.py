@@ -196,7 +196,10 @@ class Judge(PlatformCase):
         self.post("/logout")
         teacher = self.login("instructor")
         self.assertEqual(self.s.lab_grades(teacher, "howler")[0]["score"], 4)
-        self.assertFalse(self.s.lab_grades(dict(id=key(), role="instructor"), "howler"))
+        with self.assertRaises(PermissionError):
+            self.s.lab_grades(dict(id=key(),role="instructor"),"howler")
+        peer=self.s.register(dict(name="Peer",email="peer@school.org",password=key()),"instructor")
+        self.assertFalse(self.s.lab_grades(dict(id=peer,role="instructor"),"howler"))
         self.assertIn("4 / 4", self.c.get("/code/review/howler").text)
 
     def test_judge_translations(self):
@@ -207,7 +210,7 @@ class Judge(PlatformCase):
         labels = {
             key
             for p in folder.glob("*.html")
-            for key in re.findall(r"t\('([^']+)'\)", p.read_text())
+            for key in re.findall(r"\bt\('([^']+)'\)", p.read_text())
         }
         labels.update(LEVELS)
         for catalog in CATALOGS.values():
@@ -291,6 +294,68 @@ class Judge(PlatformCase):
         self.c.get("/code")
         self.assertNotIn("100.0%", self.c.get("/code/review/howler").text)
         self.post("/logout")
-        self.login("admin")
+        owner=self.login("admin")
         self.assertIn("100.0%", self.c.get("/code/review/howler").text)
-        self.assertNotIn(SOURCE, self.s.dashboard("code_submissions", True, self.uid))
+        self.assertNotIn(SOURCE, self.s.dashboard("code_submissions", True, owner["id"]))
+
+    def test_console_workspace(self):
+        for slug in ("roll-call", "running-balance", "word-podium"):
+            page = self.c.get("/code/" + slug)
+            self.assertEqual(page.status_code, 200)
+            self.assertIn('data-mode="stdio"', page.text)
+            self.assertIn("def solve():", page.text)
+            self.assertIn("stdin:", page.text)
+            self.assertNotIn(PROBLEMS[slug]["hints"][1], page.text)
+
+    def test_console_ticket_cannot_change_exercise(self):
+        source = "def solve():\n    print(input())"
+        ticket = self.post("/api/code/review", source=source, problem="roll-call").json["ticket"]
+        data = dict(ticket=ticket, problem="word-podium", source=source,
+                    passed=[True] * 4, ms=50)
+        self.assertEqual(self.send(data).status_code, 400)
+        self.assertFalse(self.s.leaderboard())
+
+    def test_malformed_submission_types(self):
+        data = self.payload()
+        for change in (dict(source=[]), dict(passed="1111"), dict(ms=0.1),
+                       dict(ticket=None), dict(ticket="x" * 1025)):
+            self.assertEqual(self.send({**data, **change}).status_code, 400)
+        self.assertFalse(self.s.leaderboard())
+
+    def test_repeat_submissions_do_not_hide_peers(self):
+        self.send(self.payload())
+        other = self.s.register(dict(name="Peer", email="peer@example.org", password=key()))
+        with self.s.tx(True) as t:
+            for index in range(101):
+                t.run("INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)",
+                      (key(), other, "howler", SOURCE, 4, 4, 2, int(time.time()) + index + 1))
+        with self.assertRaises(PermissionError):
+            self.s.code_flags(dict(role="owner",id=self.uid),"howler")
+        self.post("/logout")
+        flags = self.s.code_flags(self.login("admin"), "howler")
+        self.assertTrue(flags)
+        self.assertTrue(all(a["uid"] != b["uid"] for a, b, _ in flags))
+
+
+class ReviewerRegression(unittest.TestCase):
+    def test_function_scopes(self):
+        result = review("def helper(x): return x\ndef solve(n):\n    x = n\n    return n")
+        self.assertIn(["Remove unused variable", 3, "x"], result["issues"])
+
+    def test_captured_variable(self):
+        result = review("def solve(n):\n    value = n\n    def inner(): return value\n    return inner()")
+        self.assertNotIn("Remove unused variable", [x[0] for x in result["issues"]])
+
+    def test_unsafe_defaults_are_never_called(self):
+        source = "def solve(x=1/0):\n    raise SystemExit()"
+        self.assertTrue(review(source)["valid"])
+        self.assertTrue(code_vectors(source)[0])
+
+    def test_uppercase_parameter(self):
+        self.assertIn(["Use snake_case", 1, "NAME"],
+                      review("def solve(NAME): return NAME")["issues"])
+
+    def test_console_similarity(self):
+        left = code_vectors("def solve():\n    a=input()\n    print(a)")
+        right = code_vectors("def solve():\n    word = input() # read\n    print(word)")
+        self.assertAlmostEqual(code_similarity(left, right), 1.0)

@@ -2,6 +2,10 @@
 
 from contextlib import contextmanager
 import sqlite3
+import enterprise_schema
+import ecosystem_schema
+from sql_params import postgres_sql
+from contextlib import nullcontext
 import secrets
 import time
 import psycopg
@@ -10,7 +14,7 @@ from psycopg.rows import dict_row
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY,brand TEXT NOT NULL,accent TEXT NOT NULL,languages TEXT NOT NULL,logo TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,password TEXT NOT NULL,
- role TEXT NOT NULL CHECK(role IN ('student','instructor','admin')),active INTEGER NOT NULL DEFAULT 1,
+ role TEXT NOT NULL CHECK(role IN ('student','instructor','manager','owner')),active INTEGER NOT NULL DEFAULT 1,
  otp TEXT NOT NULL DEFAULT '',last_step BIGINT NOT NULL DEFAULT 0,failed INTEGER NOT NULL DEFAULT 0,locked BIGINT NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS identities (provider TEXT NOT NULL,subject TEXT NOT NULL,uid TEXT REFERENCES users NOT NULL,PRIMARY KEY(provider,subject));
 CREATE TABLE IF NOT EXISTS courses (id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES users,title TEXT NOT NULL,summary TEXT NOT NULL,
@@ -57,6 +61,13 @@ CREATE TABLE IF NOT EXISTS semesters (
 CREATE TABLE IF NOT EXISTS code_submissions (
  id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, problem TEXT NOT NULL, source TEXT NOT NULL,
  passed INTEGER NOT NULL, total INTEGER NOT NULL, elapsed INTEGER NOT NULL, created BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS deadlines (lid TEXT PRIMARY KEY REFERENCES lessons,day TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sync_receipts (uid TEXT REFERENCES users NOT NULL,op TEXT NOT NULL,created BIGINT NOT NULL, PRIMARY KEY(uid,op));
+CREATE INDEX IF NOT EXISTS card_list ON cards(deck,id);
+CREATE INDEX IF NOT EXISTS deadline_day ON deadlines(day,lid);
+CREATE INDEX IF NOT EXISTS lesson_lab ON lessons(lab,mid);
+CREATE INDEX IF NOT EXISTS review_due ON study_reviews(uid,due);
+CREATE INDEX IF NOT EXISTS course_learners ON enrollments(cid,uid);
 CREATE INDEX IF NOT EXISTS code_author ON code_submissions(uid,problem,created);
 CREATE INDEX IF NOT EXISTS code_problems ON code_submissions(problem,created);
 CREATE TABLE IF NOT EXISTS rewards (
@@ -89,7 +100,13 @@ STUDY_TABLES = (
     "decks cards study_reviews notes essays questions attempts semesters".split()
 )
 JUDGE_TABLES = ["code_submissions", "rewards"]
-TABLES = BASE_TABLES + STUDY_TABLES + JUDGE_TABLES
+TABLES = (
+    BASE_TABLES
+    + STUDY_TABLES
+    + JUDGE_TABLES
+    + ["deadlines", "sync_receipts"]
+    + enterprise_schema.EXTRA
+)
 
 
 class Missing(Exception):
@@ -107,7 +124,9 @@ class Tx:
 
     def run(self, sql, args=()):
         if self.pg:
-            sql = sql.replace("%", "%%").replace("?", "%s")
+            sql, count = postgres_sql(sql)
+            if count != len(args):
+                raise ValueError("SQL parameter count mismatch")
         return self.conn.execute(sql, args)
 
     def all(self, *args):
@@ -131,19 +150,28 @@ class Database:
         self.pg = url.startswith(
             ("postgresql://", "postgres://", "user=", "dbname=", "host=")
         )
-        with self.tx(True) as t:
+        with self.tx(True, installing=True) as t:
             if self.pg:
                 t.run("SELECT pg_advisory_xact_lock(7214962)")
-            for stmt in SCHEMA.split(";"):
+            for stmt in (
+                SCHEMA + enterprise_schema.SCHEMA + ecosystem_schema.SCHEMA
+            ).split(";"):
                 if stmt.strip():
                     t.run(stmt)
+            enterprise_schema.install(t, SCHEMA.split(";")[1].strip())
+            # No backfill. Legacy completion rows do not establish how a learner passed.
+            t.run("""CREATE TABLE IF NOT EXISTS lesson_checks(
+                uid TEXT NOT NULL, lid TEXT NOT NULL,
+                method TEXT NOT NULL CHECK(method IN ('question','deck')),
+                checked_at BIGINT NOT NULL, PRIMARY KEY(uid,lid,method),
+                FOREIGN KEY(uid,lid) REFERENCES completions(uid,lid) ON DELETE CASCADE)""")
             t.run(
                 "INSERT INTO settings VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
                 ("site", "LearnFlow", "#136657", "en,ru,fr,es,ar,zh", ""),
             )
 
     @contextmanager
-    def tx(self, write=False):
+    def tx(self, write=False, installing=False):
         conn = (
             psycopg.connect(self.url, row_factory=dict_row, prepare_threshold=None)
             if self.pg
@@ -152,9 +180,13 @@ class Database:
         try:
             if not self.pg:
                 conn.row_factory = sqlite3.Row
-                conn.execute("PRAGMA foreign_keys=ON")
+                if not installing:
+                    conn.execute("PRAGMA foreign_keys=ON")
+                conn.execute("PRAGMA recursive_triggers=ON")
                 conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            with conn:
+            with conn, (conn.transaction() if self.pg else nullcontext()):
                 yield Tx(conn, self.pg)
+        except (sqlite3.IntegrityError, psycopg.IntegrityError) as exc:
+            raise Invalid() from exc
         finally:
             conn.close()

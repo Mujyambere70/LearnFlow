@@ -66,6 +66,26 @@ def main(folder):
         assert "4 / 4" in run(
             "from statistics import median\n    return float(median(text))"
         )
+        for slug, body in [
+            ("roll-call", "first = input().strip()\n    print(input().strip() + ', ' + first)"),
+            ("running-balance", "total = 0\n    for _ in range(int(input())):\n        total += int(input())\n        print(total)"),
+            ("word-podium", "from collections import Counter\n    c = Counter(input().lower().split())\n    for w in sorted(c, key=lambda w: (-c[w], w))[:3]: print(w, c[w])"),
+        ]:
+            p.goto(base + "/code/" + slug)
+            p.fill("#source", "def solve():\n    " + body)
+            p.click("#send")
+            p.wait_for_selector("#run:enabled", timeout=60000)
+            output = p.inner_text("#console")
+            print(slug, output[:100], flush=True)
+            assert "4 / 4" in output and "Saved" in output, output
+        assert p.inner_text("#balance") == "76"
+        p.fill("#source", "def solve():\n    print('x' * 4097)")
+        p.click("#run")
+        p.wait_for_selector("#run:enabled", timeout=60000)
+        assert "Output exceeds" in p.inner_text("#console")
+        for width in (390, 1200):
+            p.set_viewport_size({"width": width, "height": 844})
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not leaks
         print("Isolation probe blocked. Runtime origin is opaque.")
         assert all(url.startswith((base + "/", "blob:")) for url in traffic), traffic

@@ -1,0 +1,17 @@
+{% extends 'admin/office.html' %}
+{% block work %}<div class="between"><h2>Python exercises</h2><a href="/admin/problems">New exercise</a></div>
+<div class="split"><div><form class="panel" method="post">{{action('save')}}
+{{input('slug','URL identifier',p.slug)}}{{input('title','Title',p.title)}}
+{{select('level','Difficulty',levels,p.level)}}{{select('mode','Mode',['function','stdio'],p.mode)}}
+{{area('task','Instructions',p.task)}}{{area('starter','Starter code',p.starter)}}
+{{input('hint1','First hint',p.hints[0] if p else '')}}{{input('hint2','Second hint',p.hints[1] if p else '')}}
+{{area('tests','Test pairs as JSON',p.tests|tojson if p else '[[["cat"],"CAT"],[["dog"],"DOG"]]')}}
+<p>Each pair contains one argument inside a list and the expected value. Unlink the exercise before editing. Existing submissions prevent deletion.</p>{{submit('Save draft')}}</form></div>
+<div>{% for slug,item in items.items() %}
+<details class="panel"><summary>{{item.title}} · {{item.state or 'published'}}</summary>
+<a href="?edit={{slug}}">Edit</a>
+<form method="post">{{token()}}<input type="hidden" name="slug" value="{{slug}}">
+<div class="row">{{input('pos','Order',loop.index,'number')}}<label><input name="featured" type="checkbox">Featured</label><button name="action" value="order">Reorder</button></div>
+{% if item.state=='draft' %}<button name="action" value="approve">Approve</button>{% else %}<button class="quiet" name="action" value="unpublish">Unpublish</button>{% endif %}
+<details><summary>Delete exercise</summary>{{input('current_password','Current password','','password',false)}}<button name="action" value="delete">Confirm deletion</button></details>
+</form></details>{% endfor %}</div></div>{% endblock %}

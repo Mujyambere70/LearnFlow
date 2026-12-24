@@ -8,6 +8,8 @@ from flask import Flask, render_template, request, redirect, g, session, abort
 from markdown_it import MarkdownIt
 from werkzeug.exceptions import HTTPException
 import pyotp
+import ecosystem_views
+import flow_views
 import judge_views
 import study_views
 import admin_views, lms_views, sso, world, demo_data
@@ -56,7 +58,7 @@ def create_app(config=None):
     app.jinja_env.filters["notes"] = md.render
     app.jinja_env.globals.update(
         langs=LANGS,
-        t=lambda k: tr(k, g.lang),
+        t=lambda k: g.get("web", {}).get("overrides", {}).get(k, tr(k, g.lang)),
         date=lambda ts: world.date(ts, g.lang),
         progress=lambda d, n: world.progress(d, n, g.lang),
     )
@@ -82,18 +84,31 @@ def create_app(config=None):
             request.endpoint == "static" and request.method in ("GET", "HEAD")
         ):
             return
+        if request.endpoint in ("assistant", "study_minute", "notifications"):
+            request.max_content_length = 16000
+        if request.endpoint == "records":
+            request.max_form_memory_size = 1100000
+            request.max_content_length = 1200000
         if request.endpoint == "restore":
             request.max_content_length = (
                 int(os.getenv("RESTORE_LIMIT_MB", "128")) * 1024**2
             )
         if request.endpoint in ("analyze", "submit_code"):
             request.max_content_length = 64000
+        if request.endpoint == "sync":
+            request.max_content_length = 220000
         g.site = s.settings()
         languages = g.site["languages"].split(",")
         g.lang = session.get("lang")
         if g.lang not in languages:
             g.lang = request.accept_languages.best_match(languages) or languages[0]
         g.user = s.current(session["sid"]) if session.get("sid") else None
+        if g.user and g.user["role"] == "manager":
+            try:
+                s.staff(g.user["id"], path="/admin/catalog")
+                g.user["catalog_access"] = True
+            except PermissionError:
+                g.user["catalog_access"] = False
         g.csrf = session.setdefault("csrf", secrets.token_hex(32))
         if (
             request.method not in ("GET", "HEAD", "OPTIONS")
@@ -121,7 +136,20 @@ def create_app(config=None):
 
     @app.context_processor
     def context():
-        return dict(csp_nonce=g.get("nonce"), user=g.get("user"), site=g.get("site"))
+        g.web = s.website(g.lang, bool(g.user and g.user["role"] == "student"))
+        if request.path.startswith("/admin") or request.endpoint in ("auth", "profile"):
+            g.web["overrides"] = {}
+        return dict(
+            web=g.web,
+            problems=(
+                s.problems()
+                if request.endpoint in ("home", "lesson", "builder")
+                else {}
+            ),
+            csp_nonce=g.get("nonce"),
+            user=g.get("user"),
+            site=g.get("site"),
+        )
 
     @app.after_request
     def secure(r):
@@ -148,10 +176,29 @@ def create_app(config=None):
                 ),
             }
         )
+        if request.endpoint == "offline":
+            r.headers["Content-Security-Policy"] = (
+                f"default-src 'self'; script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; "
+                "worker-src 'self' blob:; frame-src 'self'; object-src 'none'; "
+                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+            )
         if request.endpoint == "runtime":
             r.headers["Content-Security-Policy"] = (
                 f"default-src 'none'; script-src 'nonce-{nonce}' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts"
             )
+        if (
+            request.endpoint
+            not in ("static", "offline", "service_worker", "runtime", "health")
+            and r.mimetype == "text/html"
+        ):
+            if (
+                g.get("user")
+                and session.get("sid")
+                and request.endpoint not in ("logout", "auth", "callback")
+            ):
+                r.set_cookie("lf_scope", g.user["id"], secure=prod, samesite="Strict")
+            elif request.endpoint == "logout" or not session.get("sid"):
+                r.delete_cookie("lf_scope", secure=prod, samesite="Strict")
         if request.endpoint != "static":
             r.headers["Cache-Control"] = "no-store"
         return r
@@ -181,7 +228,11 @@ def create_app(config=None):
             s.logout(session["sid"])
         session.clear()
         session.update(sid=sid, lang=language)
-        return redirect("/")
+        response = redirect("/")
+        response.set_cookie(
+            "lf_scope", s.current(sid)["id"], secure=prod, samesite="Strict"
+        )
+        return response
 
     @app.route("/login", methods=["GET", "POST"])
     @app.route("/register", methods=["GET", "POST"])
@@ -223,6 +274,10 @@ def create_app(config=None):
     @app.route("/profile", methods=["GET", "POST"])
     @require()
     def profile():
+        if g.user["role"] in ("owner", "manager"):
+            if request.method == "POST":
+                abort(403)
+            return redirect("/admin/my-profile")
         if request.method == "POST":
             s.profile(g.user, request.form, session.get("seed"))
             if request.form.get("action") == "otp":
@@ -237,13 +292,13 @@ def create_app(config=None):
     def health():
         with s.tx() as t:
             t.one("SELECT 1 AS healthy")
-        return {"ok": True, "version": "1.2"}
+        return {"ok": True, "version": "1.5.1"}
 
     @app.cli.command("seed")
     def seed():
         if prod:
             raise RuntimeError("Local demo only")
-        demo_data.seed(s, os.environ["DEMO_PASSWORD"])
+        demo_data.seed(s, os.environ["DEMO_PASSWORD"], roadmaps=True)
 
     @app.cli.command("create-admin")
     def create_admin():
@@ -257,9 +312,24 @@ def create_app(config=None):
                     "Password", hide_input=True, confirmation_prompt=True
                 ),
             ),
-            "admin",
+            "manager",
         )
+        click.echo("Manager created. Use designate-owner for the initial Owner.")
 
+    @app.cli.command("designate-owner")
+    def designate_owner():
+        import click
+
+        email = click.prompt("Exact email of active local account")
+        click.confirm("Designate " + email + " as initial Owner?", abort=True)
+        try:
+            s.designate(email)
+        except (Invalid, Missing):
+            raise click.ClickException("Owner exists or account unavailable.") from None
+        click.echo("Owner designated. Sign in again.")
+
+    ecosystem_views.setup(app, s, require)
+    flow_views.setup(app, s, require)
     judge_views.setup(app, s, require)
     study_views.setup(app, s, require)
     lms_views.setup(app, s, require)

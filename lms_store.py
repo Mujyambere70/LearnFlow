@@ -56,7 +56,8 @@ class LmsMixin:
         return bool(
             user
             and (
-                user["role"] == "admin"
+                user["role"] == "owner"
+                or (user["role"] == "manager" and user.get("catalog_access"))
                 or (user["role"] == "instructor" and user["id"] == owner)
             )
         )
@@ -65,20 +66,25 @@ class LmsMixin:
         uid = u["id"] if u else ""
         with self.tx() as t:
             rows = t.all(
-                """SELECT c.*,u.name, e.started,r.rating,r.reviews,
-   CASE WHEN e.uid IS NOT NULL THEN (
-       SELECT next_l.id FROM modules next_m JOIN lessons next_l ON next_l.mid=next_m.id
-       WHERE next_m.cid=c.id AND NOT EXISTS (
-           SELECT 1 FROM completions finished WHERE finished.uid=e.uid AND finished.lid=next_l.id
-       ) ORDER BY next_m.pos,next_m.id,next_l.pos,next_l.id LIMIT 1
-   ) END AS resume_id,
+                """WITH progress AS (
+       SELECT m.cid,l.id,d.lid,
+       ROW_NUMBER() OVER (PARTITION BY m.cid ORDER BY d.lid IS NOT NULL,COALESCE(mo.featured,0) DESC,COALESCE(lo.featured,0) DESC,m.pos,m.id,l.pos,l.id) seq
+       FROM modules m JOIN lessons l ON l.mid=m.id
+       LEFT JOIN catalog_order mo ON mo.kind='module' AND mo.item=m.id
+       LEFT JOIN catalog_order lo ON lo.kind='lesson' AND lo.item=l.id
+       LEFT JOIN completions d ON d.lid=l.id AND d.uid=?
+   )
+   SELECT c.*,u.name,e.started,r.rating,r.reviews,
+   CASE WHEN e.uid IS NOT NULL THEN p.next_id END AS resume_id,
    COALESCE(p.total,0) total,COALESCE(p.done,0) done FROM courses c JOIN users u ON u.id=c.owner
    LEFT JOIN enrollments e ON c.id=e.cid AND e.uid=?
    LEFT JOIN (SELECT cid,AVG(rating) rating,COUNT(*) reviews FROM reviews GROUP BY cid) r ON r.cid=c.id
-   LEFT JOIN (SELECT m.cid,COUNT(*) total,COUNT(d.lid) done FROM modules m JOIN lessons l ON l.mid=m.id
-   LEFT JOIN completions d ON d.lid=l.id AND d.uid=? GROUP BY m.cid) p ON p.cid=c.id
+   LEFT JOIN (SELECT cid,COUNT(*) total,COUNT(lid) done,
+       MAX(CASE WHEN seq=1 AND lid IS NULL THEN id END) next_id
+       FROM progress GROUP BY cid) p ON p.cid=c.id
+   LEFT JOIN catalog_order co ON co.kind='course' AND co.item=c.id
    WHERE ((?=1 AND c.owner=?) OR (?=0 AND c.state='published'))
-   ORDER BY e.started IS NULL,e.started DESC,c.created,c.title""",
+   ORDER BY COALESCE(co.featured,0) DESC,COALESCE(co.pos,10000),e.started IS NULL,e.started DESC,c.created,c.title""",
                 (uid, uid, int(mine), uid, int(mine)),
             )
             if not q:
@@ -135,7 +141,7 @@ class LmsMixin:
         return c
 
     def build(self, u, data, cid=None, files=None):
-        if u["role"] not in ("instructor", "admin"):
+        if u["role"] not in ("instructor", "owner", "manager"):
             raise PermissionError()
         action = data.get("action")
         media = (
@@ -144,6 +150,10 @@ class LmsMixin:
             else {}
         )
         with self.tx(True) as t:
+            if u["role"] in ("owner", "manager"):
+                from roles import authorize
+
+                authorize(t, u["id"], path="/admin/catalog", lock=True)
             if cid:
                 self.course(t, cid, u, True, True)
             elif action != "course":
@@ -220,10 +230,14 @@ class LmsMixin:
                         raise Invalid()
                     lab = field(data, "lab", 200, True)
                     if lab.startswith("code:"):
-                        from problems import PROBLEMS
+                        from cms_store import catalog_problems
 
-                        if lab[5:] not in PROBLEMS:
+                        if lab[5:] not in catalog_problems(t):
                             raise Invalid()
+                    if lab.startswith("deck:") and not self.deck_available(
+                        t, u["id"], lab[5:]
+                    ):
+                        raise Invalid()
                     values = (
                         title,
                         number(data.get("pos")),
@@ -245,6 +259,13 @@ class LmsMixin:
                             "INSERT INTO lessons VALUES(?,?,?,?,?,?,?,?,?)",
                             (lid, mid, *values),
                         )
+                    if not question:
+                        t.run(
+                            "DELETE FROM hidden_items WHERE kind='quiz' AND item=?",
+                            (lid,),
+                        )
+                    if "deadline" in data:
+                        self.deadline(t, lid, data["deadline"])
                     for kind, item in media.items():
                         if item:
                             t.run(
@@ -264,10 +285,17 @@ class LmsMixin:
             enrolled = t.one(
                 "SELECT * FROM enrollments WHERE uid=? AND cid=?", (uid, cid)
             )
-            modules = t.all("SELECT * FROM modules WHERE cid=? ORDER BY pos,id", (cid,))
+            modules = t.all(
+                """SELECT m.* FROM modules m LEFT JOIN catalog_order mo ON mo.item=m.id AND mo.kind='module'
+             WHERE cid=? ORDER BY COALESCE(mo.featured,0) DESC,m.pos,m.id""",
+                (cid,),
+            )
             rows = t.all(
-                """SELECT l.*,d.uid done FROM lessons l JOIN modules m ON m.id=l.mid
-   LEFT JOIN completions d ON d.lid=l.id AND d.uid=? WHERE m.cid=? ORDER BY m.pos,m.id,l.pos,l.id""",
+                """SELECT l.*,d.uid done,COALESCE(dl.day,'') deadline FROM lessons l LEFT JOIN deadlines dl ON dl.lid=l.id JOIN modules m ON m.id=l.mid
+   LEFT JOIN catalog_order mo ON mo.kind='module' AND mo.item=m.id
+   LEFT JOIN catalog_order lo ON lo.kind='lesson' AND lo.item=l.id
+   LEFT JOIN completions d ON d.lid=l.id AND d.uid=? WHERE m.cid=?
+   ORDER BY COALESCE(mo.featured,0) DESC,COALESCE(lo.featured,0) DESC,m.pos,m.id,l.pos,l.id""",
                 (uid, cid),
             )
             reviews = t.all(
@@ -314,7 +342,7 @@ class LmsMixin:
         uid = u["id"]
         with self.tx(data is not None) as t:
             l = t.one(
-                "SELECT l.*,m.cid FROM lessons l JOIN modules m ON m.id=l.mid WHERE l.id=?",
+                "SELECT l.*,m.cid,d.day deadline FROM lessons l JOIN modules m ON m.id=l.mid LEFT JOIN deadlines d ON d.lid=l.id WHERE l.id=?",
                 (lid,),
             )
             if not l:
@@ -355,6 +383,11 @@ class LmsMixin:
                     ):
                         raise PermissionError()
                     self.require_lab(t, uid, l["lab"])
+                    if l["lab"].startswith("deck:") and not t.one(
+                        "SELECT 1 FROM rewards WHERE uid=? AND event=?",
+                        (uid, "pass:" + lid + ":" + l["lab"]),
+                    ):
+                        raise Invalid()
                     if l["question"] and not hmac.compare_digest(
                         l["answer"].casefold().encode(),
                         data.get("answer", "").strip().casefold().encode(),
@@ -364,19 +397,26 @@ class LmsMixin:
                         "INSERT INTO completions VALUES(?,?) ON CONFLICT DO NOTHING",
                         (uid, lid),
                     )
-                    if not t.one(
-                        """SELECT l.id FROM lessons l JOIN modules m ON m.id=l.mid WHERE m.cid=?
-      AND NOT EXISTS (SELECT 1 FROM completions d WHERE d.uid=? AND d.lid=l.id)""",
-                        (cid, uid),
-                    ):
-                        if t.run(
-                            "INSERT INTO certificates VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-                            (key(), uid, cid, u["name"], c["title"], now()),
-                        ).rowcount:
-                            t.log(uid, "certificate", cid)
+                    if l["question"] and l["answer"].strip():
+                        self.record_check(t, uid, lid, "question")
+                    self.issue_course(t, uid, cid)
+                    from paths import progress
+
+                    progress(t, uid)
                 return cid
             return dict(
                 l=l,
+                pairs=(
+                    self.deck_pairs(t, l["lab"][5:])
+                    if l["lab"].startswith("deck:")
+                    else []
+                ),
+                deck_passed=bool(
+                    t.one(
+                        "SELECT 1 FROM rewards WHERE uid=? AND event=?",
+                        (uid, "pass:" + lid + ":" + l["lab"]),
+                    )
+                ),
                 lab_passed=l["lab"].startswith("code:")
                 and bool(
                     t.one(

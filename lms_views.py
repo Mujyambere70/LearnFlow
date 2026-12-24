@@ -12,6 +12,11 @@ def setup(app, s, require):
         courses, hits = s.catalog(g.user, q)
         return render_template(
             "public/home.html",
+            today=(
+                s.today(g.user["id"])
+                if g.user and g.user["role"] == "student" and not q
+                else None
+            ),
             courses=courses,
             hits=hits,
             q=q,
@@ -20,8 +25,10 @@ def setup(app, s, require):
 
     @app.route("/builder", methods=["GET", "POST"])
     @app.route("/builder/<cid>", methods=["GET", "POST"])
-    @require("admin", "instructor")
+    @require("owner", "manager", "instructor")
     def builder(cid=None):
+        if g.user["role"] == "manager":
+            s.staff(g.user["id"], path="/admin/catalog")
         if request.method == "POST":
             return redirect(
                 "/builder/" + s.build(g.user, request.form, cid, request.files)
@@ -30,6 +37,7 @@ def setup(app, s, require):
         return render_template(
             "lms/builder.html",
             owned=s.catalog(g.user, mine=True)[0],
+            decks=s.decks(g.user["id"]),
             levels=LEVELS,
             **details
         )
@@ -53,7 +61,12 @@ def setup(app, s, require):
                 if request.form.get("action") == "post"
                 else "/course/" + cid
             )
-        return render_template("lms/lesson.html", **s.lesson(g.user, lid))
+        PROBLEMS = s.problems()
+        details = s.lesson(g.user, lid)
+        lab = details["l"]["lab"]
+        if lab.startswith("code:") and lab[5:] in PROBLEMS:
+            details.update(p=PROBLEMS[lab[5:]], **s.code_profile(g.user["id"], lab[5:]))
+        return render_template("lms/lesson.html", **details)
 
     @app.get("/lesson/<lid>/<kind>")
     @require()

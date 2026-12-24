@@ -1,0 +1,18 @@
+{% if not q %}
+{% for b in web.blocks if b.kind in ['announcement','banner','section','faq','kpi','growth','completion','skills','countries','dashboard'] %}
+{% if b.kind=='faq' %}<details class="panel"><summary>{{b.title}}</summary>{{b.body|notes|safe}}</details>
+{% elif b.kind=='dashboard' %}{% if today %}{{b.body|notes|safe}}{% endif %}
+{% else %}<section class="panel">
+{% if b.kind=='banner' and web.media.banner %}<img class="thumb" src="{{web.media.banner}}" alt="">{% endif %}
+<h2>{{b.title}}</h2>
+{% if b.points or b.kind=='kpi' %}<p class="badge">Manually entered · Demo</p>{% endif %}
+{% if b.points %}
+{% set peak=b.points|map(attribute=1)|max or 1 %}
+<svg viewBox="0 0 640 {{36*b.points|length}}" width="100%" role="img" aria-label="{{b.title}}" dir="ltr">
+{% for label,value in b.points %}<g transform="translate(0 {{36*loop.index0}})"><text x="0" y="24" fill="currentColor">{{label|truncate(17)}}</text><rect x="200" y="5" height="24" rx="4" width="{{320*value/peak}}" fill="var(--green)"/><text x="530" y="24" fill="currentColor">{{value}}</text></g>{% endfor %}</svg>
+<details><summary>Chart data</summary>{% for label,value in b.points %}<p>{{label}} · {{value}}</p>{% endfor %}</details>
+{% else %}{{b.body|notes|safe}}{% endif %}
+{% if b.url %}<a href="{{b.url}}" rel="noopener noreferrer">{{b.title}} ↗</a>{% endif %}
+</section>{% endif %}{% endfor %}
+{% if web.single.kpi %}<p>Measured · {{web.measured.learners}} active students · {{web.measured.completions}} certificates</p>{% endif %}
+{% endif %}

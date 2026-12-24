@@ -1,8 +1,9 @@
 {% extends 'code/hub.html' %}
 {% block tool %}
-{% if grades %}<h2>{{t('Graded Python lab')}}</h2>
+{% if grades %}<h2>{{t('Client-reported practice')}}</h2>
 {% for row in grades %}<p class="panel"><span translate="no">{{row.title}} · {{row.name}}</span> · {{t('Score')}} {{row.score if row.score is not none else '…'}} / {{p.tests|length}}</p>{% endfor %}{% endif %}
 <h2>{{t('Review matches')}} · {{p.title}}</h2><p>{{t('Similarity above 85% is a review signal, not proof of copying.')}}</p>
+<p>{{t('Review both solutions before drawing any conclusion about authorship.')}}</p>
 {% for a,b,score in matches %}<details class="panel"><summary>{{score}}% · <span translate="no">{{a.name}} / {{b.name}}</span></summary>
 <div class="split">{% for x in (a,b) %}<pre translate="no" dir="ltr">{{x.source}}</pre>{% endfor %}</div></details>{% else %}<p>{{t('No records')}}</p>{% endfor %}
 {% endblock %}

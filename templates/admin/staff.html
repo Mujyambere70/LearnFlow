@@ -1,0 +1,17 @@
+{% extends 'admin/office.html' %}
+{% block work %}<div class="split">
+<form method="post" class="panel" enctype="multipart/form-data">{{action('profile')}}
+<h2>My profile</h2>
+{% if profile.avatar %}<img width="80" alt="Profile" src="data:image/png;base64,{{profile.avatar}}">{% endif %}
+{{input('avatar','Replace avatar',type='file',required=false)}}
+{{input('full_name','Full name',user.name)}}{{input('email','Email',user.email,'email')}}
+{{input('phone','Phone',profile.phone,'tel',false)}}{{area('bio','Bio',profile.bio,false)}}
+{{select('preference','Personal activity filter',{'all':'All activity','security':'Security only'},profile.preference)}}
+{{input('password','New password · 12 characters minimum','','password',false)}}
+{{input('current_password','Current password','','password')}}{{submit('Save and sign out')}}
+</form>
+<div><form class="panel" method="post">{{action('otp')}}<h2>Two-factor authentication</h2>
+{% if not user.secured %}<p>Add this key to your authenticator.</p><code>{{session.seed}}</code>{% endif %}
+{{input('code','Authenticator code')}}{{input('current_password','Current password','','password')}}
+{{submit('Disable' if user.secured else 'Enable')}}</form>
+<section class="panel"><h2>Personal activity</h2>{% for a in activity %}<p>{{date(a.created)}} · {{a.event}}</p>{% endfor %}</section></div></div>{% endblock %}

@@ -4,8 +4,11 @@ import json
 import re
 from cryptography.fernet import InvalidToken
 from db import Missing, TABLES, Invalid, BASE_TABLES, STUDY_TABLES, JUDGE_TABLES
-from core_store import field, ROLES
-from lms_store import upload
+from core_store import field
+from roles import authorize, team_change
+from cms_store import ensure_ready, image_data
+from records import safe_cell
+from enterprise_schema import EXTRA
 from i18n import LANGS
 
 
@@ -22,12 +25,13 @@ class AdminMixin:
         if table and table not in TABLES:
             raise Missing()
         with self.tx(export) as t:
+            authorize(t, actor, "owner")
             rows = []
             if table:
                 sql = self.table_sql(table)
                 rows = t.all(sql if export else sql + " LIMIT 150")
             for row in rows:
-                if table in STUDY_TABLES:
+                if table in STUDY_TABLES or table in EXTRA:
                     for col in row.keys() - {
                         "id",
                         "uid",
@@ -62,15 +66,7 @@ class AdminMixin:
                 if rows:
                     w.writerow(rows[0].keys())
                 for row in rows:
-                    w.writerow(
-                        (
-                            "'" + v
-                            if isinstance(v, str)
-                            and v.lstrip().startswith(("=", "+", "-", "@"))
-                            else v
-                        )
-                        for v in row.values()
-                    )
+                    w.writerow(safe_cell(v) for v in row.values())
                 return out.getvalue()
             return dict(
                 rows=rows,
@@ -85,19 +81,16 @@ class AdminMixin:
 
     def manage(self, u, data, files):
         action = field(data, "action")
-        target = data.get("id", "site")
+        target = "site" if action=="settings" else field(data,"id")
         with self.tx(True) as t:
+            authorize(t, u["id"], "owner", lock=True)
             if action == "user":
-                role = field(data, "role")
-                if role not in ROLES or target == u["id"]:
+                if target == u["id"]:
                     raise Invalid()
-                if not t.run(
-                    "UPDATE users SET role=?,active=? WHERE id=?",
-                    (role, int("active" in data), target),
-                ).rowcount:
-                    raise Invalid()
-                t.run("DELETE FROM sessions WHERE uid=?", (target,))
+                return team_change(t, u["id"], data)
             elif action in ("approve", "reject"):
+                if action == "approve":
+                    ensure_ready(t, target)
                 if not t.run(
                     "UPDATE courses SET state=? WHERE id=? AND state='pending'",
                     ("published" if action == "approve" else "draft", target),
@@ -108,14 +101,14 @@ class AdminMixin:
                 langs = [k for k in LANGS if k in data.getlist("languages")]
                 if not langs or not re.fullmatch("#[a-fA-F0-9]{6}", accent):
                     raise Invalid()
-                logo = upload(files.get("logo"), "logo")
+                logo = image_data(files["logo"], {}) if files.get("logo") else None
                 t.run(
                     "UPDATE settings SET brand=?,accent=?,languages=?,logo=COALESCE(?,logo)",
                     (
                         field(data, "brand", 36),
                         accent,
                         ",".join(langs),
-                        logo[1] if logo else None,
+                        logo,
                     ),
                 )
             else:
@@ -126,6 +119,7 @@ class AdminMixin:
         with self.tx(True) as t:
             if self.pg:
                 t.run("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            authorize(t, actor, "owner")
             t.log(actor, "backup")
             data = {name: t.all(self.table_sql(name)) for name in TABLES}
             token = self.fernet.encrypt(json.dumps(data).encode()).decode()
@@ -138,26 +132,57 @@ class AdminMixin:
                 data.update({name: [] for name in STUDY_TABLES})
             if set(data) == set(BASE_TABLES + STUDY_TABLES):
                 data.update({name: [] for name in JUDGE_TABLES})
+            legacy = set(TABLES) - set(EXTRA)
+            if set(data) == legacy - {"deadlines", "sync_receipts"}:
+                data.update(deadlines=[], sync_receipts=[])
+            if set(data) == legacy:
+                data.update({name: [] for name in EXTRA})
+                for u in data["users"]:
+                    if u["role"] == "admin":
+                        u["role"] = "manager"
+                # A legacy archive carries no ownership. Keep the designated account.
+                for u in data["users"]:
+                    if u["id"] == actor and u["active"]:
+                        u["role"] = "owner"
             if set(data) != set(TABLES) or not any(
-                r["id"] == actor and r["role"] == "admin" and r["active"]
+                r["id"] == actor and r["role"] == "owner" and r["active"] == 1
                 for r in data["users"]
             ):
                 raise Invalid()
-        except (InvalidToken, KeyError, ValueError, TypeError):
+        except (InvalidToken, KeyError, ValueError, TypeError, AttributeError):
             raise Invalid() from None
         with self.tx(True) as t:
             if self.pg:
                 t.run("LOCK TABLE " + ",".join(TABLES) + " IN ACCESS EXCLUSIVE MODE")
+            authorize(t, actor, "owner", lock=True)
+            # Restore application content only. Never replay old passwords, roles, grants,
+            # provider identities or page rules. Refuse mismatched identity sets.
+            live = {
+                r["id"]: (r["role"], r["active"])
+                for r in t.all("SELECT id,role,active FROM users")
+            }
+            if live != {u["id"]: (u["role"], u["active"]) for u in data["users"]}:
+                raise Invalid()
+            for u in data["users"]:
+                t.run("UPDATE users SET name=? WHERE id=?", (u["name"], u["id"]))
             t.run("DELETE FROM sessions")
-            for name in reversed(TABLES):
+            preserve = {
+                "users",
+                "identities",
+                "audit",
+                "manager_grants",
+                "page_rules",
+                "sync_receipts",
+            }
+            content = [n for n in TABLES if n not in preserve]
+            for name in reversed(content):
                 t.run("DELETE FROM " + name)  # nosec B608
-            for name in TABLES:
+            for name in content:
                 cols = [
                     d[0] for d in t.run(self.table_sql(name) + " LIMIT 0").description
                 ]
-                marks = ",".join("?" for _ in cols)
                 prefix = "INSERT INTO " + name
-                sql = prefix + " VALUES(" + marks + ")"
+                sql = prefix + " VALUES(" + ",".join("?" for _ in cols) + ")"
                 for row in data[name]:
                     t.run(sql, tuple(row[k] for k in cols))
             t.log(actor, "restore")

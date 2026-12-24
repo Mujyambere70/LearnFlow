@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}Study cohorts{% endblock %}
+{% block body %}<h1>Study cohorts</h1>
+<p>Joining shows your display name and weekly earned XP to members. Your work stays private until you choose to share it.</p>
+<div class="split"><form method="post" class="panel">{{action('join')}}{{input('code','Invite code')}}{{submit('Join cohort')}}</form>
+{% if can_create %}<form method="post" class="panel">{{action('create')}}{{input('title','Cohort name')}}{{submit('Create cohort')}}</form>{% endif %}</div>
+<div class="cards">{% for r in rooms %}<a class="panel" href="/cohorts/{{r.id}}">{{r.title}} ↗</a>{% else %}<p>No active memberships.</p>{% endfor %}</div>{% endblock %}

@@ -1,3 +1,3 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Verify')}}{% endblock %}
-{% block body %}<section class="panel narrow"><span class="badge">✓ {{t('Verified certificate')}}</span><h1 translate="no">{{cert.learner}}</h1><h2 translate="no">{{cert.title}}</h2><p>{{date(cert.issued)}}</p><code>{{cert.id}}</code></section>{% endblock %}
+{% block body %}<section class="panel narrow"><span class="badge">✓ {{t('Verified certificate')}}</span><h1 translate="no">{{cert.learner}}</h1><h2 translate="no">{{cert.title}}</h2><p>{{date(cert.issued)}}</p><code>{{cert.id}}</code><p>{{t('This record confirms issuance. Python practice is reported by the browser and is not an independently verified grade.')}}</p></section>{% endblock %}

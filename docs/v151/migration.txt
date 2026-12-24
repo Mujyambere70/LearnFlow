@@ -1,0 +1,7 @@
+waiting for server to start.... done
+server started
+postgres (PostgreSQL) 16.2
+SQLite Phase 7 upgrade + restart passed. Users, courses, lessons, completions, certificates, tracks, audit, settings and owner guard unchanged. No invented evidence.
+PostgreSQL Phase 7 upgrade + restart passed. Users, courses, lessons, completions, certificates, tracks, audit, settings and owner guard unchanged. No invented evidence.
+waiting for server to shut down.... done
+server stopped

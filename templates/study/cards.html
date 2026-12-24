@@ -10,6 +10,7 @@
 <section class="panel">
 <div class="between"><h2>{% if selected.id in builtin %}{{t(selected.title)}}{% else %}<span translate="no">{{selected.title}}</span>{% endif %}</h2><span class="badge">{{t('Due')}} · {{due|length}} / {{cards|length}}</span></div>
 {% for c in courses if selected.cid==c.id %}<a href="/course/{{c.id}}" translate="no">{{c.title}}</a>{% endfor %}
+{% if cards %}<form method="post" action="/study/practice">{{action('deck')}}<input type="hidden" name="deck" value="{{selected.id}}">{{submit('Practice quiz')}}</form>{% endif %}
 {% if due %}{% set card=due[0] %}
 <div class="study-card">
 <strong translate="no" dir="auto">{{card.front}}</strong>

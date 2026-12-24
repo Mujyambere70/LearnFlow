@@ -8,6 +8,7 @@ def problem(slug, title, arg, task, first, second, *examples):
     level = LEVELS[len(PROBLEMS) // 8]
     PROBLEMS[slug] = dict(
         slug=slug,
+        mode="function",
         title=title,
         level=level,
         task=task,
@@ -309,4 +310,43 @@ problem(
     (7, 2),
     (10, 3),
     (2, 2),
+)
+
+
+def console_problem(slug, title, level, task, hints, cases):
+    PROBLEMS[slug] = dict(
+        slug=slug, title=title, level=level, mode="stdio",
+        task=task + " Define solve() with no arguments. Use input() and print(). "
+        "Include the last newline. Do not print a prompt.",
+        starter="def solve():\n    pass\n", hints=hints,
+        tests=[[[stdin], stdout] for stdin, stdout in cases],
+        xp=dict(Beginner=10, Intermediate=20, Challenge=30)[level],
+        revision=1,
+    )
+
+
+console_problem(
+    "roll-call", "Roll call", "Beginner",
+    "Read a first name and a family name on separate lines. Strip their edges. "
+    "Print the family name followed by a comma, a space and the first name.",
+    ["Read both lines before printing.", "Use strip() on each name and an f-string."],
+    [("Ada\nLovelace\n", "Lovelace, Ada\n"), (" Jean \n Martin \n", "Martin, Jean\n"),
+     ("Иван\nПетров\n", "Петров, Иван\n"), ("Mei\nLi\n", "Li, Mei\n")],
+)
+console_problem(
+    "running-balance", "Running balance", "Intermediate",
+    "Read an integer count, then that many signed integers on separate lines. "
+    "Print the running sum after each change. For zero changes print nothing.",
+    ["Start the balance at zero.", "Convert each line with int() inside a loop."],
+    [("3\n5\n-2\n4\n", "5\n3\n7\n"), ("0\n", ""),
+     ("2\n-4\n4\n", "-4\n0\n"), ("1\n0\n", "0\n")],
+)
+console_problem(
+    "word-podium", "Word podium", "Challenge",
+    "Read one line. Count whitespace-separated words after lowercasing them. "
+    "Print up to three distinct words, one per line with a space and its count. "
+    "Sort by descending count, then ascending word. A blank line produces no output.",
+    ["Build a frequency dictionary.", "Sort words by the pair (-counts[word], word)."],
+    [("Red blue red green\n", "red 2\nblue 1\ngreen 1\n"), ("\n", ""),
+     ("z y x w\n", "w 1\nx 1\ny 1\n"), ("A a A\n", "a 3\n")],
 )

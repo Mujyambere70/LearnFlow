@@ -1,0 +1,3 @@
+{% extends 'admin/office.html' %}
+{% block work %}<h2>Security history</h2><p>Append-only · Latest 500 entries</p>
+{% for r in events %}<details class="panel"><summary>{{date(r.created)}} · {{r.event}}</summary><p>Actor · {{r.actor}}</p><p>{{r.target}}</p></details>{% endfor %}{% endblock %}

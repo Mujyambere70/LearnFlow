@@ -3,6 +3,11 @@
 {% if attempt %}
 <section class="panel narrow">
 <h2>{{t('Practice')}}</h2>
+{% if attempt.mode.startswith('deck:') %}<p>{{t('Server-checked quiz')}} · {{t('Answer with the back of each card.')}}</p>
+{% set deck,lesson=attempt.mode.split(':')[1:] %}
+{% if lesson %}<a href="/lesson/{{lesson}}">{{t('Resume lesson')}}</a>{% else %}<a href="/study/cards?deck={{deck}}">{{t('Flashcards')}}</a>{% endif %}{% endif %}
+{% if attempt.preview %}<details><summary>{{t('Summary')}} · {{t('Flashcards')}}</summary>
+{% for front,back in attempt.preview %}<p>{{front}}<br><strong>{{back}}</strong></p>{% endfor %}</details>{% endif %}
 {% if attempt.result %}
 {% set r=attempt.result %}
 {% if attempt.typing %}
@@ -19,7 +24,7 @@
 {% if attempt.typing %}<p dir="ltr" translate="no" class="passage">{{attempt.questions[0]}}</p>
 <label>{{t('Type the passage')}}<textarea required name="typed" maxlength="500" dir="ltr" rows="5" spellcheck="false" autocomplete="off"></textarea></label>
 {% else %}{% if attempt.timed %}<p>{{t('Seconds left')}} · <b id="timer" role="timer" data-time="{{attempt.left}}">{{attempt.left}}</b></p>{% endif %}
-{% for q in attempt.questions %}<label><span translate="no">{{t(q) if attempt.timed else q}}</span><input name="answer{{loop.index0}}" maxlength="250"></label>{% endfor %}{% endif %}
+{% for q in attempt.questions %}<label><span translate="no">{{t(q) if attempt.timed else q}}</span><input name="answer{{loop.index0}}" maxlength="30000"></label>{% endfor %}{% endif %}
 {{submit('Finish')}}</form>{% endif %}
 <p><a href="/study/practice">{{t('Practice')}}</a></p></section>
 {% else %}

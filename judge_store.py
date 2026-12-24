@@ -2,25 +2,19 @@
 
 import hashlib
 from collections import defaultdict
-from db import Invalid, Missing, now
-from problems import PROBLEMS
+from db import Invalid, now
+from problems import LEVELS
 from similarity import code_vectors, code_similarity
 from code_reviewer import review
 
 
-def problem_for(slug):
-    if not isinstance(slug, str) or slug not in PROBLEMS:
-        raise Missing()
-    return PROBLEMS[slug]
-
-
 class JudgeMixin:
     def code_library(self, q="", level=""):
-        if level and level not in {p["level"] for p in PROBLEMS.values()}:
+        if level and level not in LEVELS:
             raise Invalid()
         return [
             p
-            for p in PROBLEMS.values()
+            for p in self.problems().values()
             if (not level or p["level"] == level)
             and (
                 q.casefold()
@@ -73,7 +67,7 @@ class JudgeMixin:
             self.reward(t, uid, kind + ":" + str(now() // 86400), 5)
 
     def unlock_hint(self, uid, slug, level):
-        problem = problem_for(slug)
+        problem = self.problem_for(slug)
         if level not in ("1", "2"):
             raise Invalid()
         with self.tx(True) as t:
@@ -88,8 +82,8 @@ class JudgeMixin:
                 self.reward(t, uid, prefix + level, -2)
             return problem["hints"][int(level) - 1]
 
-    def submit_code(self, uid, data, ticket):
-        p = problem_for(data.get("problem"))
+    def submit_code(self, uid, data, ticket, *, offline=False):
+        p = self.problem_for(data.get("problem"))
         source = data.get("source")
         if not review(source)["valid"] or source.strip() == p["starter"].strip():
             raise Invalid()
@@ -119,10 +113,17 @@ class JudgeMixin:
                 "INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
                 (ticket[4], uid, p["slug"], source, sum(passed), count, elapsed, now()),
             ).rowcount:
+                if offline and t.one(
+                    "SELECT 1 FROM code_submissions WHERE uid=? AND id=?",
+                    (uid, ticket[4]),
+                ):
+                    return dict(saved=True)
                 raise Invalid()
             xp = 0
             if all(passed) and self.reward(t, uid, "solve:" + p["slug"], p["xp"]):
                 xp = p["xp"]
+            if all(passed):
+                self.finish_practice(t, uid, "code:" + p["slug"])
             return dict(
                 xp=xp, passed=sum(passed), balance=self.code_wallet(t, uid)["balance"]
             )
@@ -171,8 +172,16 @@ class JudgeMixin:
         )
 
     def lab_grades(self, user, slug):
-        problem_for(slug)
-        if user["role"] not in ("admin", "instructor"):
+        self.problem_for(slug)
+        with self.tx() as check:
+            actual = check.one(
+                "SELECT role FROM users WHERE active=1 AND id=?", (user["id"],)
+            )
+        if (
+            not actual
+            or actual != dict(role=user["role"])
+            or user["role"] not in ("owner", "instructor")
+        ):
             raise PermissionError()
         with self.tx() as t:
             return t.all(
@@ -182,33 +191,48 @@ class JudgeMixin:
                 LEFT JOIN code_submissions s ON s.uid=u.id AND s.problem=?
                 WHERE l.lab=? AND (c.owner=? OR ?=1)
                 GROUP BY c.id,c.title,u.id,u.name ORDER BY c.title,u.name""",
-                (slug, "code:" + slug, user["id"], int(user["role"] == "admin")),
+                (slug, "code:" + slug, user["id"], int(user["role"] == "owner")),
             )
 
     def code_flags(self, user, slug):
-        problem_for(slug)
-        if user["role"] not in ("admin", "instructor"):
+        self.problem_for(slug)
+        with self.tx() as check:
+            actual = check.one(
+                "SELECT role FROM users WHERE active=1 AND id=?", (user["id"],)
+            )
+        if (
+            not actual
+            or actual != dict(role=user["role"])
+            or user["role"] not in ("owner", "instructor")
+        ):
             raise PermissionError()
         with self.tx() as t:
             rows = t.all(
-                """SELECT s.*,u.name FROM code_submissions s JOIN users u ON u.id=s.uid
+                """SELECT * FROM (
+                SELECT s.*,u.name,ROW_NUMBER() OVER (
+                    PARTITION BY s.uid ORDER BY s.created DESC,s.id DESC
+                ) AS attempt_rank FROM code_submissions s JOIN users u ON u.id=s.uid
               WHERE s.problem=? AND s.passed=s.total AND (?=1 OR EXISTS(
               SELECT 1 FROM courses c JOIN enrollments e ON c.id=e.cid
               JOIN modules m ON m.cid=c.id JOIN lessons l ON l.mid=m.id
               WHERE c.owner=? AND e.uid=s.uid AND l.lab=?))
-              ORDER BY s.created DESC,s.id DESC LIMIT 100""",
-                (slug, int(user["role"] == "admin"), user["id"], "code:" + slug),
+              ) AS ranked WHERE attempt_rank <= 3
+              ORDER BY attempt_rank,created DESC,id DESC LIMIT 100""",
+                (slug, int(user["role"] == "owner"), user["id"], "code:" + slug),
             )
         flags = []
         seen = []
         for row in rows:
             vectors = code_vectors(row["source"])
+            best = 0.85
+            match = None
             for other, prior in seen:
                 if row["uid"] == other["uid"]:
                     continue
                 score = code_similarity(vectors, prior)
-                if score > 0.85:
-                    flags.append((row, other, round(score * 100, 1)))
-                    break
+                if score > best:
+                    best, match = score, other
+            if match is not None:
+                flags.append((row, match, round(best * 100, 1)))
             seen.append((row, vectors))
         return flags

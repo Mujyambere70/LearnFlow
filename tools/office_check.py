@@ -1,0 +1,81 @@
+"""Verify staff workflows in Chromium with the normal Content Security Policy."""
+
+import logging
+import os
+from pathlib import Path
+import secrets
+import sys
+import tempfile
+import threading
+from playwright.sync_api import sync_playwright
+from werkzeug.serving import make_server
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import create_app
+from demo_data import seed
+
+
+def check(folder):
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    app = create_app(
+        dict(DATABASE_URL=folder + "/qa.db", SECRET_KEY=secrets.token_hex(32))
+    )
+    pwd = secrets.token_urlsafe(18)
+    seed(app.store, pwd)
+    uid = app.store.register(
+        dict(email="editor@example.org", name="Content editor", password=pwd), "manager"
+    )
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:" + str(server.server_port)
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+
+            def signin(email):
+                p = browser.new_page(
+                    viewport={"width": 390, "height": 844}, color_scheme="dark"
+                )
+                p.goto(base + "/login")
+                p.fill("[name=email]", email)
+                p.fill("[name=password]", pwd)
+                with p.expect_navigation():
+                    p.click("main button")
+                assert p.url == base + "/"
+                return p
+
+            owner = signin("admin@learnflow.demo")
+            owner.goto(base + "/admin/abilities")
+            owner.check('input[value="cms.manage"]')
+            f = owner.locator("#manager-" + uid)
+            f.locator("input[name=current_password]").fill(pwd)
+            with owner.expect_navigation():
+                f.locator("button").click()
+            assert owner.is_checked('input[value="cms.manage"]')
+            editor = signin("editor@example.org")
+            assert editor.goto(base + "/admin/team").status == 403
+            assert editor.goto(base + "/admin/cms").status == 200
+            for title in ("First public headline", "Revised headline"):
+                editor.fill("main input[name=title]", title)
+                editor.fill("main textarea[name=body]", "Practice today.")
+                with editor.expect_navigation():
+                    editor.get_by_text("Save draft", exact=True).click()
+                with editor.expect_navigation():
+                    editor.locator('button[value="publish"]').click()
+                owner.goto(base + "/")
+                assert owner.locator("main h1").inner_text() == title
+            with editor.expect_navigation():
+                editor.locator('button[value="rollback"]').click()
+            owner.reload()
+            assert owner.locator("main h1").inner_text() == "First public headline"
+            print(
+                "Owner grant, Manager isolation, two CMS publications and one-click rollback passed at 390px."
+            )
+            browser.close()
+    finally:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        check(folder)

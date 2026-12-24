@@ -1,0 +1,124 @@
+"""Verify the installed offline shell and the actual browser Python worker."""
+
+import logging
+import os
+from pathlib import Path
+import secrets
+import sys
+import tempfile
+import threading
+import time
+from playwright.sync_api import sync_playwright
+from werkzeug.serving import make_server
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import create_app
+
+
+def main(folder):
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    app = create_app(
+        dict(DATABASE_URL=folder + "/qa.db", SECRET_KEY=secrets.token_hex(32))
+    )
+    store = app.store
+    password = secrets.token_urlsafe(16)
+    uid = store.register(
+        dict(name="Student", email="test@example.org", password=password)
+    )
+    store.save_note(uid, dict(title="Optics", body="A prism"))
+    store.new_deck(uid, dict(title="Optics"), [("Frequency", "Hz")])
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:" + str(server.server_port)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+        ctx = browser.new_context(
+            viewport={"width": 390, "height": 844}, color_scheme="dark"
+        )
+        if len(sys.argv)>1:
+            ctx.add_init_script(path=sys.argv[1])
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: print(e, flush=True))
+        page.goto(base + "/login")
+        page.fill("[name=email]", "test@example.org")
+        page.fill("[name=password]", password)
+        with page.expect_navigation():
+            page.click("main button")
+        page.goto(base + "/offline")
+        page.click("#prepare")
+        page.wait_for_selector("#tools:visible", timeout=60000)
+        ctx.set_offline(True)
+        page.goto(base + "/")
+        page.wait_for_selector("#tools:visible")
+        page.select_option("#notes", label="Optics")
+        page.fill("#body", "A prism splits light.")
+        page.click("#save")
+        page.select_option("#decks", label="Optics")
+        page.click("#reveal summary")
+        page.click('#grades [value="4"]')
+        page.select_option("#problems", "howler")
+        page.fill("#source", "def solve(text):\n    return text.upper()")
+        page.click("#run")
+        page.wait_for_selector("#run:enabled", timeout=55000)
+        print(page.inner_text("#result")[:120], flush=True)
+        assert "4 / 4" in page.inner_text("#result")
+        assert page.evaluate("flowCache.keys().length") == 3
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if len(sys.argv)>1:
+            violations = page.evaluate("""async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>[v.id,v.nodes[0].target,v.nodes[0].failureSummary])""")
+            assert not violations, violations
+            print("Activated offline workspace passed axe at 390px in dark mode.")
+        page.reload()
+        assert page.evaluate("flowCache.keys().length") == 3
+        ctx.set_offline(False)
+        # Chromium may automatically reload the original URL after reconnect.
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if not any(
+                k["name"].startswith("lf4:queue:")
+                for origin in ctx.storage_state()["origins"]
+                for k in origin["localStorage"]
+            ):
+                break
+            page.wait_for_timeout(200)
+        else:
+            raise AssertionError("Offline changes still pending")
+        page.goto(base + "/offline")
+        page.wait_for_selector("#tools:visible")
+        assert page.evaluate("flowCache.keys().length") == 0
+        assert store.offline_data(uid)["notes"][0]["body"] == "A prism splits light."
+        assert store.leaderboard()[0]["solved"] == 1
+        with store.tx() as t:
+            assert t.one("SELECT count(*) n FROM study_reviews")["n"] == 1
+            assert t.one("SELECT count(*) n FROM code_submissions")["n"] == 1
+        print(
+            "Offline reload, note edit, card review, Python execution and sync passed."
+        )
+        assert page.evaluate("flowCache.draft('howler')").startswith("def solve")
+        assert page.evaluate("async()=>{const c=await caches.open((await caches.keys()).find(k=>k.startsWith('learnflow-public-')));return (await c.keys()).every(r=>{const p=new URL(r.url).pathname;return p==='/offline'||p.startsWith('/static/')})}")
+        assert page.evaluate("!Object.values(localStorage).some(x=>x.includes('\"csrf\"'))")
+        assert page.evaluate("async()=>{try{await window.runPractice('x'.repeat(8001),{},{});return false}catch(e){return e.message==='Invalid source'}}")
+        other=ctx.new_page()
+        other.goto(base+'/')
+        with other.expect_navigation():
+            other.locator('form[action="/logout"] button').click()
+        page.wait_for_selector('#setup:visible')
+        assert page.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('lf4:'))")
+        store.register(dict(name='Second',email='second@example.org',password=password))
+        other.goto(base+'/login')
+        other.fill('[name=email]','second@example.org')
+        other.fill('[name=password]',password)
+        with other.expect_navigation():
+            other.click('main button')
+        other.goto(base+'/offline')
+        other.click('#prepare')
+        other.wait_for_selector('#tools:visible')
+        assert other.evaluate("flowCache.read().notes.length===0 && flowCache.draft('howler')===null")
+        print('Second account, logout across tabs, source limit and cache scope passed.')
+        browser.close()
+    server.shutdown()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        main(folder)

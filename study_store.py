@@ -216,7 +216,9 @@ class StudyMixin:
             rows = t.all(
                 """SELECT l.title,l.notes,l.question,l.answer FROM lessons l JOIN modules m ON m.id=l.mid
    JOIN courses c ON c.id=m.cid LEFT JOIN enrollments e ON e.cid=c.id AND e.uid=?
-   WHERE c.id=? AND c.state='published' AND (e.uid IS NOT NULL OR c.owner=?) ORDER BY m.pos,l.pos,l.id""",
+   LEFT JOIN catalog_order qo ON qo.kind='quiz' AND qo.item=l.id
+   WHERE c.id=? AND c.state='published' AND (e.uid IS NOT NULL OR c.owner=?)
+   ORDER BY COALESCE(qo.featured,0) DESC,COALESCE(qo.pos,10000),m.pos,l.pos,l.id""",
                 (uid, cid, uid),
             )
             if not rows:
@@ -322,6 +324,10 @@ class StudyMixin:
                 (uid, card, *args, now()),
             ).rowcount:
                 raise Invalid()
+            t.run(
+                "INSERT INTO recall_events VALUES(?,?,?,?)",
+                (key(), uid, now(), int(data["grade"])),
+            )
         return deck
 
     def notebook(self, uid, nid=None):
@@ -499,11 +505,36 @@ class StudyMixin:
                     (json.dumps(result), now(), uid, aid),
                 ).rowcount:
                     raise Invalid()
+                if mode.startswith("deck:") and all(result["correct"]):
+                    _, deck, lid = mode.split(":")
+                    if lid:
+                        if not t.one(
+                            """SELECT 1 FROM lessons l JOIN modules m ON m.id=l.mid
+                            JOIN courses c ON c.id=m.cid JOIN enrollments e ON e.cid=c.id
+                            WHERE l.id=? AND l.lab=? AND e.uid=? AND c.state='published'""",
+                            (lid, "deck:" + deck, uid),
+                        ):
+                            raise PermissionError()
+                        self.reward(t, uid, "pass:" + lid + ":deck:" + deck, 0)
+                        self.finish_practice(t, uid, "deck:" + deck, lid)
+                if not typing:
+                    t.run(
+                        "INSERT INTO quiz_events VALUES(?,?,?,?)",
+                        (
+                            aid,
+                            uid,
+                            now(),
+                            int(not result["expired"] and all(result["correct"])),
+                        ),
+                    )
                 self.study_reward(t, uid, mode, result)
                 return aid
             return dict(
                 id=aid,
                 questions=[x[0] for x in items],
+                preview=(
+                    items if mode.startswith("deck:") and mode.endswith(":") else []
+                ),
                 mode=mode,
                 typing=typing,
                 timed=timed,

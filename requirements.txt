@@ -12,3 +12,4 @@ markdown-it-py>=4,<5
 gunicorn>=23,<28
 arabic-reshaper>=3,<4
 python-bidi>=0.6,<1
+pywebpush>=2.0,<3

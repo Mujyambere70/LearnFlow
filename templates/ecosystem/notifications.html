@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Reminders{% endblock %}
+{% block body %}<h1>Reminders</h1>
+<div class="split"><section class="panel"><h2>Inbox</h2>
+{% for m in messages %}<article class="milestone"><small>{{m.created|utc}} {% if not m.seen %}· New{% endif %}</small><p>{{m.body}}</p></article>{% else %}<p>No alerts yet.</p>{% endfor %}
+{% if messages %}<form method="post">{{action('read')}}{{submit('Mark all read')}}</form>{% endif %}
+{% for m in failed %}<p>Delivery stopped · {{m.channel}} · {{m.created|utc}}</p>{% endfor %}</section>
+<form class="panel" id="channels" data-vapid="{{vapid}}" method="post">{{action('preferences')}}
+<h2>Delivery settings</h2><p>Receive due reviews and cohort deadlines. Owners also receive a weekly summary. External channels require server configuration.</p>
+{% for channel in channels %}<label><input type="checkbox" name="channel" value="{{channel}}" {% if channel in enabled %}checked{% endif %}> {{channel|replace('inapp','In-app')|title}}</label>{% endfor %}
+{{input('chat','Telegram private chat ID · leave blank to keep existing','','text',false)}}
+<input type="hidden" name="subscription"><p id="push-info" role="status"></p>
+<p>Email goes to your account address. Save with all channels cleared to unsubscribe. Web Push uses this browser.</p>{{submit('Save preferences')}}</form></div>{% endblock %}

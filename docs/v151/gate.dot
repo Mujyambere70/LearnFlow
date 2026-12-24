@@ -1,0 +1,22 @@
+digraph G {
+ graph [bgcolor="white",pad=.13,nodesep=.27,ranksep=.42, dpi=185, fontname="Liberation Sans",splines=polyline]
+ node [fontname="Liberation Sans",fontsize=13,shape=box,style="filled,rounded",fillcolor="#E9F5F2",color="#257367",fontcolor="#113E41",penwidth=1.2,margin="0.15,0.10"]
+ edge [fontname="Liberation Sans",fontsize=11,color="#457576",arrowsize=.72,fontcolor="#273B51"]
+
+ a [label="Browser reports a pass"]
+ b [label="Validate and record practice"]
+ c [label="Question or deck quiz"]
+ d [label="Server checks the answer"]
+ e [label="Record independent check"]
+ f [label="All lessons complete?",shape=diamond,style=filled]
+ g [label="Coding course has a server check?",shape=diamond,style=filled]
+ h [label="Keep progress only",fillcolor="#FAEAD8"]
+ i [label="Issue course record once",fillcolor="#DCE8FA"]
+ a -> b -> f
+ c -> d -> e -> f
+ f -> g [label="yes"]
+ f -> h [label="no"]
+ g -> h [label="no"]
+ g -> i [label="yes"]
+
+}

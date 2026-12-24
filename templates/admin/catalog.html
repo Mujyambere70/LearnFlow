@@ -1,0 +1,21 @@
+{% extends 'admin/office.html' %}
+{% macro controls(kind,id,state) %}
+{% if kind!='course' %}{% set order=ordering.get((kind,id),{}) %}
+<form class="row" method="post">{{action('order')}}<input type="hidden" name="kind" value="{{kind}}"><input type="hidden" name="id" value="{{id}}">
+{{input('pos','Order',order.pos or 1,'number')}}<label><input type="checkbox" name="featured" {% if order.featured %}checked{% endif %}>Featured</label>{{submit()}}</form>{% endif %}
+<form class="row" method="post">{{token()}}
+<input type="hidden" name="kind" value="{{kind}}"><input type="hidden" name="id" value="{{id}}">
+{% if state=='published' %}<button class="quiet" name="action" value="unpublish">Unpublish</button>{% else %}<button name="action" value="approve">Approve</button>{% endif %}
+<details><summary>Delete {{kind}}</summary>{{input('current_password','Current password','','password',false)}}<button name="action" value="delete">Confirm deletion</button></details>
+</form>
+{% endmacro %}
+{% block work %}<div class="between"><h2>Course catalog</h2><a href="/builder" class="btn">New course</a></div>
+<p>Use Builder to edit modules, lessons and their quizzes. Unpublishing a part returns its course to draft. Approve all parts before publishing again. Delete dependent records first.</p>
+{% for c in courses %}<section class="panel">
+<div class="between"><h3>{{c.title}} · {{c.state}}</h3><a href="/builder/{{c.id}}">Open Builder</a></div>
+<form method="post" class="row">{{action('order')}}<input type="hidden" name="kind" value="course"><input type="hidden" name="id" value="{{c.id}}">
+{{input('pos','Order',c.pos or loop.index,'number')}}<label><input type="checkbox" name="featured" {% if c.featured %}checked{% endif %}>Featured</label>{{submit()}}</form>
+{{controls('course',c.id,c.state)}}
+<details><summary>Modules, lessons and quizzes</summary>
+{% for u in units if u.cid==c.id %}<h4>{{u.kind|title}} · {{u.title}}</h4>{{controls(u.kind,u.id,'draft' if u.kind+':'+u.id in hidden else 'published')}}
+{% if u.kind=='lesson' and u.id in quizzes %}<p>Lesson quiz</p>{{controls('quiz',u.id,'draft' if 'quiz:'+u.id in hidden else 'published')}}{% endif %}{% endfor %}</details></section>{% endfor %}{% endblock %}

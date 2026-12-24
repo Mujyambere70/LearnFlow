@@ -4,15 +4,13 @@ import hashlib
 from flask import abort, g, render_template, request, redirect
 from itsdangerous import URLSafeTimedSerializer, BadData
 from code_reviewer import review
-from judge_store import problem_for
-from problems import PROBLEMS, LEVELS
+from problems import LEVELS
 from db import Invalid, key
 from i18n import tr
 
 
 def setup(app, s, require):
     signer = URLSafeTimedSerializer(app.secret_key, salt="judge-v1")
-    app.jinja_env.globals.update(problems=PROBLEMS)
     app.jinja_env.filters["py_literal"] = repr
 
     @app.get("/code")
@@ -35,11 +33,11 @@ def setup(app, s, require):
         return render_template("code/board.html", rows=s.leaderboard())
 
     @app.get("/code/review/<slug>")
-    @require("admin", "instructor")
+    @require("owner", "instructor")
     def flags(slug):
         return render_template(
             "code/flags.html",
-            p=problem_for(slug),
+            p=s.problem_for(slug),
             grades=s.lab_grades(g.user, slug),
             matches=s.code_flags(g.user, slug),
         )
@@ -52,7 +50,7 @@ def setup(app, s, require):
     @app.get("/code/<slug>")
     @require()
     def workspace(slug):
-        p = problem_for(slug)
+        p = s.problem_for(slug)
         profile = s.code_profile(g.user["id"], slug)
         return render_template("code/editor.html", p=p, **profile)
 
@@ -67,7 +65,7 @@ def setup(app, s, require):
     def analyze():
         if not s.rate("review:" + g.user["id"], 20):
             abort(429)
-        p = problem_for(request.form.get("problem"))
+        p = s.problem_for(request.form.get("problem"))
         source = request.form.get("source")
         report = review(source)
         report["issues"] = [

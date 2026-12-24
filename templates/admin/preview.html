@@ -1,0 +1,5 @@
+{% extends 'admin/office.html' %}
+{% block work %}<h2>Review {{changes|length}} changes to {{table}}</h2>
+{% for id,old,new in changes %}<section class="panel"><b>{{id}}</b>
+{% for k in old %}<p>{{k}} · {{old[k]}} → {{new[k]}}</p>{% endfor %}</section>{% endfor %}
+<form method="post">{{action('confirm')}}<input type="hidden" name="preview" value="{{preview}}">{{input('current_password','Current password','','password')}}{{submit('Confirm updates')}} <a href="?table={{table}}">Cancel</a></form>{% endblock %}

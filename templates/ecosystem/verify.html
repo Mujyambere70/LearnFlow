@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block body %}<article class="panel narrow"><span class="badge">Verified track record</span><h1>{{cert.title}}</h1>
+<p>{{cert.learner}} · {{date(cert.issued)}}</p>
+{% for step in cert.evidence %}<h2>{{step.title}}</h2>
+{% for cid in step.courses %}<p><a href="/verify/{{cid}}">Verify course completion {{loop.index}}</a></p>{% endfor %}
+{% if step.practice %}<p>Browser-reported practice · {{step.practice|join(', ')}}</p>{% endif %}{% endfor %}
+<p>Verification confirms recorded course completion. Python results are reported by the learner's browser and have no independent assessment.</p></article>{% endblock %}

@@ -1,0 +1,6 @@
+guest 98 0
+student 490 0
+instructor 562 0
+manager 634 0
+admin 778 0
+Denied 72

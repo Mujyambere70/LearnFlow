@@ -1,0 +1,32 @@
+{% extends 'admin/office.html' %}
+{% block work %}
+<h2>Website CMS</h2>
+<div class="split"><div><form class="panel" method="post">{{action('draft')}}
+{% set b=selected.data if selected else {} %}
+<h3>{{'Edit version' if selected else 'Create a draft'}}</h3>
+{{select('kind','Content type',slots,b.kind)}}{{input('name','Slot name',selected.slot.split(':')[1] if selected else 'main')}}
+<small>Use a different lowercase slot name for each repeated section, FAQ, KPI, link or translation.</small>
+<div class="row">{{select('lang','Language',langs,selected.lang if selected else g.lang)}}{{select('scope','Show on',['both','dashboard','public'],b.scope)}}</div>
+{{input('title','Heading or original interface label',b.title,extra='list="labels"')}}
+<datalist id="labels">{% for label in labels %}<option value="{{label}}"></option>{% endfor %}</datalist>
+{{area('body','Body, translation or chart rows',b.body,false)}}
+<small>Use simple Markdown. For ui_overrides, choose an original label above. For growth, completion, skills and countries, enter one label and number per line, for example Math,85. Values are marked as manual.</small>
+{{input('url','Optional HTTPS or local link',b.url,'text',false)}}{{input('position','Order',b.position or 1,'number')}}
+{{input('start','Start UTC',b.start_text,'datetime-local',false)}}{{input('end','End UTC',b.end_text,'datetime-local',false)}}{{submit('Save draft')}}
+</form></div>
+<div><section class="panel"><h3>Media studio</h3><form method="post" enctype="multipart/form-data">{{action('media')}}
+<label>Replace image<select name="slot"><option>logo</option><option>hero</option><option>banner</option>
+{% for c in courses %}<option value="course:{{c.id}}">{{c.title}}</option>{% endfor %}</select></label>
+{{input('image','PNG, JPEG or WebP · 2 MB maximum',type='file')}}
+{{input('tags','Tags','','text',false)}}{{input('crop','Crop pixels · left,top,right,bottom','','text',false)}}
+{{input('size','Maximum edge in pixels',1600,'number')}}{{submit('Upload and replace')}}</form>
+{% for r in assets %}<p><img width="80" src="/media/{{r.filename}}" alt="{{r.slot}}"> {{r.tags}}</p>{% endfor %}</section>
+<section class="panel"><h3>Graph &amp; KPI studio</h3><p>Choose KPI, growth, completion, skills or countries in the content editor. Publishing a KPI also shows measured learner and certificate totals.</p></section>
+<h3>Versions</h3>{% for v in versions %}<section class="panel"><small>{{v.lang}} · {{v.slot}} · {{date(v.created)}}</small>
+<h3>{{v.data.title}}</h3><p>{{v.data.body|truncate(220)}}</p>
+<form class="row" method="post">{{token()}}<input type="hidden" name="id" value="{{v.id}}">
+<a href="?edit={{v.id}}">Edit</a>
+{% if v.published==v.id %}<strong>Live</strong><button name="action" value="unpublish">Unpublish</button>
+{% elif v.draft==v.id %}<button name="action" value="publish">Publish</button>
+{% else %}<button name="action" value="rollback">Roll back to this version</button>{% endif %}</form></section>
+{% else %}No versions yet.{% endfor %}</div></div>{% endblock %}

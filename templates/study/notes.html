@@ -12,5 +12,5 @@
 <p role="status" id="ocr-status" data-busy="{{t('Reading…')}}" data-error="{{t('Cannot read this image')}}" data-local="{{t('On-device dictation unavailable')}}" data-ok="{{t('Text added')}}"></p>
 <form method="post">{{token()}}<input type="hidden" name="id" value="{{note.id}}"><input type="hidden" name="revision" value="{{note.revision}}">
 {{input('title','Title',note.title,extra='translate="no"')}}<label>{{t('Notes')}}<textarea required name="body" id="editor" dir="auto" translate="no" maxlength="30000" rows="12">{{note.body}}</textarea></label>
-<div class="row">{{submit()}}<button name="action" value="write" class="outline">{{t('Save and open in Writing')}}</button></div></form></section></div>
+<div class="row">{{submit()}}<button name="action" value="quick">{{t('Summary → cards → quiz')}}</button><button name="action" value="write" class="outline">{{t('Save and open in Writing')}}</button></div></form></section></div>
 {% endblock %}

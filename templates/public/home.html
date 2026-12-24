@@ -1,10 +1,11 @@
 {% extends 'base.html' %}
 {% block body %}
-{% if not q %}
+{% include 'public/content.html' %}
+{% if today %}{% include 'public/today.html' %}{% elif not q %}
 <section class="hero"><div><div class="eyebrow"><i></i>{{ t('Learning library') }}</div>
-<h1>{{ t('Learn at your') }} <em>{{ t('own pace.') }}</em></h1>
-<p>{{ t('Short lessons, practical exercises and a certificate for every course you finish.') }}</p>
-{{ search() }}</div><img src="/static/books.svg" alt=""></section>
+<h1>{% if web.single.hero %}{{web.single.hero.title}}{% else %}{{ t('Learn at your') }} <em>{{ t('own pace.') }}</em>{% endif %}</h1>
+<p>{{ web.single.hero.body if web.single.hero else t('Short lessons, practical exercises and a certificate for every course you finish.') }}</p>
+{{ search() }}</div><img src="{{web.media.hero or '/static/books.svg'}}" alt=""></section>
 {% for c in courses if c.started and c.done<c.total %}{% if loop.first %}<section class="panel row"><strong translate="no">{{ c.title }}</strong>{{ progress(c.done,c.total) }}<a class="btn" href="/lesson/{{ c.resume_id }}">{{ t('Resume lesson') }}</a></section>{% endif %}{% endfor %}
 {% else %}<h1>{{ t('Search') }}</h1>{{ search(q) }}<p><a href="/">{{ t('All courses') }}</a></p>{% endif %}
 <div class="between"><h2>{{ t('Explore courses') }}</h2><span class="count">{{ courses|length }}</span></div>
@@ -12,7 +13,7 @@
 {% for c in courses %}
 <a class="card" href="/course/{{ c.id }}">
 {% set kind='data' if 'Data' in c.tags else 'words' if 'Languages' in c.tags else 'code' %}
-<div class="cover {{kind}}" aria-hidden="true"><b>{{ {'data':'▂ ▅ ▇','words':'Aa','code':'&lt;/&gt;'}[kind]|safe }}</b></div>
+{% if web.media.get('course:'+c.id) %}<img class="thumb" src="{{web.media['course:'+c.id]}}" alt="">{% else %}<div class="cover {{kind}}" aria-hidden="true"><b>{{ {'data':'▂ ▅ ▇','words':'Aa','code':'&lt;/&gt;'}[kind]|safe }}</b></div>{% endif %}
 <div class="pad"><div class="between"><small translate="no">{{ c.tags }}</small><span class="badge">{{ t(c.level) }}</span></div>
 <h3 translate="no">{{ c.title }}</h3><span translate="no">{{ c.name }}</span>
 <div class="meta">{{ c.total }} {{ t('lessons') }} · {{ langs[c.language] }} {% if c.rating %} · ★ {{ c.rating|float|round(1) }}{% endif %}{% if c.started %} · {{ progress(c.done,c.total) }}{% endif %}</div></div></a>
