@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Profile')}}{% endblock %}
+{% block body %}<section class="narrow"><h1>{{t('Profile')}}</h1><p>{{user.email}} · {{t(user.role)}}</p>
+<form class="panel" method="post">{{ action('profile') }}{{ input('name','Name',user.name) }}{{ submit() }}</form>
+<form class="panel" method="post">{{ action('otp') }}<h2>{{t('Two-step verification')}}</h2>
+{% if not user.secured %}<p>{{t('Add this key to your authenticator app, then enter its code.')}}</p><code dir="ltr">{{ session.seed }}</code>{% endif %}
+{{ input('code','Authenticator code') }}{{ submit('Disable' if user.secured else 'Enable') }}</form></section>{% endblock %}

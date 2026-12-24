@@ -1,0 +1,24 @@
+{% from 'ui.html' import input,area,submit,select,action,token,search %}
+<!doctype html>
+<html lang="{{ g.lang }}" dir="{{ 'rtl' if g.lang=='ar' else 'ltr' }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% block title %}{{ t('Catalog') }}{% endblock %} · {{ site.brand }}</title>
+<link rel="stylesheet" href="/static/style.css">
+<style nonce="{{ csp_nonce }}">:root{--accent:{{site.accent}}}</style>
+<script nonce="{{ csp_nonce }}">document.documentElement.dataset.theme=localStorage.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+<script defer src="/static/app.js"></script></head>
+<body><a class="skip" href="#main">{{ t('Skip to content') }}</a>
+<header><nav class="wrap row">
+<a class="brand" href="/">{% if site.logo %}<img width="34" height="34" alt="" src="data:image/png;base64,{{ site.logo }}">{% else %}<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="var(--accent)"/><path d="M7 10Q12 10 17 14V27Q12 23 7 23M29 10Q24 10 19 14V27Q24 23 29 23" fill="white"/><circle cx="18" cy="8" r="3" fill="#ffb448"/></svg>{% endif %}{{ site.brand }}</a>
+<a href="/">{{ t('Catalog') }}</a>
+{% if user.role in ['instructor','admin'] %}<a href="/builder">{{ t('Builder') }}</a>{% endif %}
+{% if user.role=='admin' %}<a href="/admin">{{ t('Admin') }}</a>{% endif %}
+<button type="button" class="quiet" id="find" aria-label="{{ t('Search') }}"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg><kbd>Ctrl K</kbd></button>
+<form class="row locale" method="post" action="/language">{{ token() }}<select name="lang" aria-label="{{ t('Language') }}">{% for k in site.languages.split(',') %}<option value="{{k}}" {% if k==g.lang %}selected{% endif %}>{{ langs[k] }}</option>{% endfor %}</select><button class="quiet" aria-label="{{ t('Apply') }}">✓</button></form>
+<button class="quiet" type="button" id="theme" aria-label="{{ t('Dark mode') }}">◐</button>
+{% if user %}<a href="/profile">{{ t('Profile') }}</a><form method="post" action="/logout">{{ token() }}<button class="quiet">{{ t('Sign out') }}</button></form>
+{% else %}<a href="/login">{{ t('Sign in') }}</a><a class="btn" href="/register">{{ t('Join free') }}</a>{% endif %}
+</nav></header>
+<main id="main" class="wrap">{% block body %}{% endblock %}</main>
+<dialog aria-labelledby="dialogtitle"><button class="quiet close" aria-label="{{ t('Close') }}">×</button><h2 id="dialogtitle">{{ t('Search') }}</h2>{{ search() }}<div class="row"><a href="/">{{ t('Catalog') }}</a><a href="/?q=Python">Python</a>{% if user %}<a href="/profile">{{ t('Profile') }}</a>{% endif %}</div></dialog>
+<footer class="wrap row">{{ site.brand }} 1.0 <span>Jean Michel Mujyambere</span></footer>
+</body></html>

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% set title=t('Join free') if register else t('Sign in') %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}<section class="panel narrow"><h1>{{ title }}</h1>
+<form method="post">{{ token() }}
+{% if register %}{{ input('name','Name') }}{% endif %}
+{% if not challenge %}{{ input('email','Email','','email') }}
+{{ input('password','Password (12+ characters)','','password',true,'minlength="12" maxlength="256"') }}{% endif %}
+{% if not register %}{{ input('code','Authenticator code if enabled','','text',challenge,'inputmode="numeric"') }}{% endif %}
+<button>{{ title }}</button></form>
+{% if not register %}{% for p in providers %}<form method="post" action="/auth/{{p}}">{{ token() }}<button class="outline">{{ p }}</button></form>{% endfor %}{% endif %}
+</section>{% endblock %}

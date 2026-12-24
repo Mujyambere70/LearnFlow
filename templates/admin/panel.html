@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Admin')}}{% endblock %}
+{% macro grid(items) %}
+{% if items %}<div class="scroll" tabindex="0" role="region" aria-label="{{t('Records')}}"><table><thead><tr>{% for k in items[0] %}<th>{{k}}</th>{% endfor %}</tr></thead><tbody>
+{% for r in items %}<tr>{% for v in r.values() %}<td translate="no">{{v|string|truncate(160)}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{t('No records')}}</p>{% endif %}
+{% endmacro %}
+{% block body %}<h1>{{t('Admin')}}</h1><nav class="row">{% for k,v in [('queue','Approval queue'),('users','Accounts'),('settings','Settings'),('audit','Audit log'),('database','Database'),('backup','Backup')] %}<a href="#{{k}}">{{t(v)}}</a>{% endfor %}</nav>
+<section class="panel" id="queue"><h2>{{t('Approval queue')}}</h2>
+{% for item in queue %}<form class="row" method="post">{{token()}}<input type="hidden" name="id" value="{{item.id}}"><a href="/course/{{item.id}}" translate="no">{{item.title}}</a><button name="action" value="approve">{{t('Approve')}}</button><button name="action" value="reject" class="outline">{{t('Reject')}}</button></form>{% else %}{{t('No records')}}{% endfor %}</section>
+<section class="panel" id="users"><h2>{{t('Accounts')}}</h2>
+{% for u in users %}<form class="row record" method="post">{{action('user')}}<input type="hidden" name="id" value="{{u.id}}"><strong translate="no">{{u.name}}<br>{{u.email}}</strong>{% if u.id!=user.id %}{{select('role','Role',roles,u.role)}}<label><input name="active" type="checkbox" {% if u.active %}checked{% endif %}>{{t('Active')}}</label>{{submit()}}{% endif %}</form>{% endfor %}</section>
+<form method="post" enctype="multipart/form-data" id="settings" class="panel">{{action('settings')}}<h2>{{t('Settings')}}</h2>{{input('brand','Brand',site.brand)}}{{input('accent','Accent',site.accent,'color')}}{{input('logo','Logo',type='file',required=false)}}<div class="row">{% for k,name in langs.items() %}<label><input type="checkbox" value="{{k}}" name="languages" {% if k in site.languages.split(',') %}checked{% endif %}>{{name}}</label>{% endfor %}</div>{{submit()}}</form>
+<section class="panel" id="audit"><h2>{{t('Audit log')}}</h2>{{grid(events)}}</section>
+<section class="panel" id="database"><h2>{{t('Database')}}</h2><div class="row">{% for name in tables %}<a href="?table={{name}}#database">{{name}}</a>{% endfor %}</div>
+{% if table %}<h3>{{table}}</h3>{{grid(rows)}}<form method="post" action="/admin/export/{{table}}">{{token()}}{{submit('Export CSV')}}</form>{% endif %}</section>
+<section class="panel" id="backup"><h2>{{t('Backup')}}</h2><form action="/admin/backup" method="post">{{token()}}{{submit('Download encrypted JSON')}}</form>
+<form action="/admin/restore" method="post" enctype="multipart/form-data">{{token()}}{{input('backup','Backup',type='file')}}{{input('confirm','Type RESTORE to replace all data')}}{{submit('Restore')}}</form></section>{% endblock %}

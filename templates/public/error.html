@@ -1,0 +1,3 @@
+{% extends 'base.html' %}
+{% block title %}{{ code }}{% endblock %}
+{% block body %}<div class="panel narrow"><h1>{{code}}</h1><p>{{ t({400:'Check your entries and try again.',401:'Sign-in failed. After five attempts, wait 15 minutes.',403:'Access denied',404:'Page not found',413:'File too large',429:'Please wait before trying again.'}.get(code,'Access denied')) }}</p><a href="/">{{ t('Catalog') }}</a> · <a href="/login">{{t('Sign in')}}</a></div>{% endblock %}

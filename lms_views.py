@@ -1,0 +1,80 @@
+from io import BytesIO
+from base64 import b64decode
+from flask import g, request, render_template, redirect, send_file
+from lms_store import LEVELS
+from certificates import pdf
+
+
+def setup(app, s, require):
+    @app.get("/")
+    def home():
+        q = request.args.get("q", "").strip()[:100]
+        courses, hits = s.catalog(g.user, q)
+        return render_template("public/home.html", courses=courses, hits=hits, q=q)
+
+    @app.route("/builder", methods=["GET", "POST"])
+    @app.route("/builder/<cid>", methods=["GET", "POST"])
+    @require("admin", "instructor")
+    def builder(cid=None):
+        if request.method == "POST":
+            return redirect(
+                "/builder/" + s.build(g.user, request.form, cid, request.files)
+            )
+        details = s.detail(cid, g.user, True) if cid else {}
+        return render_template(
+            "lms/builder.html",
+            owned=s.catalog(g.user, mine=True)[0],
+            levels=LEVELS,
+            **details
+        )
+
+    @app.route("/course/<cid>", methods=["GET", "POST"])
+    def course(cid):
+        if request.method == "POST":
+            if not g.user:
+                raise PermissionError()
+            s.join(g.user, cid, request.form)
+            return redirect(request.path)
+        return render_template("lms/course.html", **s.detail(cid, g.user))
+
+    @app.route("/lesson/<lid>", methods=["GET", "POST"])
+    @require()
+    def lesson(lid):
+        if request.method == "POST":
+            cid = s.lesson(g.user, lid, request.form)
+            return redirect(
+                request.path
+                if request.form.get("action") == "post"
+                else "/course/" + cid
+            )
+        return render_template("lms/lesson.html", **s.lesson(g.user, lid))
+
+    @app.get("/lesson/<lid>/<kind>")
+    @require()
+    def media(lid, kind):
+        f = s.lesson(g.user, lid, kind=kind)
+        return send_file(
+            BytesIO(b64decode(f["content"])),
+            mimetype=f["mime"],
+            as_attachment=kind != "video",
+            download_name=kind + "." + f["mime"].split("/")[1],
+        )
+
+    @app.get("/verify/<code>")
+    def verify(code):
+        return render_template("lms/verify.html", cert=s.certificate(code))
+
+    @app.get("/certificate/<code>.pdf")
+    @require()
+    def certificate(code):
+        content = pdf(
+            s.certificate(code, g.user["id"]),
+            app.config["ORIGIN"] + "/verify/" + code,
+            g.site["brand"],
+        )
+        return send_file(
+            BytesIO(content),
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name="LearnFlow.pdf",
+        )

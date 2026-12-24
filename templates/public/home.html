@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block body %}
+{% if not q %}
+<section class="hero"><div><div class="eyebrow"><i></i>{{ t('Learning library') }}</div>
+<h1>{{ t('Learn at your') }} <em>{{ t('own pace.') }}</em></h1>
+<p>{{ t('Short lessons, practical exercises and a certificate for every course you finish.') }}</p>
+{{ search() }}</div><img src="/static/books.svg" alt=""></section>
+{% for c in courses if c.started and c.done<c.total %}{% if loop.first %}<section class="panel row"><strong translate="no">{{ c.title }}</strong>{{ progress(c.done,c.total) }}<a class="btn" href="/course/{{ c.id }}#resume">{{ t('Resume lesson') }}</a></section>{% endif %}{% endfor %}
+{% else %}<h1>{{ t('Search') }}</h1>{{ search(q) }}<p><a href="/">{{ t('All courses') }}</a></p>{% endif %}
+<div class="between"><h2>{{ t('Explore courses') }}</h2><span class="count">{{ courses|length }}</span></div>
+<div class="cards">
+{% for c in courses %}
+<a class="card" href="/course/{{ c.id }}">
+{% set kind='data' if 'Data' in c.tags else 'words' if 'Languages' in c.tags else 'code' %}
+<div class="cover {{kind}}" aria-hidden="true"><b>{{ {'data':'▂ ▅ ▇','words':'Aa','code':'&lt;/&gt;'}[kind]|safe }}</b></div>
+<div class="pad"><div class="between"><small translate="no">{{ c.tags }}</small><span class="badge">{{ t(c.level) }}</span></div>
+<h3 translate="no">{{ c.title }}</h3><span translate="no">{{ c.name }}</span>
+<div class="meta">{{ c.total }} {{ t('lessons') }} · {{ langs[c.language] }} {% if c.rating %} · ★ {{ c.rating|float|round(1) }}{% endif %}{% if c.started %} · {{ progress(c.done,c.total) }}{% endif %}</div></div></a>
+{% else %}<p>{{ t('No courses found') }}</p>{% endfor %}
+</div>
+{% if hits %}<h2>{{ t('Lessons') }}</h2>{% for l in hits %}<a class="panel block" href="/course/{{l.cid}}#{{l.id}}" translate="no">{{ l.course }} · {{ l.title }} {{ l.lab }}</a>{% endfor %}{% endif %}
+{% if q %}{% for tool in ['StudyMate','PyJudge'] if q|lower in tool|lower or q|lower in ('python','quiz','code','study') %}<p>{{ tool }} · {{ t('Coming soon') }}</p>{% endfor %}{% endif %}
+{% endblock %}

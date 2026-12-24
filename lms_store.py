@@ -1,0 +1,348 @@
+import base64
+import hmac
+from io import BytesIO
+from urllib.parse import urlsplit
+from PIL import Image, UnidentifiedImageError
+from db import Missing, key, now, Invalid
+from core_store import field, number
+from i18n import LANGS
+
+LEVELS = ("Beginner", "Intermediate", "Advanced")
+
+
+def upload(file, kind):
+    if not file or not file.filename:
+        return
+    b = file.read()
+    if not b or len(b) > (25_000_000 if kind == "video" else 4_000_000):
+        raise Invalid()
+    if kind == "video":
+        if b[4:8] != b"ftyp" or b[8:12] not in (
+            b"isom",
+            b"iso2",
+            b"mp41",
+            b"mp42",
+            b"avc1",
+            b"M4V ",
+        ):
+            raise Invalid()
+        mime = "video/mp4"
+    elif b.startswith(b"%PDF-") and kind == "attachment" and b"%%EOF" in b[-1024:]:
+        mime = "application/pdf"
+    else:
+        try:
+            with Image.open(BytesIO(b), formats=["JPEG", "PNG"]) as im:
+                if im.width * im.height > 12000000:
+                    raise Invalid()
+                if kind == "logo":
+                    im.thumbnail((150, 150))
+                out = BytesIO()
+                im.convert("RGB").save(out, "PNG")
+                b = out.getvalue()
+                mime = "image/png"
+        except (
+            UnidentifiedImageError,
+            OSError,
+            Image.DecompressionBombError,
+            ValueError,
+        ):
+            raise Invalid() from None
+    return mime, base64.b64encode(b).decode()
+
+
+class LmsMixin:
+    def catalog(self, u=None, q="", mine=False):
+        uid = u["id"] if u else ""
+        with self.tx() as t:
+            rows = t.all(
+                """SELECT c.*,u.name, e.started,r.rating,r.reviews,
+   COALESCE(p.total,0) total,COALESCE(p.done,0) done FROM courses c JOIN users u ON u.id=c.owner
+   LEFT JOIN enrollments e ON c.id=e.cid AND e.uid=?
+   LEFT JOIN (SELECT cid,AVG(rating) rating,COUNT(*) reviews FROM reviews GROUP BY cid) r ON r.cid=c.id
+   LEFT JOIN (SELECT m.cid,COUNT(*) total,COUNT(d.lid) done FROM modules m JOIN lessons l ON l.mid=m.id
+   LEFT JOIN completions d ON d.lid=l.id AND d.uid=? GROUP BY m.cid) p ON p.cid=c.id
+   WHERE ((?=1 AND c.owner=?) OR (?=0 AND c.state='published'))
+   ORDER BY e.started IS NULL,e.started DESC,c.created,c.title""",
+                (uid, uid, int(mine), uid, int(mine)),
+            )
+            if not q:
+                return rows, []
+            matches = t.all(
+                """SELECT l.id,l.title,l.lab,c.title course,c.id cid FROM lessons l
+   JOIN modules m ON l.mid=m.id JOIN courses c ON c.id=m.cid WHERE c.state='published'"""
+            )
+
+            def contains(row, keys):
+                return any(q.casefold() in row[k].casefold() for k in keys)
+
+            return [
+                c for c in rows if contains(c, ("title", "tags", "name", "summary"))
+            ], [l for l in matches if contains(l, ("title", "lab"))][:50]
+
+    def course(self, t, cid, u, edit=False, lock=False):
+        c = t.one("SELECT * FROM courses WHERE id=?", (cid,), lock)
+        if not c:
+            raise Missing()
+        if edit or c["state"] != "published":
+            if not u or not (
+                u["role"] == "admin"
+                or (u["role"] == "instructor" and u["id"] == c["owner"])
+            ):
+                raise PermissionError()
+        return c
+
+    def build(self, u, data, cid=None, files=None):
+        if u["role"] not in ("instructor", "admin"):
+            raise PermissionError()
+        action = data.get("action")
+        media = (
+            {k: upload(files.get(k), k) for k in ("video", "attachment")}
+            if action == "lesson" and files
+            else {}
+        )
+        with self.tx(True) as t:
+            if cid:
+                self.course(t, cid, u, True, True)
+            elif action != "course":
+                raise Invalid()
+            if action == "submit":
+                if not t.one(
+                    "SELECT l.id FROM lessons l JOIN modules m ON m.id=l.mid WHERE m.cid=?",
+                    (cid,),
+                ):
+                    raise Invalid()
+                if not t.run(
+                    "UPDATE courses SET state='pending' WHERE id=? AND state='draft'",
+                    (cid,),
+                ).rowcount:
+                    raise Invalid()
+            else:
+                title = field(data, "title")
+                if action == "course":
+                    values = (
+                        title,
+                        field(data, "summary", 700),
+                        field(data, "level"),
+                        field(data, "language"),
+                        field(data, "tags"),
+                    )
+                    if values[2] not in LEVELS or values[3] not in LANGS:
+                        raise Invalid()
+                    if not cid:
+                        cid = key()
+                        t.run(
+                            "INSERT INTO courses VALUES(?,?,?,?,?,?,?,'draft',?)",
+                            (cid, u["id"], *values, now()),
+                        )
+                    else:
+                        t.run(
+                            "UPDATE courses SET title=?,summary=?,level=?,language=?,tags=? WHERE id=?",
+                            (*values, cid),
+                        )
+                elif action == "module":
+                    pos = number(data.get("pos"))
+                    if data.get("id"):
+                        if not t.run(
+                            "UPDATE modules SET title=?,pos=? WHERE id=? AND cid=?",
+                            (title, pos, data["id"], cid),
+                        ).rowcount:
+                            raise PermissionError()
+                    else:
+                        t.run(
+                            "INSERT INTO modules VALUES(?,?,?,?)",
+                            (key(), cid, title, pos),
+                        )
+                elif action == "lesson":
+                    mid = field(data, "mid")
+                    if not t.one(
+                        "SELECT id FROM modules WHERE id=? AND cid=?", (mid, cid)
+                    ):
+                        raise PermissionError()
+                    video = field(data, "url", 500, True)
+                    if video:
+                        try:
+                            v = urlsplit(video)
+                        except ValueError:
+                            raise Invalid() from None
+                        if v.scheme != "https" or v.netloc not in (
+                            "www.youtube.com",
+                            "youtu.be",
+                            "vimeo.com",
+                        ):
+                            raise Invalid()
+                    question, answer = (
+                        field(data, k, 250, True) for k in ("question", "answer")
+                    )
+                    if bool(question) != bool(answer):
+                        raise Invalid()
+                    values = (
+                        title,
+                        number(data.get("pos")),
+                        field(data, "notes", 30000),
+                        video,
+                        question,
+                        answer,
+                        field(data, "lab", 200, True),
+                    )
+                    lid = data.get("id") or key()
+                    if data.get("id"):
+                        if not t.run(
+                            "UPDATE lessons SET title=?,pos=?,notes=?,video=?,question=?,answer=?,lab=? WHERE id=? AND mid=?",
+                            (*values, lid, mid),
+                        ).rowcount:
+                            raise PermissionError()
+                    else:
+                        t.run(
+                            "INSERT INTO lessons VALUES(?,?,?,?,?,?,?,?,?)",
+                            (lid, mid, *values),
+                        )
+                    for kind, item in media.items():
+                        if item:
+                            t.run(
+                                "INSERT INTO files VALUES(?,?,?,?) ON CONFLICT(lid,kind) DO UPDATE SET mime=excluded.mime,content=excluded.content",
+                                (lid, kind, *item),
+                            )
+                else:
+                    raise Invalid()
+                t.run("UPDATE courses SET state='draft' WHERE id=?", (cid,))
+            t.log(u["id"], action, cid)
+        return cid
+
+    def detail(self, cid, u, edit=False):
+        uid = u["id"] if u else ""
+        with self.tx() as t:
+            c = self.course(t, cid, u, edit)
+            enrolled = t.one(
+                "SELECT * FROM enrollments WHERE uid=? AND cid=?", (uid, cid)
+            )
+            modules = t.all("SELECT * FROM modules WHERE cid=? ORDER BY pos,id", (cid,))
+            rows = t.all(
+                """SELECT l.*,d.uid done FROM lessons l JOIN modules m ON m.id=l.mid
+   LEFT JOIN completions d ON d.lid=l.id AND d.uid=? WHERE m.cid=? ORDER BY m.pos,m.id,l.pos,l.id""",
+                (uid, cid),
+            )
+            reviews = t.all(
+                "SELECT r.*,u.name FROM reviews r JOIN users u ON u.id=r.uid WHERE cid=?",
+                (cid,),
+            )
+            cert = t.one("SELECT * FROM certificates WHERE uid=? AND cid=?", (uid, cid))
+            return dict(
+                c=c,
+                modules=modules,
+                lessons=rows,
+                enrolled=enrolled,
+                reviews=reviews,
+                cert=cert,
+                resume=next(
+                    (x for x in rows if not x["done"]), rows[0] if rows else None
+                ),
+                done=sum(bool(x["done"]) for x in rows),
+            )
+
+    def join(self, u, cid, data):
+        with self.tx(True) as t:
+            c = self.course(t, cid, u, lock=True)
+            if c["state"] != "published" or u["role"] != "student":
+                raise PermissionError()
+            args = (u["id"], cid)
+            if "rating" in data:
+                if not t.one("SELECT uid FROM enrollments WHERE uid=? AND cid=?", args):
+                    raise PermissionError()
+                t.run(
+                    "INSERT INTO reviews VALUES(?,?,?,?) ON CONFLICT(uid,cid) DO UPDATE SET rating=excluded.rating,body=excluded.body",
+                    (*args, number(data["rating"], 5), field(data, "body", 1500)),
+                )
+                t.log(u["id"], "review", cid)
+            else:
+                if t.run(
+                    "INSERT INTO enrollments VALUES(?,?,?) ON CONFLICT DO NOTHING",
+                    (*args, now()),
+                ).rowcount:
+                    t.log(u["id"], "enroll", cid)
+
+    def lesson(self, u, lid, data=None, kind=None):
+        uid = u["id"]
+        with self.tx(data is not None) as t:
+            l = t.one(
+                "SELECT l.*,m.cid FROM lessons l JOIN modules m ON m.id=l.mid WHERE l.id=?",
+                (lid,),
+            )
+            if not l:
+                raise Missing()
+            cid = l["cid"]
+            c = self.course(t, cid, u, lock=data is not None)
+            args = (uid, cid)
+            enrolled = t.one(
+                "SELECT * FROM enrollments WHERE uid=? AND cid=?",
+                args,
+                data is not None,
+            )
+            if not enrolled:
+                self.course(t, cid, u, True)
+            if kind:
+                f = t.one("SELECT * FROM files WHERE lid=? AND kind=?", (lid, kind))
+                if not f:
+                    raise Missing()
+                return f
+            if data is not None:
+                if data.get("action") == "post":
+                    parent = data.get("parent") or None
+                    if parent and not t.one(
+                        "SELECT id FROM posts WHERE id=? AND lid=? AND parent IS NULL",
+                        (parent, lid),
+                    ):
+                        raise Invalid()
+                    t.run(
+                        "INSERT INTO posts VALUES(?,?,?,?,?,?)",
+                        (key(), uid, lid, parent, field(data, "body", 2000), now()),
+                    )
+                    t.log(uid, "post", lid)
+                else:
+                    if (
+                        not enrolled
+                        or u["role"] != "student"
+                        or c["state"] != "published"
+                    ):
+                        raise PermissionError()
+                    if l["question"] and not hmac.compare_digest(
+                        l["answer"].casefold().encode(),
+                        data.get("answer", "").strip().casefold().encode(),
+                    ):
+                        raise Invalid()
+                    t.run(
+                        "INSERT INTO completions VALUES(?,?) ON CONFLICT DO NOTHING",
+                        (uid, lid),
+                    )
+                    if not t.one(
+                        """SELECT l.id FROM lessons l JOIN modules m ON m.id=l.mid WHERE m.cid=?
+      AND NOT EXISTS (SELECT 1 FROM completions d WHERE d.uid=? AND d.lid=l.id)""",
+                        (cid, uid),
+                    ):
+                        if t.run(
+                            "INSERT INTO certificates VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                            (key(), uid, cid, u["name"], c["title"], now()),
+                        ).rowcount:
+                            t.log(uid, "certificate", cid)
+                return cid
+            return dict(
+                l=l,
+                c=c,
+                enrolled=enrolled,
+                media=[
+                    r["kind"]
+                    for r in t.all("SELECT kind FROM files WHERE lid=?", (lid,))
+                ],
+                posts=t.all(
+                    "SELECT p.*,u.name FROM posts p JOIN users u ON u.id=p.uid WHERE lid=? ORDER BY p.created,p.id",
+                    (lid,),
+                ),
+            )
+
+    def certificate(self, code, owner=None):
+        with self.tx() as t:
+            r = t.one("SELECT * FROM certificates WHERE id=?", (code,))
+        if not r:
+            raise Missing()
+        if owner and owner != r["uid"]:
+            raise PermissionError()
+        return r

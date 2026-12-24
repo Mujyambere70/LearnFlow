@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}{{l.title}}{% endblock %}
+{% macro post(parent='') %}<form method="post">{{action('post')}}<input type="hidden" name="parent" value="{{parent}}">{{area('body','Reply' if parent else 'Ask a question')}}{{submit('Post')}}</form>{% endmacro %}
+{% block body %}
+<a href="/course/{{c.id}}" translate="no">{{c.title}}</a>
+<h1 translate="no">{{l.title}}</h1>
+<div class="split"><article class="panel">
+{% if 'video' in media %}<video controls preload="metadata" src="/lesson/{{l.id}}/video" aria-label="{{l.title}}"></video>{% endif %}
+{% if l.video %}<a href="{{l.video}}" rel="noopener noreferrer">{{t('Watch video')}}</a>{% endif %}
+<div class="notes" translate="no">{{l.notes|notes|safe}}</div>
+{% if 'attachment' in media %}<a href="/lesson/{{l.id}}/attachment">{{t('Download attachment')}}</a>{% endif %}
+{% if l.lab %}<p>{{t('Python lab (coming soon)')}} · <span translate="no">{{l.lab}}</span></p>{% endif %}
+{% if enrolled %}<form method="post">{{action('finish')}}{% if l.question %}<label><span translate="no">{{l.question}}</span><input name="answer" required></label>{% endif %}{{submit('Complete lesson')}}</form>{% endif %}</article>
+<div><h2>{{t('Discussion')}}</h2>{{post()}}
+{% for p in posts if not p.parent %}<section class="panel"><strong translate="no">{{p.name}}</strong><p translate="no">{{p.body}}</p>
+{% for r in posts if r.parent==p.id %}<blockquote translate="no">{{r.name}} · {{r.body}}</blockquote>{% endfor %}
+<details><summary>{{t('Reply')}}</summary>{{post(p.id)}}</details></section>{% endfor %}</div></div>{% endblock %}

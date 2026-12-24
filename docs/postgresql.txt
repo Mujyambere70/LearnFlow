@@ -1,0 +1,32 @@
+test_attachment (test_phase1.PhaseOne.test_attachment) ... ok
+test_backup_cannot_cross_installations (test_phase1.PhaseOne.test_backup_cannot_cross_installations) ... ok
+test_build_approval (test_phase1.PhaseOne.test_build_approval) ... ok
+test_certificate_multilingual (test_phase1.PhaseOne.test_certificate_multilingual) ... ok
+test_concurrent_finish_issues_once (test_phase1.PhaseOne.test_concurrent_finish_issues_once) ... ok
+test_csrf_csp (test_phase1.PhaseOne.test_csrf_csp) ... ok
+test_locales_search (test_phase1.PhaseOne.test_locales_search) ... ok
+test_lockout (test_phase1.PhaseOne.test_lockout) ... ok
+test_manage_and_revoke (test_phase1.PhaseOne.test_manage_and_revoke) ... ok
+test_media_and_markdown (test_phase1.PhaseOne.test_media_and_markdown) ... ok
+test_no_sso_without_keys (test_phase1.PhaseOne.test_no_sso_without_keys) ... ok
+test_quiz_progress_and_certificate (test_phase1.PhaseOne.test_quiz_progress_and_certificate) ... ok
+test_rate (test_phase1.PhaseOne.test_rate) ... ok
+test_register_no_escalation (test_phase1.PhaseOne.test_register_no_escalation) ... ok
+test_reject_cross_course_edit (test_phase1.PhaseOne.test_reject_cross_course_edit) ... ok
+test_restore (test_phase1.PhaseOne.test_restore) ... ok
+test_roles (test_phase1.PhaseOne.test_roles) ... ok
+test_schema_twice (test_phase1.PhaseOne.test_schema_twice) ... ok
+test_settings_export (test_phase1.PhaseOne.test_settings_export) ... ok
+test_similarity (test_phase1.PhaseOne.test_similarity) ... ok
+test_sso_only_configured_provider_and_state (test_phase1.PhaseOne.test_sso_only_configured_provider_and_state) ... ok
+test_strict_rate_limit (test_phase1.PhaseOne.test_strict_rate_limit) ... ok
+test_threads_reviews (test_phase1.PhaseOne.test_threads_reviews) ... ok
+test_timeout_logout (test_phase1.PhaseOne.test_timeout_logout) ... ok
+test_totp (test_phase1.PhaseOne.test_totp) ... ok
+test_unpublished_lessons_are_private (test_phase1.PhaseOne.test_unpublished_lessons_are_private) ... ok
+test_wrong_owner_and_url (test_phase1.PhaseOne.test_wrong_owner_and_url) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 62.390s
+
+OK

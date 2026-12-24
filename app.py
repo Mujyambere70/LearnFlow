@@ -1,0 +1,242 @@
+import os
+import time
+import secrets
+import hmac
+from pathlib import Path
+from functools import wraps
+from flask import Flask, render_template, request, redirect, g, session, abort
+from markdown_it import MarkdownIt
+from werkzeug.exceptions import HTTPException
+import pyotp
+import admin_views, lms_views, sso, world, demo_data
+from store import Store
+from db import Invalid, Missing
+from i18n import LANGS, tr
+
+
+def create_app(config=None):
+    app = Flask(__name__)
+    prod = bool(os.getenv("FLY_APP_NAME") or os.getenv("LEARNFLOW_PRODUCTION"))
+    app.config.update(
+        SECRET_KEY=os.getenv("SECRET_KEY"),
+        DATABASE_URL=os.getenv("DATABASE_URL"),
+        ORIGIN=os.getenv(
+            "PUBLIC_URL",
+            "https://michel-learnflow.fly.dev" if prod else "http://localhost:5000",
+        ).rstrip("/"),
+        SESSION_COOKIE_SECURE=prod,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE=(
+            "None" if prod and os.getenv("APPLE_CLIENT_ID") else "Lax"
+        ),
+        MAX_CONTENT_LENGTH=32 * 1024 * 1024,
+        MAX_FORM_MEMORY_SIZE=128000,
+    )
+    app.config.update(config or {})
+    if prod and (
+        not app.config["DATABASE_URL"] or len(app.config["SECRET_KEY"] or "") < 32
+    ):
+        raise RuntimeError("Set DATABASE_URL and SECRET_KEY")
+    root = Path(app.instance_path)
+    root.mkdir(exist_ok=True)
+    if not app.secret_key:
+        path = root / "secret"
+        if not path.exists():
+            with open(path, "x", opener=lambda p, f: os.open(p, f, 0o600)) as stream:
+                stream.write(secrets.token_hex(32))
+        app.secret_key = path.read_text()
+    s = app.store = Store(app.config["DATABASE_URL"] or str(root / "learnflow.db"))
+    s.protect(app.secret_key)
+    md = MarkdownIt("commonmark", {"html": False}).disable(
+        ["image", "link", "autolink"]
+    )
+    # CommonMark escapes raw HTML. External resource and link rules are disabled.
+    app.jinja_env.filters["notes"] = md.render
+    app.jinja_env.globals.update(
+        langs=LANGS,
+        t=lambda k: tr(k, g.lang),
+        date=lambda ts: world.date(ts, g.lang),
+        progress=lambda d, n: world.progress(d, n, g.lang),
+    )
+
+    def require(*roles):
+        def decorate(fn):
+            @wraps(fn)
+            def wrapped(*args, **kwargs):
+                if not g.user:
+                    return redirect("/login")
+                if roles and g.user["role"] not in roles:
+                    abort(403)
+                return fn(*args, **kwargs)
+
+            return wrapped
+
+        return decorate
+
+    @app.before_request
+    def prepare():
+        g.nonce = secrets.token_urlsafe(18)
+        if request.endpoint == "health" or (
+            request.endpoint == "static" and request.method in ("GET", "HEAD")
+        ):
+            return
+        if request.endpoint == "restore":
+            request.max_content_length = (
+                int(os.getenv("RESTORE_LIMIT_MB", "128")) * 1024**2
+            )
+        g.site = s.settings()
+        languages = g.site["languages"].split(",")
+        g.lang = session.get("lang")
+        if g.lang not in languages:
+            g.lang = request.accept_languages.best_match(languages) or languages[0]
+        g.user = s.current(session["sid"]) if session.get("sid") else None
+        g.csrf = session.setdefault("csrf", secrets.token_hex(32))
+        if (
+            request.method not in ("GET", "HEAD", "OPTIONS")
+            and request.endpoint != "callback"
+        ):
+            if not hmac.compare_digest(
+                request.form.get("csrf", "").encode(), g.csrf.encode()
+            ):
+                abort(400)
+        if not app.testing or app.config.get("TEST_LIMITS"):
+            ip = request.remote_addr or ""
+            if os.getenv("FLY_APP_NAME"):
+                ip = request.headers.get("Fly-Client-IP", ip)
+            if not s.rate(ip, 300):
+                abort(429)
+            if request.method == "POST" and not s.rate(
+                ip + ":" + str(request.endpoint), 25
+            ):
+                abort(429)
+
+    @app.context_processor
+    def context():
+        return dict(csp_nonce=g.get("nonce"), user=g.get("user"), site=g.get("site"))
+
+    @app.after_request
+    def secure(r):
+        nonce = g.get("nonce", "")
+        forms = "'self'"
+        if request.endpoint == "start":
+            forms += " https://accounts.google.com https://login.microsoftonline.com https://appleid.apple.com https://github.com https://oauth.yandex.com https://www.facebook.com"
+        r.headers.update(
+            {
+                "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'nonce-{nonce}'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action {forms}",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "same-origin",
+                "Permissions-Policy": "camera=(), microphone=()",
+            }
+        )
+        if request.endpoint != "static":
+            r.headers["Cache-Control"] = "no-store"
+        return r
+
+    def error(e):
+        code = (
+            e.code
+            if isinstance(e, HTTPException)
+            else (
+                403
+                if isinstance(e, PermissionError)
+                else 400 if isinstance(e, Invalid) else 404
+            )
+        )
+        if not g.get("site"):
+            return str(code), code
+        return render_template("public/error.html", code=code), code
+
+    for exc in (Invalid, PermissionError, Missing, HTTPException):
+        app.register_error_handler(exc, error)
+
+    def signin(sid):
+        if not sid:
+            abort(401)
+        language = g.lang
+        if session.get("sid"):
+            s.logout(session["sid"])
+        session.clear()
+        session.update(sid=sid, lang=language)
+        return redirect("/")
+
+    @app.route("/login", methods=["GET", "POST"])
+    @app.route("/register", methods=["GET", "POST"])
+    def auth():
+        register = request.path == "/register"
+        challenge = session.get("challenge")
+        if challenge and challenge[1] < time.time():
+            session.pop("challenge")
+            challenge = None
+        if request.method == "POST":
+            if register:
+                s.register(request.form)
+                return redirect("/login")
+            return signin(
+                s.authenticate(
+                    request.form.get("email", ""),
+                    request.form.get("password", ""),
+                    request.form.get("code", ""),
+                    challenge[0] if challenge else None,
+                    bool(challenge),
+                )
+            )
+        return render_template(
+            "public/auth.html", register=register, challenge=challenge and not register
+        )
+
+    @app.post("/logout")
+    def logout():
+        s.logout(session.get("sid", ""))
+        session.clear()
+        return redirect("/")
+
+    @app.post("/language")
+    def language():
+        if request.form.get("lang") in g.site["languages"].split(","):
+            session["lang"] = request.form["lang"]
+        return redirect("/")
+
+    @app.route("/profile", methods=["GET", "POST"])
+    @require()
+    def profile():
+        if request.method == "POST":
+            s.profile(g.user, request.form, session.get("seed"))
+            if request.form.get("action") == "otp":
+                session.clear()
+                return redirect("/login")
+            return redirect("/profile")
+        if not g.user["secured"]:
+            session.setdefault("seed", pyotp.random_base32())
+        return render_template("public/profile.html")
+
+    @app.get("/healthz")
+    def health():
+        with s.tx() as t:
+            t.one("SELECT 1 AS healthy")
+        return {"ok": True, "version": "1.0"}
+
+    @app.cli.command("seed")
+    def seed():
+        if prod:
+            raise RuntimeError("Local demo only")
+        demo_data.seed(s, os.environ["DEMO_PASSWORD"])
+
+    @app.cli.command("create-admin")
+    def create_admin():
+        import click
+
+        s.register(
+            dict(
+                name=click.prompt("Name"),
+                email=click.prompt("Email"),
+                password=click.prompt(
+                    "Password", hide_input=True, confirmation_prompt=True
+                ),
+            ),
+            "admin",
+        )
+
+    lms_views.setup(app, s, require)
+    admin_views.setup(app, s, require)
+    sso.setup(app, s, signin)
+    return app

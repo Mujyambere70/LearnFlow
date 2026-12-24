@@ -1,0 +1,7 @@
+{% macro token() %}<input type="hidden" name="csrf" value="{{ g.csrf }}">{% endmacro %}
+{% macro input(name,label,value='',type='text',required=true,extra='') %}<label>{{ t(label) }}<input type="{{ type }}" name="{{ name }}" value="{{ value }}" {% if required %}required{% endif %} {{ extra|safe }}></label>{% endmacro %}
+{% macro area(name,label,value='',required=true) %}<label>{{ t(label) }}<textarea name="{{ name }}" rows="4" {% if required %}required{% endif %}>{{ value }}</textarea></label>{% endmacro %}
+{% macro select(name,label,options,value='') %}<label>{{ t(label) }}<select name="{{ name }}">{% for k in options %}<option value="{{ k }}" {% if k==value %}selected{% endif %}>{{ options[k] if options is mapping else t(k) }}</option>{% endfor %}</select></label>{% endmacro %}
+{% macro submit(label='Save') %}<button>{{ t(label) }}</button>{% endmacro %}
+{% macro action(name) %}{{ token() }}<input type="hidden" name="action" value="{{ name }}">{% endmacro %}
+{% macro search(q='') %}<form class="search" role="search" action="/"><input type="search" name="q" value="{{ q }}" aria-label="{{ t('Search') }}" placeholder="{{ t('Courses, lessons and tools') }}" maxlength="100"><button>{{ t('Search') }}</button></form>{% endmacro %}
