@@ -35,7 +35,7 @@ unset DEMO_PASSWORD
 | instructor@learnflow.demo | Open Builder, save a new course, add a module and lesson, and submit for approval. |
 | admin@learnflow.demo | Open Admin, preview the pending course, approve it and inspect the audit log. |
 
-Visitors can browse published courses, search lesson titles and verify certificates. Ctrl+K or Cmd+K opens search. Signed-in users can open StudyMate from search or the main menu. PyJudge is planned for Phase 3. LearnFlow includes Python lab labels and a shared text and AST similarity engine. It does not execute student code.
+Visitors can browse published courses, search lesson titles and verify certificates. Search for PyJudge to find lessons with coding lab placeholders. Search opens a lesson directly for enrolled students, its instructor and admins. Other visitors see the course outline. Resume lesson opens the first unfinished lesson in module order. Ctrl+K or Cmd+K opens search. Signed-in users can open StudyMate from search or the main menu. PyJudge is planned for Phase 3. LearnFlow includes Python lab labels and a shared text and AST similarity engine. It does not execute student code.
 
 ![LearnFlow catalog](docs/catalog.png)
 
@@ -106,7 +106,7 @@ python -m unittest discover -s tests -v
 TEST_DATABASE_URL='postgresql://localhost/learnflow_test' python -m unittest discover -s tests -v
 ```
 
-The suite includes 27 platform tests and 23 StudyMate tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation and Russian typing.
+The suite includes 31 platform tests and 23 StudyMate tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation and Russian typing.
 
 Use a disposable PostgreSQL database with permission to create schemas and a direct connection. Each test creates and removes its own schema. The suite checks both successful and rejected workflows, including concurrent completions, foreign course edits, expired sessions, untrusted uploads, wrong quiz answers and invalid backup files.
 
@@ -137,6 +137,6 @@ bash tools/container_check.sh
 
 The check starts a temporary container with production settings and a disposable SQLite database. It verifies the non-root user, version, login page and OpenCV asset. For a build behind a trusted TLS proxy, pass `--secret id=build_ca,src=/etc/ssl/certs/ca-certificates.crt` to Docker. The build mounts the CA file for package installation only.
 
-The release workflow verifies both databases, browser layouts, accessibility, OCR and the container. Production deployment is disabled until you provision the Fly app and configure its secrets. Set the GitHub Actions secret `FLY_API_TOKEN` to an app-scoped deploy token in the production environment. Set the repository variable `FLY_DEPLOY_ENABLED` to `true`, then run LearnFlow release on main. Keep provider credentials in Fly secrets only.
+The release workflow in `.github/workflows/deploy.yml` verifies both databases, browser layouts, accessibility, OCR and the container. Production deployment is disabled until you provision the Fly app and configure its secrets. Set the GitHub Actions secret `FLY_API_TOKEN` to an app-scoped deploy token in the production environment. Set the repository variable `FLY_DEPLOY_ENABLED` to `true`, then run LearnFlow release on main. Keep provider credentials in Fly secrets only.
 
 On a device with a supported browser, open Notebook and select a language. If Dictate offers Install local dictation, click it to download that language pack, then select Dictate again. Voice playback uses local system voices only.
