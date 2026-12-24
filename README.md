@@ -127,3 +127,16 @@ The browser script checks 19 role-specific views across six languages in light m
 ## Deployment preparation
 
 The Dockerfile starts two Gunicorn workers under an unprivileged user. The Fly configuration forces HTTPS and checks /healthz. Provision the app name and a Neon database before deployment. Configure DATABASE_URL with TLS, SECRET_KEY, and optional provider secrets in Fly secrets. The Fly configuration sets PUBLIC_URL to https://michel-learnflow.fly.dev. Use `flyctl deploy` from this folder, then run `flyctl ssh console -C 'python -m flask --app app create-admin'` for initial setup. Confirm that /healthz returns version 1.1. No production credentials are included.
+
+### Container and release checks
+
+```sh
+docker build -t learnflow:1.1 .
+bash tools/container_check.sh
+```
+
+The check starts a temporary container with production settings and a disposable SQLite database. It verifies the non-root user, version, login page and OpenCV asset. For a build behind a trusted TLS proxy, pass `--secret id=build_ca,src=/etc/ssl/certs/ca-certificates.crt` to Docker. The build mounts the CA file for package installation only.
+
+The release workflow verifies both databases, browser layouts, accessibility, OCR and the container. Production deployment is disabled until you provision the Fly app and configure its secrets. Set the GitHub Actions secret `FLY_API_TOKEN` to an app-scoped deploy token in the production environment. Set the repository variable `FLY_DEPLOY_ENABLED` to `true`, then run LearnFlow release on main. Keep provider credentials in Fly secrets only.
+
+On a device with a supported browser, open Notebook and select a language. If Dictate offers Install local dictation, click it to download that language pack, then select Dictate again. Voice playback uses local system voices only.

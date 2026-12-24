@@ -90,15 +90,38 @@ read.onclick = async () => {
     }
 };
 
+const install = document.querySelector('#install-voice');
+locale.onchange = () => { install.hidden = true; notice.textContent = ''; };
+install.onclick = async () => {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    install.disabled = locale.disabled = dictate.disabled = true;
+    notice.textContent = install.textContent + '…';
+    try {
+        const ready = await Speech.install({langs:[locale.value], processLocally:true});
+        install.hidden = ready;
+        notice.textContent = ready ? install.dataset.ready : notice.dataset.local;
+    } catch { notice.textContent = notice.dataset.local; }
+    finally { install.disabled = locale.disabled = dictate.disabled = false; }
+};
+
 dictate.onclick = async () => {
     if (recognition) { recognition.stop(); return; }
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     try {
+        dictate.disabled = locale.disabled = true;
         const engine = new Speech();
         // Cloud-backed implementations are deliberately excluded.
         if (!('processLocally' in engine)) throw new Error();
         engine.processLocally = true;
         if (!engine.processLocally) throw new Error();
+        if (Speech.available && Speech.install) {
+            const state = await Speech.available({langs:[locale.value], processLocally:true});
+            install.hidden = state !== 'downloadable';
+            if (state !== 'available') {
+                notice.textContent = notice.dataset.local;
+                return;
+            }
+        }
         engine.continuous = true;
         engine.lang = locale.value;
         engine.onresult = event => {
@@ -107,12 +130,13 @@ dictate.onclick = async () => {
             }
         };
         engine.onerror = () => { notice.textContent = notice.dataset.local; };
-        engine.onend = () => { recognition=null; dictate.textContent=dictate.dataset.start; };
+        engine.onend = () => { recognition=null; locale.disabled=false; dictate.textContent=dictate.dataset.start; };
         engine.start();
         recognition = engine;
         dictate.textContent = dictate.dataset.stop;
         notice.textContent = '';
     } catch { notice.textContent = notice.dataset.local; }
+    finally { dictate.disabled = false; locale.disabled = Boolean(recognition); }
 };
 document.addEventListener('visibilitychange',() => { if (document.hidden) recognition?.abort(); });
 window.addEventListener('pagehide',() => {

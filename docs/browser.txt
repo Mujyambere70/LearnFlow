@@ -7,3 +7,4 @@ student 60 0
 Language and science
 Университет и наука 9 requests during OCR
 Saved note, simulated local dictation and Russian typing passed
+LearnFlow 1.1 container OK

@@ -217,5 +217,8 @@
   "Draft": "Brouillon",
   "No errors": "Aucune erreur",
   "Save semester": "Enregistrer le semestre",
-  "Remaining credits": "Crédits restants"
+  "Remaining credits": "Crédits restants",
+  "Install local dictation": "Installer la dictée locale",
+  "Language ready. Select Dictate.": "Langue prête. Cliquez sur Dicter.",
+  "Install a local Russian or US English voice in your device settings.": "Installez une voix russe ou anglaise (États-Unis) dans les réglages de votre appareil."
 }

@@ -217,5 +217,8 @@
   "Draft": "草稿",
   "No errors": "无错误",
   "Save semester": "保存学期",
-  "Remaining credits": "剩余学分"
+  "Remaining credits": "剩余学分",
+  "Install local dictation": "安装本机听写",
+  "Language ready. Select Dictate.": "语言已就绪。请选择听写。",
+  "Install a local Russian or US English voice in your device settings.": "请在设备设置中安装俄语或美式英语本地语音。"
 }

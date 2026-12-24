@@ -217,5 +217,8 @@
   "Draft": "مسودة",
   "No errors": "لا أخطاء",
   "Save semester": "حفظ الفصل",
-  "Remaining credits": "الساعات المتبقية"
+  "Remaining credits": "الساعات المتبقية",
+  "Install local dictation": "تثبيت الإملاء المحلي",
+  "Language ready. Select Dictate.": "اللغة جاهزة. اختر إملاء.",
+  "Install a local Russian or US English voice in your device settings.": "ثبّت صوتا روسيا أو إنجليزيا أمريكيا في إعدادات جهازك."
 }

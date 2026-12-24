@@ -50,6 +50,6 @@ test_trivia_timeout (test_phase2.PhaseTwo.test_trivia_timeout) ... ok
 test_typing_practice (test_phase2.PhaseTwo.test_typing_practice) ... ok
 
 ----------------------------------------------------------------------
-Ran 50 tests in 67.484s
+Ran 50 tests in 63.358s
 
 OK
