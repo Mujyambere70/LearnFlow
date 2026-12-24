@@ -10,7 +10,7 @@ LearnFlow is a learning platform built with Python 3.12, Flask 3, Jinja, CSS and
 
 LearnFlow_v1.5.1_source.zip contains 61 Flask URL rules including static files and 55 tables with 259 fields. Run `python tools/release_files.py` from the reviewed commit to export into ../output/v1.5.1. The previous logs in docs/ describe earlier releases. See [PROGRESS.md](PROGRESS.md) for current evidence and outstanding checks.
 
-Both SQLite and PostgreSQL passed 168 tests. The browser check covered 778 page loads and 72 expected denials. Automated checks cannot establish full WCAG compliance.
+The archived 1.5.1 build passed 168 tests on both SQLite and PostgreSQL. The browser check covered 778 page loads and 72 expected denials. Automated checks cannot establish full WCAG compliance.
 
 ### Changes in 1.5.1
 
@@ -19,9 +19,25 @@ Both SQLite and PostgreSQL passed 168 tests. The browser check covered 778 page 
 - Offline copies, drafts and pending operations belong to one account. Sync before signing out. Offline devices cannot detect remote revocation until they reconnect. Use a private browser profile.
 - Install production dependencies on Linux x86-64 with Python 3.12 using `python -m pip install --require-hashes -r requirements.lock`. Verify Fly region, memory, PostgreSQL media persistence and the separate notification process before setting FLY_DEPLOY_ENABLED. Keep credentials outside the repository.
 
-### Deployment status
+### Automatic pushes and deployment
 
-No push or deployment took place. The origin was a local bundle. GitHub required reauthentication. The Fly grant had no app deployment scope and the workspace lacked flyctl and a deploy token. The public health request returned HTTP 503. The local health route returned HTTP 200.
+The 1.5.1 source was published to [GitHub](https://github.com/Mujyambere70/LearnFlow/commit/cf2f991aaac9d1620bfc8c0c957d4e22c64f8834). The [release workflow](https://github.com/Mujyambere70/LearnFlow/actions/workflows/deploy.yml) verifies pushes to main and pull requests. Only the current main commit can deploy. The live health check compares the served revision with the tested Git SHA. A failed smoke check marks the run failed. It does not roll back database changes.
+
+**One-time setup in a trusted clone** with Bash, Python 3, Git, gh and flyctl. Sign in with an account that can administer this repository and deploy michel-learnflow. Check that the [production environment](https://github.com/Mujyambere70/LearnFlow/settings/environments) exists and restrict it to main. Keep any existing reviewer requirements. Confirm that the Fly PostgreSQL DATABASE_URL uses TLS, SECRET_KEY has at least 32 characters, and a native backup is available. Verify the database region, the Frankfurt 1 GB machine plan and the cost of a separate reminders machine. Deployments can incur charges.
+
+```bash
+gh auth login
+gh auth setup-git
+flyctl auth login
+bash tools/enable_auto_push.sh
+bash tools/enable_deploy.sh --confirm-production
+```
+
+The first script checks Git write access, preserves existing hooks and installs a post-commit hook in this clone only. It accepts the project's standard HTTPS or SSH origin. Pass github as the argument if that is the remote name. Every main commit pushes the branch including any earlier unpushed commits. Use feature branches for drafts. Check staged changes for private data. Use LEARNFLOW_NO_PUSH=1 for a local commit or run `git config --local --unset learnflow.pushremote` to disable the hook. A failed push leaves the commit local.
+
+The second script checks Fly secret names and a passing main run. It preserves any existing production FLY_API_TOKEN or creates an app-only token valid for 90 days. Rotate it before expiry. It sets the repository variable FLY_DEPLOY_ENABLED to true and starts a fresh verified release. To pause future deployments, run `gh variable set FLY_DEPLOY_ENABLED --body false -R Mujyambere70/LearnFlow`. Inspect the web and reminders machines after the first deployment. Revert a bad code change with a new commit after checking database compatibility.
+
+### Earlier release recovery
 
 The separate sanitized bundle contains one snapshot with no older history. Inspect it using the following commands.
 
@@ -230,7 +246,7 @@ python -m unittest discover -s tests -v
 TEST_DATABASE_URL='postgresql://localhost/learnflow_test' python -m unittest discover -s tests -v
 ```
 
-The suite includes 31 platform tests, 32 StudyMate tests, 31 PyJudge tests, 14 Phase 4 tests, 21 Phase 5 tests, 21 Phase 6 tests 7 Phase 7 tests and 11 continuity tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation, language pack installation, voice selection and Russian typing.
+The suite includes 31 platform tests, 32 StudyMate tests, 31 PyJudge tests, 14 Phase 4 tests, 21 Phase 5 tests, 21 Phase 6 tests 8 Phase 7 tests and 11 continuity tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation, language pack installation, voice selection and Russian typing.
 
 Use a disposable PostgreSQL database with permission to create schemas and a direct connection. Each test creates and removes its own schema. The suite checks both successful and rejected workflows, including concurrent completions, foreign course edits, expired sessions, untrusted uploads, wrong quiz answers and invalid backup files.
 

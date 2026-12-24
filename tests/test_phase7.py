@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import unittest
+from unittest.mock import patch
 from test_phase1 import PlatformCase
 from tools.release_files import eligible
 
@@ -51,6 +52,14 @@ class Release(PlatformCase):
         response = self.c.get("/healthz")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json, {"ok": True, "version": "1.5.1"})
+
+    def test_deployment_revision(self):
+        for value in ("a" * 40, "invalid", "b" * 39 + "\n"):
+            with patch.dict("os.environ", LEARNFLOW_REVISION=value):
+                response = self.c.get("/healthz")
+                expected = value if value == "a" * 40 else None
+                self.assertEqual(response.headers.get("X-LearnFlow-Revision"), expected)
+        self.assertIn(b'type="password"', self.c.get("/login").data)
 
     def test_private_responses_and_logout(self):
         self.login()

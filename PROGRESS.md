@@ -64,3 +64,12 @@ The report scripts under docs/v151 document this build. They use the previous DO
 ## Production gate
 
 Git origin points to a local bundle. GitHub required reauthentication. Fly access did not include app deployment. No deployment token, flyctl or Docker was available. A tag lookup was rate-limited. Reviewed all three action manifests by pinned SHA instead. Hosted CI, container startup, live secrets, database region, machine sizing, persistent media and worker operation still need verification. Keep deployment disabled until these checks and the public health failure are resolved. See README.md for operator commands.
+
+## Automatic release preparation after 1.5.1
+
+GitHub received the original release as cf2f991. The older access notes above describe the offline build. The current checkout tracks github/main and retains the old local branch. The GitHub connection can publish commits. Command-line Git still needs its own login for the post-commit hook.
+
+- [x] Added a revision header test, stale-commit protection and one-time setup scripts. See the automatic deployment section of README.md.
+- [x] Repeated both unittest discovery commands above. SQLite passed 169 tests in 84.112 seconds and PostgreSQL passed 169 in 138.100 seconds. Both exited 0.
+- [x] Pyflakes and application Bandit exited 0. Existing Bandit suppression warnings remain. Ran bash syntax checks and exercised hook routing with a temporary local repository. Simulated missing Fly secrets, failed CI, stale releases, missing deployment credentials and revision mismatch. These checks used test doubles.
+- [ ] Authenticate Git locally in each development clone, review production capacity, backup and secrets, and activate the production environment. The Fly connection available during preparation lacked app access. Live deployment and worker operation remain unverified.
