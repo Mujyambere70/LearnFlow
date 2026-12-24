@@ -14,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import create_app
 from demo_data import seed
 from i18n import LANGS
+from werkzeug.datastructures import MultiDict
+from study_store import PASSAGES
 
 
 def main(folder):
@@ -35,6 +37,27 @@ def main(folder):
     for l in lessons:
         s.lesson(u, l["id"], {"answer": l["answer"]})
     code = s.detail(cid, u)["cert"]["id"]
+    uid = u["id"]
+    deck = s.new_deck(uid, dict(title="University · Университет", cid=cid))
+    s.dictionary_card(uid, dict(deck=deck, word="исследование"))
+    note = s.save_note(
+        uid, dict(title="Lecture 1", body="A short introduction. Пример заметки.")
+    )
+    attempt = s.start_attempt(uid, dict(mode="ru"))
+    s.attempt(uid, attempt, dict(typed=PASSAGES["ru"].replace("языка", "языко")))
+    s.grades(
+        uid,
+        MultiDict(
+            dict(
+                title="Semester 1",
+                scale="us",
+                action="save",
+                subject="Statistics",
+                grade="3.7",
+                credits="6",
+            )
+        ),
+    )
     course = "/course/" + cid
     server = make_server("127.0.0.1", 0, app, threaded=True)
     base = "http://127.0.0.1:" + str(server.server_port)
@@ -57,6 +80,12 @@ def main(folder):
             + [
                 "/study/" + tab
                 for tab in ("cards", "notes", "writing", "practice", "gpa")
+            ]
+            + [
+                "/study/cards?deck=" + deck,
+                "/study/notes?note=" + note,
+                "/study/writing?note=" + note,
+                "/study/practice?attempt=" + attempt,
             ],
             "instructor": ["/builder", "/builder/" + cid],
             "admin": ["/admin", "/admin?table=users"],

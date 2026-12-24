@@ -27,5 +27,9 @@
 <p id="speech-status" role="status" data-error="{{t('No local voice available')}}. {{t('Install a local Russian or US English voice in your device settings.')}}"></p>
 <form class="search" method="get" action="#dictionary"><input type="hidden" name="deck" value="{{selected.id}}"><input id="dictionary" name="word" type="search" aria-label="{{t('Dictionary and synonyms')}}" value="{{term}}" placeholder="Русский / English"><button>{{t('Search')}}</button></form>
 <div id="words">{% for category,ru,en,syn,rsyn in words %}<div class="wordpair" translate="no" dir="ltr">
-{% for text,related,lang in [(ru,rsyn,'ru-RU'),(en,syn,'en-US')] %}<div lang="{{lang}}"><b>{{text}}</b> {{say(text,lang)}}<br><small>{{related}}</small></div>{% endfor %}</div>{% else %}{{t('No records')}}{% endfor %}</div></section>
+{% for text,related,lang in [(ru,rsyn,'ru-RU'),(en,syn,'en-US')] %}<div lang="{{lang}}"><b>{{text}}</b> {{say(text,lang)}}<br><small>{{related}}</small></div>{% endfor %}
+{% if selected.id not in builtin %}
+<form method="post" class="word-save">{{action('dictionary')}}<input type="hidden" name="deck" value="{{selected.id}}"><input type="hidden" name="word" value="{{ru}}">
+<button class="quiet" aria-label="{{t('Add card')}} · {{selected.title}} · {{ru}}">{{t('Add card')}} · <span translate="no" dir="auto">{{selected.title}}</span></button></form>
+{% endif %}</div>{% else %}{{t('No records')}}{% endfor %}</div></section>
 {% endblock %}

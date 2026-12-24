@@ -38,3 +38,8 @@
  .study .split,.study .columns { gap:0 }
  .study .between>span:not(.badge) { display:none }
 }
+
+.study .word-save {grid-column:1/-1; margin:0; text-align:start}
+.word-save button {max-width:100%; overflow-wrap:anywhere; margin:0}
+.study .matches mark {text-decoration:underline; text-underline-offset:3px}
+.study [hidden] { display:none }

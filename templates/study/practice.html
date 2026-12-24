@@ -7,7 +7,8 @@
 {% set r=attempt.result %}
 {% if attempt.typing %}
 <div class="between"><b>{{t('Words per minute')}} · {{r.wpm}}</b><b>{{t('Accuracy')}} · {{r.accuracy}}%</b></div>
-<h3>{{t('Error map')}}</h3><div class="row">{% for ch,count in r.errors %}<span class="heat {{'hot' if count>2 else ''}}" translate="no">{{ch if ch.strip() else '␣'}} × {{count}}</span>{% else %}{{t('No errors')}}{% endfor %}</div>
+<h3>{{t('Error map')}}</h3>
+{% if r.spans %}<p class="matches" translate="no" dir="ltr">{% for piece,wrong in r.spans %}{% if wrong %}<mark>{{piece|replace(' ', '␣')}}</mark>{% else %}{{piece}}{% endif %}{% endfor %}</p>{% endif %}<div class="row">{% for ch,count in r.errors %}<span class="heat {{'hot' if count>2 else ''}}" translate="no">{{ch if ch.strip() else '␣'}} × {{count}}</span>{% else %}{{t('No errors')}}{% endfor %}</div>
 {% else %}
 <h3>{{t('Score')}} · {{r.score}} / {{attempt.questions|length}}</h3>
 {% if r.expired %}<p>{{t('Time is up')}}</p>{% else %}

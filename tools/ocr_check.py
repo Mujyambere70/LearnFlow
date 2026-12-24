@@ -47,6 +47,7 @@ def main(folder):
         with p.expect_navigation():
             p.click("main button")
         p.goto(base + "/study/notes")
+        assert p.locator("#install-voice").is_hidden()
         traffic = []
         p.context.on("request", lambda r: traffic.append((r.method, r.url)))
         p.set_input_files("#photo", folder / "page.png")
@@ -79,6 +80,8 @@ def main(folder):
         p.evaluate("""() => {
             window.SpeechRecognition = class {
                 processLocally = false;
+                static async available(opts) {return window.readyPack?'available':'downloadable';}
+                static async install(opts) {return window.readyPack=opts.langs[0]==='ru-RU' && opts.processLocally;}
                 start() {
                     if (!this.processLocally || this.lang !== 'ru-RU') throw Error();
                     const words = [{transcript:'Конспект'}];
@@ -90,8 +93,15 @@ def main(folder):
         }""")
         p.select_option("#voice", "ru-RU")
         p.click("#dictate")
+        assert p.locator("#install-voice").is_visible()
+        p.click("#install-voice")
+        assert p.locator("#install-voice").is_hidden()
+        p.click("#dictate")
         assert p.input_value("#editor").endswith("Конспект")
         p.click("#dictate")
+        with p.expect_navigation():
+            p.click("button[value=write]")
+        assert p.input_value("textarea[name=body]").endswith("Конспект")
         p.goto(base + "/study/practice")
         p.click('button[value="ru"]')
         passage = p.inner_text(".passage")
@@ -100,6 +110,17 @@ def main(folder):
         p.wait_for_selector("text=No errors")
         assert not errors, errors
         print("Saved note, simulated local dictation and Russian typing passed")
+        p.goto(base + "/study/cards")
+        p.evaluate("""() => {
+            window.spoken = [];
+            speechSynthesis.getVoices = () => [{lang:'ru-RU',localService:true},{lang:'en-US',localService:true}];
+            window.SpeechSynthesisUtterance = class {constructor(t){this.text=t;}};
+            speechSynthesis.speak = item => window.spoken.push(item.lang);
+        }""")
+        p.locator('#words [data-lang="ru-RU"]').first.click()
+        p.locator('#words [data-lang="en-US"]').first.click()
+        assert p.evaluate("window.spoken") == ["ru-RU", "en-US"]
+        print("Simulated pack install and local voice selection passed")
         b.close()
     server.shutdown()
 

@@ -44,6 +44,14 @@ class Algorithms(unittest.TestCase):
         self.assertIn("____", prompt)
         self.assertEqual(answer, "Evidence supports a claim.")
 
+    def test_generated_prompt_only_blanks_whole_words(self):
+        front, _ = summarize("Art and artificial light.")[0]
+        self.assertEqual(front, "____ and artificial light.")
+
+    def test_error_map_keeps_russian_context(self):
+        r = typing_score("мир и труд", "мир й труд", 10)
+        self.assertEqual(r["spans"], [("мир ", False), ("и", True), (" труд", False)])
+
     def test_summary_is_stable(self):
         self.assertEqual(summarize(TEXT), summarize(TEXT))
         self.assertEqual(len(summarize(TEXT)), 3)
@@ -148,6 +156,91 @@ class PhaseTwo(PlatformCase):
         self.assertIn(
             "microphone=()", self.c.get("/study/cards").headers["Permissions-Policy"]
         )
+
+    def test_dictionary_to_personal_deck(self):
+        deck = self.s.new_deck(self.uid, dict(title="University"))
+        data = dict(action="dictionary", deck=deck, word="исследование")
+        page = self.c.get("/study/cards", query_string=dict(deck=deck, word="research"))
+        self.assertIn("word-save", page.text)
+        self.assertEqual(self.post("/study/cards", **data).status_code, 303)
+        card = self.s.deck_cards(self.uid, deck)["due"][0]
+        self.assertEqual((card["front"], card["back"]), ("исследование", "research"))
+        self.assertEqual(self.post("/study/cards", **data).status_code, 400)
+
+    def test_dictionary_rejects_foreign_deck_and_unknown_word(self):
+        deck = self.s.new_deck(self.uid, dict(title="Private"))
+        data = dict(action="dictionary", deck=deck, word="unknown")
+        self.assertEqual(self.post("/study/cards", **data).status_code, 400)
+        self.post("/logout")
+        self.login("admin")
+        data["word"] = "исследование"
+        self.assertEqual(self.post("/study/cards", **data).status_code, 403)
+        self.assertFalse(self.s.deck_cards(self.uid, deck)["cards"])
+
+    def test_vocabulary_keys_and_synonyms(self):
+        from study_store import WORDS
+
+        self.assertEqual(len({row[1] for row in WORDS}), len(WORDS))
+        for category in ("academic", "everyday"):
+            self.assertGreaterEqual(sum(row[0] == category for row in WORDS), 24)
+        words = self.s.deck_cards(self.uid, "academic", "likelihood")["words"]
+        self.assertEqual(words[0][1], "вероятность")
+
+    def test_dictionary_search_without_diaeresis(self):
+        result = self.s.deck_cards(self.uid, "everyday", "ЖИЛЬЕ")
+        self.assertEqual(result["words"][0][1], "жильё")
+
+    def test_save_note_before_writing(self):
+        data = dict(title="Lecture", body="First version", action="write")
+        r = self.post("/study/notes", **data)
+        self.assertIn("/study/writing?note=", r.location)
+        n = self.s.notebook(self.uid)["notes"][0]
+        note = self.s.notebook(self.uid, n["id"])["note"]
+        data.update(
+            id=n["id"], revision=str(note["revision"]), body="Corrected <notes>"
+        )
+        r = self.post("/study/notes", **data)
+        self.assertIn("Corrected &lt;notes&gt;", self.c.get(r.location).text)
+        self.assertEqual(self.post("/study/notes", **data).status_code, 400)
+
+    def test_typing_preserves_added_spaces(self):
+        aid = self.s.start_attempt(self.uid, dict(mode="en"))
+        self.s.attempt(self.uid, aid, dict(typed=" " + PASSAGES["en"]))
+        result = self.s.attempt(self.uid, aid)["result"]
+        self.assertLess(result["accuracy"], 100)
+        self.assertIn(
+            "<mark>␣</mark>", self.c.get("/study/practice?attempt=" + aid).text
+        )
+
+    def test_cumulative_averages_use_credits_and_keep_scales_separate(self):
+        for title, scale, grade, weight in [
+            ("A", "us", "4", "1"),
+            ("B", "us", "3", "3"),
+            ("C", "ru", "5", "5"),
+            ("D", "ects", "B", "1"),
+        ]:
+            self.s.grades(
+                self.uid,
+                MultiDict(
+                    dict(
+                        title=title,
+                        subject="Math",
+                        action="save",
+                        scale=scale,
+                        grade=grade,
+                        credits=weight,
+                    )
+                ),
+            )
+        totals = self.s.grade_overview(self.uid)["totals"]
+        self.assertEqual(
+            {k: v["average"] for k, v in totals.items()},
+            {"us": "3.25", "ru": "5.00", "ects": "85.00"},
+        )
+        self.assertIn("3.25", self.c.get("/study/gpa").text)
+        self.post("/logout")
+        self.login("instructor")
+        self.assertNotIn("3.25", self.c.get("/study/gpa").text)
 
     def test_dictionary_review_and_replay(self):
         ctx = self.s.deck_cards(self.uid, "academic", "исследование")

@@ -74,7 +74,15 @@ def summarize(text):
     size = min(5, max(3, math.ceil(len(sentences) / 4)))
     chosen = sorted(ranked, key=lambda row: (-row[0], row[1]))[:size]
     return [
-        (re.sub(re.escape(term), "____", sentences[i], flags=re.I), sentences[i])
+        (
+            re.sub(
+                r"(?<!\w)" + re.escape(term) + r"(?!\w)",
+                "____",
+                sentences[i],
+                flags=re.I,
+            ),
+            sentences[i],
+        )
         for _, i, term in sorted(chosen, key=lambda row: row[1])
     ]
 
@@ -137,7 +145,12 @@ def grade_plan(scale, rows, target="", remaining=""):
         total += w
     avg = points / total
     result = dict(
-        average=rounded(avg), credits=total, letter=None, required=None, possible=True
+        average=rounded(avg),
+        points=points,
+        credits=total,
+        letter=None,
+        required=None,
+        possible=True,
     )
     if scale in ("percent", "ects"):
         result["letter"] = next(
@@ -168,10 +181,12 @@ def grade_plan(scale, rows, target="", remaining=""):
 
 def typing_score(expected, actual, seconds):
     errors = Counter()
+    spans = []
     correct = 0
     for op, a, b, x, y in SequenceMatcher(
         None, expected, actual, autojunk=False
     ).get_opcodes():
+        spans.append((expected[a:b] or actual[x:y], op != "equal"))
         if op == "equal":
             correct += b - a
         else:
@@ -181,6 +196,7 @@ def typing_score(expected, actual, seconds):
         wpm=round(correct * 12 / max(seconds, 1), 1),
         accuracy=round(100 * correct / max(1, correct + sum(errors.values())), 1),
         errors=errors.most_common(),
+        spans=spans,
     )
 
 
@@ -232,6 +248,15 @@ class StudyMixin:
                 )
             return deck
 
+    def dictionary_card(self, uid, data):
+        word = field(data, "word")
+        for _, ru, en, *_ in WORDS:
+            if word == ru:
+                return self.add_card(
+                    uid, {"deck": field(data, "deck"), "front": ru, "back": en}
+                )
+        raise Invalid()
+
     def add_card(self, uid, data):
         with self.tx(True) as t:
             deck = field(data, "deck")
@@ -273,7 +298,12 @@ class StudyMixin:
             cards=cards,
             due=due,
             term=term,
-            words=[w for w in WORDS if term.casefold() in " ".join(w[1:]).casefold()],
+            words=[
+                w
+                for w in WORDS
+                if term.casefold().replace("ё", "е")
+                in " ".join(w[1:]).casefold().replace("ё", "е")
+            ],
         )
 
     def rate_card(self, uid, data):
@@ -449,9 +479,10 @@ class StudyMixin:
                 if a["finished"] is not None:
                     raise Invalid()
                 if typing:
-                    result = typing_score(
-                        items[0][0], field(data, "typed", 500), elapsed
-                    )
+                    typed = data.get("typed", "")
+                    if not typed.strip() or len(typed) > 500 or "\0" in typed:
+                        raise Invalid()
+                    result = typing_score(items[0][0], typed, elapsed)
                 else:
                     correct = [
                         data.get("answer" + str(i), "").strip().casefold()
@@ -494,6 +525,19 @@ class StudyMixin:
                 ).rowcount:
                     raise Invalid()
         return dict(plan=result, rows=rows)
+
+    def grade_overview(self, uid):
+        history = self.history(uid)
+        totals = {}
+        for term in history:
+            group = totals.setdefault(
+                term["scale"], {"credits": Decimal(0), "points": Decimal(0)}
+            )
+            group["credits"] += term["credits"]
+            group["points"] += term["points"]
+        for group in totals.values():
+            group["average"] = rounded(group["points"] / group["credits"])
+        return dict(history=history, totals=totals)
 
     def history(self, uid):
         with self.tx() as t:

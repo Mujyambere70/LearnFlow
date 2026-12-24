@@ -47,11 +47,11 @@ Open `/study` after signing in. The five tabs share the same session, search, la
 
 | Tab | How to use it |
 | --- | --- |
-| Flashcards (`/study/cards`) | Review 24 Russian and English pairs in two starter decks. Search words and synonyms in the bundled dictionary. Open a course to link a new private deck. Each review updates that learner's interval and ease using an SM-2 variant. |
-| Notebook (`/study/notes`) | Choose a PNG, JPEG or WebP up to 12 MB. OpenCV finds the page outline when possible, corrects perspective and enhances contrast. Tesseract reads English and Russian together. Edit the text before saving. Concurrent edits are checked by revision. |
+| Flashcards (`/study/cards`) | Review 48 Russian and English pairs in two starter decks. Search words and synonyms in the bundled dictionary. Russian search accepts е in place of ё. Select your own deck to add a word directly from a result. Open a course to link a new private deck. Each review updates that learner's interval and ease using an SM-2 variant. |
+| Notebook (`/study/notes`) | Choose a PNG, JPEG or WebP up to 12 MB. OpenCV finds the page outline when possible, corrects perspective and enhances contrast. Tesseract reads English and Russian together. Edit the text before saving. Save and open in Writing sends the latest revision to the summary and comparison tools. Concurrent edits are checked by revision. |
 | Writing (`/study/writing`) | Open a saved note or paste text. TF-IDF ranks unique sentences and keeps up to five in reading order. Short inputs may yield fewer than three. Save the generated fill-in-the-blank prompts as a deck. |
-| Practice (`/study/practice`) | Review course questions or build a personal topic. Answer three trivia questions in 60 seconds. Type in English or Russian to see correct characters per five-letter word per minute, accuracy and frequent errors. |
-| Grades (`/study/gpa`) | Enter each subject, grade and credits. Set a target and remaining credits to see the average needed. Save semesters separately by scale. |
+| Practice (`/study/practice`) | Review course questions or build a personal topic. Answer three trivia questions in 60 seconds. Type in English or Russian to see words per minute, accuracy, highlighted corrections and frequent errors. Five correct characters count as one word. Extra spaces count as errors. |
+| Grades (`/study/gpa`) | Enter each subject, grade and credits. Set a target and remaining credits to see the average needed. The history shows a cumulative average for each scale, weighted by credits from all saved subjects. |
 
 Similarity compares your draft with pasted references, the chosen published course you own or attend, and your last 30 saved drafts. Save a draft for comparison only by opting in. The engine ranks sources by cosine similarity and highlights matching word triples. The originality estimate counts unmatched words, counting overlapping matches once. It cannot prove authorship or check the public web.
 
@@ -106,7 +106,7 @@ python -m unittest discover -s tests -v
 TEST_DATABASE_URL='postgresql://localhost/learnflow_test' python -m unittest discover -s tests -v
 ```
 
-The suite includes 31 platform tests and 23 StudyMate tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation and Russian typing.
+The suite includes 31 platform tests and 32 StudyMate tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation, language pack installation, voice selection and Russian typing.
 
 Use a disposable PostgreSQL database with permission to create schemas and a direct connection. Each test creates and removes its own schema. The suite checks both successful and rejected workflows, including concurrent completions, foreign course edits, expired sessions, untrusted uploads, wrong quiz answers and invalid backup files.
 
@@ -122,7 +122,7 @@ python -m pyflakes *.py tests/*.py tools/*.py
 python -m bandit -q *.py
 ```
 
-The browser script checks 19 role-specific views across six languages in light mode at 1200 by 1130 and dark mode at 390 by 844. It runs axe on the English pages in both configurations. Automated checks cannot establish full WCAG compliance. Admin SQL uses a fixed table allowlist. Two Bandit B608 exceptions mark the allowlisted table names for read and restore.
+The browser script checks 23 role-specific views across six languages in light mode at 1200 by 1130 and dark mode at 390 by 844. It runs axe on the English pages in both configurations. Automated checks cannot establish full WCAG compliance. Admin SQL uses a fixed table allowlist. Two Bandit B608 exceptions mark the allowlisted table names for read and restore.
 
 ## Deployment preparation
 

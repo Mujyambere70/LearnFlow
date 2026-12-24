@@ -38,7 +38,12 @@ def setup(app, s, require):
         action = data.get("action")
         post = request.method == "POST"
         ctx = dict(
-            tab=tab, courses=s.study_courses(uid), builtin=BUILTIN, scales=SCALES
+            tab=tab,
+            courses=(
+                s.study_courses(uid) if tab in ("cards", "practice", "writing") else []
+            ),
+            builtin=BUILTIN,
+            scales=SCALES,
         )
 
         if tab == "practice":
@@ -49,7 +54,12 @@ def setup(app, s, require):
 
         if tab == "cards":
             if post:
-                handlers = {"new": s.new_deck, "card": s.add_card, "rate": s.rate_card}
+                handlers = {
+                    "new": s.new_deck,
+                    "card": s.add_card,
+                    "rate": s.rate_card,
+                    "dictionary": s.dictionary_card,
+                }
                 if action not in handlers:
                     raise Invalid()
                 return go(deck=handlers[action](uid, data))
@@ -62,7 +72,8 @@ def setup(app, s, require):
             )
         elif tab == "notes":
             if post:
-                return go(note=s.save_note(uid, data))
+                nid = s.save_note(uid, data)
+                return go("writing" if action == "write" else "notes", note=nid)
             ctx.update(s.notebook(uid, request.args.get("note")))
         elif tab == "writing":
             if post:
@@ -94,5 +105,5 @@ def setup(app, s, require):
                 ctx.update(s.grades(uid, data))
                 if action == "save":
                     return go()
-            ctx.update(history=s.history(uid))
+            ctx.update(s.grade_overview(uid))
         return render_template("study/" + tab + ".html", **ctx)

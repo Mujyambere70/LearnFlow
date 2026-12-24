@@ -29,7 +29,9 @@ test_timeout_logout (test_phase1.PhaseOne.test_timeout_logout) ... ok
 test_totp (test_phase1.PhaseOne.test_totp) ... ok
 test_unpublished_lessons_are_private (test_phase1.PhaseOne.test_unpublished_lessons_are_private) ... ok
 test_wrong_owner_and_url (test_phase1.PhaseOne.test_wrong_owner_and_url) ... ok
+test_error_map_keeps_russian_context (test_phase2.Algorithms.test_error_map_keeps_russian_context) ... ok
 test_generated_prompt_hides_keyword (test_phase2.Algorithms.test_generated_prompt_hides_keyword) ... ok
+test_generated_prompt_only_blanks_whole_words (test_phase2.Algorithms.test_generated_prompt_only_blanks_whole_words) ... ok
 test_grade_scales (test_phase2.Algorithms.test_grade_scales) ... ok
 test_overlap_counted_once (test_phase2.Algorithms.test_overlap_counted_once) ... ok
 test_reject_bad_grades (test_phase2.Algorithms.test_reject_bad_grades) ... ok
@@ -40,7 +42,11 @@ test_target (test_phase2.Algorithms.test_target) ... ok
 test_typing_unicode_and_insertions (test_phase2.Algorithms.test_typing_unicode_and_insertions) ... ok
 test_backup_and_redacted_export (test_phase2.PhaseTwo.test_backup_and_redacted_export) ... ok
 test_course_sources (test_phase2.PhaseTwo.test_course_sources) ... ok
+test_cumulative_averages_use_credits_and_keep_scales_separate (test_phase2.PhaseTwo.test_cumulative_averages_use_credits_and_keep_scales_separate) ... ok
+test_dictionary_rejects_foreign_deck_and_unknown_word (test_phase2.PhaseTwo.test_dictionary_rejects_foreign_deck_and_unknown_word) ... ok
 test_dictionary_review_and_replay (test_phase2.PhaseTwo.test_dictionary_review_and_replay) ... ok
+test_dictionary_search_without_diaeresis (test_phase2.PhaseTwo.test_dictionary_search_without_diaeresis) ... ok
+test_dictionary_to_personal_deck (test_phase2.PhaseTwo.test_dictionary_to_personal_deck) ... ok
 test_grade_history (test_phase2.PhaseTwo.test_grade_history) ... ok
 test_linked_deck_and_ownership (test_phase2.PhaseTwo.test_linked_deck_and_ownership) ... ok
 test_locale_and_csp (test_phase2.PhaseTwo.test_locale_and_csp) ... ok
@@ -49,11 +55,14 @@ test_private_essay_sources (test_phase2.PhaseTwo.test_private_essay_sources) ...
 test_questions_and_practice (test_phase2.PhaseTwo.test_questions_and_practice) ... ok
 test_review_race (test_phase2.PhaseTwo.test_review_race) ... ok
 test_routes_and_protection (test_phase2.PhaseTwo.test_routes_and_protection) ... ok
+test_save_note_before_writing (test_phase2.PhaseTwo.test_save_note_before_writing) ... ok
 test_summary_to_deck (test_phase2.PhaseTwo.test_summary_to_deck) ... ok
 test_trivia_timeout (test_phase2.PhaseTwo.test_trivia_timeout) ... ok
 test_typing_practice (test_phase2.PhaseTwo.test_typing_practice) ... ok
+test_typing_preserves_added_spaces (test_phase2.PhaseTwo.test_typing_preserves_added_spaces) ... ok
+test_vocabulary_keys_and_synonyms (test_phase2.PhaseTwo.test_vocabulary_keys_and_synonyms) ... ok
 
 ----------------------------------------------------------------------
-Ran 54 tests in 74.738s
+Ran 63 tests in 83.988s
 
 OK

@@ -21,6 +21,8 @@
 {% if plan.required is not none %}<p>{{t('Required average')}} · {{plan.required}}</p>{% if not plan.possible %}<p>{{t('Target exceeds this scale')}}</p>{% endif %}{% endif %}
 {% else %}{{t('Enter grades and credits to calculate.')}}{% endif %}</section>
 <section class="panel"><h2>{{t('Semester history')}}</h2>
+{% if totals %}<h3>{{t('Cumulative average by scale')}}</h3>
+{% for scale,total in totals.items() %}<p>{{t(scales[scale])}} · <strong>{{total.average}}{% if scale in ('ects','percent') %}%{% endif %}</strong> · {{total.credits}} {{t('Credits')}}</p>{% endfor %}{% endif %}
 {% for term in history %}<details><summary><span translate="no">{{term.title}}</span> · {{term.average}} {{term.letter or ''}}</summary>
 <p>{{t(scales[term.scale])}} · {{term.credits}} {{t('Credits')}}</p>
 {% for name,grade,weight in term.rows %}<p translate="no">{{name}} · {{grade}} × {{weight}}</p>{% endfor %}</details>{% else %}{{t('No records')}}{% endfor %}</section></div></div>
