@@ -18,6 +18,7 @@
 <div class="meta">{{ c.total }} {{ t('lessons') }} · {{ langs[c.language] }} {% if c.rating %} · ★ {{ c.rating|float|round(1) }}{% endif %}{% if c.started %} · {{ progress(c.done,c.total) }}{% endif %}</div></div></a>
 {% else %}<p>{{ t('No courses found') }}</p>{% endfor %}
 </div>
-{% if hits %}<h2>{{ t('Lessons') }}</h2>{% for l in hits %}<a class="panel block" href="{% if l.can_open %}/lesson/{{l.id}}{% else %}/course/{{l.cid}}#{{l.id}}{% endif %}"><span translate="no">{{ l.course }} · {{ l.title }}</span>{% if l.lab %} · PyJudge · <span translate="no">{{l.lab}}</span> ({{t('Coming soon')}}){% endif %}</a>{% endfor %}{% endif %}
+{% if hits %}<h2>{{ t('Lessons') }}</h2>{% for l in hits %}<a class="panel block" href="{% if l.can_open %}/lesson/{{l.id}}{% else %}/course/{{l.cid}}#{{l.id}}{% endif %}"><span translate="no">{{ l.course }} · {{ l.title }}</span>{% if l.lab %} · PyJudge · <span translate="no">{{problems[l.lab[5:]].title if l.lab.startswith('code:') and l.lab[5:] in problems else l.lab}}</span>{% endif %}</a>{% endfor %}{% endif %}
+{% if exercises %}<h2>PyJudge</h2><div class="cards">{% for p in exercises %}<a class="panel" href="/code/{{p.slug}}">{{p.title}} · {{t(p.level)}}</a>{% endfor %}</div>{% endif %}
 {% if q %}<div class="row">{% for k,label in study_tabs.items() if q|lower in study_terms[k] or q|lower in t(label)|lower or q|lower in 'studymate' %}<a href="/study/{{k}}">StudyMate · {{t(label)}}</a>{% endfor %}</div>{% endif %}
 {% endblock %}

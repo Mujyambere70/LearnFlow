@@ -1,0 +1,7 @@
+{% extends 'code/hub.html' %}
+{% block tool %}
+<h2>{{t('Leaderboard')}}</h2>
+<p>{{t('Daily bonuses: 5 XP for a perfect quiz and 5 XP for typing at 90% accuracy.')}}</p>
+{% for r in rows %}<article class="panel between"><strong translate="no">{{loop.index}}. {{r.name}}</strong><div class="row">
+<span>{{t('Solved')}} · {{r.solved}}</span><span>{{t('Streak days')}} · {{r.streak}}</span><span>StudyMate · {{r.study}} XP</span><b class="badge">{{r.xp}} XP</b></div></article>{% else %}<p>{{t('No records')}}</p>{% endfor %}
+{% endblock %}

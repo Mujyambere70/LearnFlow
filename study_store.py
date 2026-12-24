@@ -499,6 +499,7 @@ class StudyMixin:
                     (json.dumps(result), now(), uid, aid),
                 ).rowcount:
                     raise Invalid()
+                self.study_reward(t, uid, mode, result)
                 return aid
             return dict(
                 id=aid,

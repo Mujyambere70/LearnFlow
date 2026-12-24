@@ -12,7 +12,7 @@
 {{area('notes','Notes (Markdown)',l.notes)}}{{input('url','YouTube or Vimeo URL',l.video,'url',false)}}
 {{input('video','Video (MP4)',type='file',required=false)}}{{input('attachment','Attachment (PDF, PNG, JPEG)',type='file',required=false)}}
 {{input('question','Quiz question',l.question,required=false)}}{{input('answer','Correct answer',l.answer,required=false)}}
-{{input('lab','Python lab (coming soon)',l.lab,required=false)}}{{submit('Save lesson')}}</form></details>
+<label>{{t('Graded Python lab')}}<select name="lab"><option value="">{{t('None')}}</option>{% if l.lab and not l.lab.startswith('code:') %}<option selected translate="no">{{l.lab}}</option>{% endif %}{% for k,p in problems.items() %}<option value="code:{{k}}" {% if l.lab=='code:'+k %}selected{% endif %}>{{p.title}}</option>{% endfor %}</select></label><small>{{t('Client-reported practice')}}</small>{{submit('Save lesson')}}</form></details>
 {% endmacro %}
 {% block body %}
 <h1>{{t('Builder')}}</h1><div class="columns"><aside><a class="btn" href="/builder">{{t('New course')}}</a>{% for o in owned %}<a class="panel block" href="/builder/{{o.id}}"><strong translate="no">{{o.title}}</strong><br>{{t(o.state)}}</a>{% endfor %}</aside>

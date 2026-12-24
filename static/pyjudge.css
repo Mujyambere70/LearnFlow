@@ -1,0 +1,20 @@
+.judge h1{font-size:clamp(2rem,4vw,3rem);margin:0}
+.judge h1 em,.exercise h2{color:var(--green)}
+.judge .filters{align-items:end;margin:24px 0}
+.filters label{flex:1 1 190px;margin:0}
+.exercise{display:block;color:var(--ink);text-decoration:none;margin:0}
+.exercise:hover{border-color:var(--green)}
+.exercise h2{font-size:1.28rem;margin:18px 0 6px}
+.exercise p{font-weight:400;margin:0}
+.workspace{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;align-items:start}
+.judge pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;background:var(--hero);padding:12px;border-radius:12px}
+.judge .editor{display:grid;grid-template-columns:3.6em minmax(0,1fr);background:#102329;color:#f2fffc;border-radius:12px;overflow:hidden;margin:12px 0}
+.judge #source,.judge #lines{margin:0;padding:16px 10px;border:none;border-radius:0;font:15px/1.65 ui-monospace,monospace;white-space:pre;height:320px;tab-size:4}
+.judge #lines{color:#aac9c1;background:#183338;text-align:right;overflow:hidden}
+.judge #source{resize:none;color:inherit;background:transparent;overflow:auto;min-width:0;width:100%}
+.judge #source:focus{outline:2px solid #ffca76;outline-offset:-3px}
+.judge .actions{margin:16px 0;gap:8px}
+.judge button:disabled{opacity:.7}
+.judge #console{min-height:84px;background:#102329;color:#e3fff6}
+.judge #feedback{white-space:pre-line}
+@media(max-width:800px){.workspace{grid-template-columns:minmax(0,1fr);gap:0}.judge .actions button{flex:1 1 auto;padding:10px}.judge #source{font-size:16px}}

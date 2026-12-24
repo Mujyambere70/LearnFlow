@@ -61,8 +61,30 @@ test_trivia_timeout (test_phase2.PhaseTwo.test_trivia_timeout) ... ok
 test_typing_practice (test_phase2.PhaseTwo.test_typing_practice) ... ok
 test_typing_preserves_added_spaces (test_phase2.PhaseTwo.test_typing_preserves_added_spaces) ... ok
 test_vocabulary_keys_and_synonyms (test_phase2.PhaseTwo.test_vocabulary_keys_and_synonyms) ... ok
+test_catalog (test_phase3.Analysis.test_catalog) ... ok
+test_feedback (test_phase3.Analysis.test_feedback) ... ok
+test_invalid_source (test_phase3.Analysis.test_invalid_source) ... ok
+test_renaming_and_comments (test_phase3.Analysis.test_renaming_and_comments) ... ok
+test_static_only (test_phase3.Analysis.test_static_only) ... ok
+test_access_and_headers (test_phase3.Judge.test_access_and_headers) ... ok
+test_builder_lab_binding (test_phase3.Judge.test_builder_lab_binding) ... ok
+test_concurrent_award (test_phase3.Judge.test_concurrent_award) ... ok
+test_cross_student_ticket (test_phase3.Judge.test_cross_student_ticket) ... ok
+test_csrf (test_phase3.Judge.test_csrf) ... ok
+test_failed_result (test_phase3.Judge.test_failed_result) ... ok
+test_grades_are_limited_to_enrolled_students (test_phase3.Judge.test_grades_are_limited_to_enrolled_students) ... ok
+test_judge_translations (test_phase3.Judge.test_judge_translations) ... ok
+test_lab_requires_solution_and_quiz (test_phase3.Judge.test_lab_requires_solution_and_quiz) ... ok
+test_matches_are_scoped (test_phase3.Judge.test_matches_are_scoped) ... ok
+test_progressive_hints (test_phase3.Judge.test_progressive_hints) ... ok
+test_rate_limit (test_phase3.Judge.test_rate_limit) ... ok
+test_replay_and_award (test_phase3.Judge.test_replay_and_award) ... ok
+test_stale_ticket (test_phase3.Judge.test_stale_ticket) ... ok
+test_study_bonus_and_streak (test_phase3.Judge.test_study_bonus_and_streak) ... ok
+test_user_binding (test_phase3.Judge.test_user_binding) ... ok
+test_wrong_report (test_phase3.Judge.test_wrong_report) ... ok
 
 ----------------------------------------------------------------------
-Ran 63 tests in 139.550s
+Ran 85 tests in 172.220s
 
 OK

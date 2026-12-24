@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block head %}<link rel="stylesheet" href="/static/pyjudge.css">{% endblock %}
+{% block title %}PyJudge{% endblock %}
+{% block body %}
+<div class="judge">
+<div class="between"><h1>Py<em>Judge</em></h1>
+<nav class="row" aria-label="PyJudge"><a href="/code">{{t('Problems')}}</a><a href="/code/leaderboard">{{t('Leaderboard')}}</a>
+{% if balance is defined and user.role=='student' %}<span class="badge"><span id="balance">{{balance}}</span> XP</span>{% endif %}</nav></div>
+<p>{{t('Client-reported practice')}}</p>
+{% block tool %}{% endblock %}</div>
+{% endblock %}

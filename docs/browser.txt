@@ -1,9 +1,15 @@
-Cumulative browser checks by role, followed by error count
+Cumulative page checks by role and error count
 guest 72 0
-student 228 0
-instructor 252 0
-admin 276 0
-Language and science
-Университет и наука 8 requests during OCR
-Saved note, simulated local dictation and Russian typing passed
-Simulated pack install and local voice selection passed
+student 276 0
+instructor 324 0
+admin 360 0
+60 English axe checks at 1200px and 390px. No violations detected.
+Pyodide browser run, 24 exercises, 99 reference cases passed.
+Mobile review and hint passed
+4 / 4 · 89 ms
+1 / 4 · 130 ms
+Stopped after five seconds
+4 / 4 · 98 ms
+4 / 4 · 56 ms
+4 / 4 · 127 ms
+Isolation probe blocked. Runtime origin is opaque.

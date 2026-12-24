@@ -67,3 +67,26 @@ def compare(draft, sources):
         parts,
         round(100 * (1 - len(hits) / len(words)), 1),
     )
+
+
+def code_vectors(source):
+    """Use identifier-independent tokens alongside syntax node sequences."""
+    import io
+    import keyword
+    import tokenize
+
+    tokens = []
+    for item in tokenize.generate_tokens(io.StringIO(source).readline):
+        if item.type in (tokenize.COMMENT, tokenize.NL, tokenize.ENDMARKER):
+            continue
+        if item.type == tokenize.NAME and not keyword.iskeyword(item.string):
+            tokens.append("NAME")
+        elif item.type in (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT):
+            tokens.append(tokenize.tok_name[item.type])
+        else:
+            tokens.append(item.string)
+    return vector(source, code=True, n=3), Counter(grams(tokens, 4))
+
+
+def code_similarity(left, right):
+    return sum(cosine(a, b) for a, b in zip(left, right)) / 2

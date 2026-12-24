@@ -10,7 +10,13 @@ def setup(app, s, require):
     def home():
         q = request.args.get("q", "").strip()[:100]
         courses, hits = s.catalog(g.user, q)
-        return render_template("public/home.html", courses=courses, hits=hits, q=q)
+        return render_template(
+            "public/home.html",
+            courses=courses,
+            hits=hits,
+            q=q,
+            exercises=s.code_library(q) if q else [],
+        )
 
     @app.route("/builder", methods=["GET", "POST"])
     @app.route("/builder/<cid>", methods=["GET", "POST"])

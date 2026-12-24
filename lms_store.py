@@ -218,6 +218,12 @@ class LmsMixin:
                     )
                     if bool(question) != bool(answer):
                         raise Invalid()
+                    lab = field(data, "lab", 200, True)
+                    if lab.startswith("code:"):
+                        from problems import PROBLEMS
+
+                        if lab[5:] not in PROBLEMS:
+                            raise Invalid()
                     values = (
                         title,
                         number(data.get("pos")),
@@ -225,7 +231,7 @@ class LmsMixin:
                         video,
                         question,
                         answer,
-                        field(data, "lab", 200, True),
+                        lab,
                     )
                     lid = data.get("id") or key()
                     if data.get("id"):
@@ -348,6 +354,7 @@ class LmsMixin:
                         or c["state"] != "published"
                     ):
                         raise PermissionError()
+                    self.require_lab(t, uid, l["lab"])
                     if l["question"] and not hmac.compare_digest(
                         l["answer"].casefold().encode(),
                         data.get("answer", "").strip().casefold().encode(),
@@ -370,6 +377,13 @@ class LmsMixin:
                 return cid
             return dict(
                 l=l,
+                lab_passed=l["lab"].startswith("code:")
+                and bool(
+                    t.one(
+                        "SELECT 1 FROM rewards WHERE uid=? AND event=?",
+                        (uid, "solve:" + l["lab"][5:]),
+                    )
+                ),
                 c=c,
                 enrolled=enrolled,
                 media=[

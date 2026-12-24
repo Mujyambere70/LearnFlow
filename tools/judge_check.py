@@ -1,0 +1,78 @@
+"""Integration with real Chromium, including worker isolation under production CSP."""
+
+import os
+import secrets
+import sys
+import tempfile
+import threading
+import logging
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from werkzeug.serving import make_server
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import create_app
+
+
+def main(folder):
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    app = create_app(
+        dict(DATABASE_URL=folder + "/qa.db", SECRET_KEY=secrets.token_hex(32))
+    )
+    pwd = secrets.token_urlsafe(16)
+    app.store.register(dict(email="code@example.org", name="QA", password=pwd))
+    leaks = []
+
+    @app.get("/isolation-check")
+    def probe():
+        leaks.append(True)
+        return "unexpected", 200, {"Access-Control-Allow-Origin": "*"}
+
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    base = "http://127.0.0.1:" + str(server.server_port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+        p = browser.new_page()
+        p.on("pageerror", lambda e: print(str(e)[:250]))
+        traffic = []
+        p.context.on("request", lambda req: traffic.append(req.url))
+        p.goto(base + "/login")
+        p.fill("[name=email]", "code@example.org")
+        p.fill("[name=password]", pwd)
+        with p.expect_navigation():
+            p.click("main button")
+        p.goto(base + "/code/howler")
+
+        def run(body, button="run"):
+            p.fill("#source", "def solve(text):\n    " + body)
+            p.click("#" + button)
+            p.wait_for_selector("#run:enabled", timeout=60000)
+            output = p.inner_text("#console")
+            print(output[:120], flush=True)
+            return output
+
+        assert "4 / 4" in run("return text.upper()", "send")
+        assert p.inner_text("#balance") == "16"
+        assert "Failed" in run("return text")
+        assert "Stopped after five seconds" in run("while True: pass")
+        assert "4 / 4" in run("return text.upper()")
+        assert "4 / 4" in run(
+            "import js\n    if js.location.origin != 'null': return 'not isolated'\n    "
+            f"try:\n        r=js.XMLHttpRequest.new()\n        r.open('GET','{base}/isolation-check',False)\n        r.send()\n        return 'unexpected access'\n    "
+            "except Exception: pass\n    return text.upper()"
+        )
+        p.goto(base + "/code/median")
+        assert "4 / 4" in run(
+            "from statistics import median\n    return float(median(text))"
+        )
+        assert not leaks
+        print("Isolation probe blocked. Runtime origin is opaque.")
+        assert all(url.startswith((base + "/", "blob:")) for url in traffic), traffic
+        browser.close()
+    server.shutdown()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        main(folder)

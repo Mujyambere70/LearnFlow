@@ -9,7 +9,7 @@
 {% if l.video %}<a href="{{l.video}}" rel="noopener noreferrer">{{t('Watch video')}}</a>{% endif %}
 <div class="notes" translate="no">{{l.notes|notes|safe}}</div>
 {% if 'attachment' in media %}<a href="/lesson/{{l.id}}/attachment">{{t('Download attachment')}}</a>{% endif %}
-{% if l.lab %}<p>{{t('Python lab (coming soon)')}} · <span translate="no">{{l.lab}}</span></p>{% endif %}
+{% if l.lab %}<p>{% if l.lab.startswith('code:') and l.lab[5:] in problems %}<a href="/code/{{l.lab[5:]}}">{{t('Graded Python lab')}} · {{problems[l.lab[5:]].title}}</a> · {% if lab_passed %}✓ {{t('Solved')}}{% else %}{{t('Pass all tests before completing this lesson.')}}{% endif %} {{t('Client-reported practice')}}{% else %}<a href="/code">PyJudge · <span translate="no">{{l.lab}}</span></a>{% endif %}</p>{% endif %}
 {% if enrolled %}<form method="post">{{action('finish')}}{% if l.question %}<label><span translate="no">{{l.question}}</span><input name="answer" required></label>{% endif %}{{submit('Complete lesson')}}</form>{% endif %}</article>
 <div><h2>{{t('Discussion')}}</h2>{{post()}}
 {% for p in posts if not p.parent %}<section class="panel"><strong translate="no">{{p.name}}</strong><p translate="no">{{p.body}}</p>

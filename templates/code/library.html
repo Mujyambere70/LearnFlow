@@ -1,0 +1,9 @@
+{% extends 'code/hub.html' %}
+{% block tool %}
+<form class="row filters"><label>{{t('Search')}}<input type="search" name="q" value="{{q}}"></label>
+<label>{{t('Difficulty')}}<select name="level"><option value="">{{t('All levels')}}</option>{% for l in levels %}<option {% if l==level %}selected{% endif %} value="{{l}}">{{t(l)}}</option>{% endfor %}</select></label>{{submit('Search')}}</form>
+<div class="cards">{% for p in items %}
+<a class="panel exercise" href="/code/{{p.slug}}"><div class="between"><span class="badge">{{t(p.level)}}</span><small>{% if 'solve:'+p.slug in events %}✓ {{t('Solved')}}{% else %}+{{p.xp}} XP{% endif %}</small></div>
+<h2 lang="en">{{p.title}}</h2><p lang="en">{{p.task}}</p></a>
+{% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
+{% endblock %}

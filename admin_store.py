@@ -3,7 +3,7 @@ import io
 import json
 import re
 from cryptography.fernet import InvalidToken
-from db import Missing, TABLES, Invalid, BASE_TABLES, STUDY_TABLES
+from db import Missing, TABLES, Invalid, BASE_TABLES, STUDY_TABLES, JUDGE_TABLES
 from core_store import field, ROLES
 from lms_store import upload
 from i18n import LANGS
@@ -44,7 +44,15 @@ class AdminMixin:
                         "ease",
                     }:
                         row[col] = "[private]"
-                for k in ("password", "otp", "content", "logo", "subject", "answer"):
+                for k in (
+                    "password",
+                    "otp",
+                    "content",
+                    "logo",
+                    "subject",
+                    "answer",
+                    "source",
+                ):
                     if k in row:
                         row[k] = "[private]"
             if export:
@@ -128,6 +136,8 @@ class AdminMixin:
             data = json.loads(self.fernet.decrypt(json.loads(blob)["encrypted"]))
             if set(data) == set(BASE_TABLES):
                 data.update({name: [] for name in STUDY_TABLES})
+            if set(data) == set(BASE_TABLES + STUDY_TABLES):
+                data.update({name: [] for name in JUDGE_TABLES})
             if set(data) != set(TABLES) or not any(
                 r["id"] == actor and r["role"] == "admin" and r["active"]
                 for r in data["users"]

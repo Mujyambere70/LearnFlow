@@ -54,6 +54,15 @@ CREATE TABLE IF NOT EXISTS attempts (
 CREATE TABLE IF NOT EXISTS semesters (
  id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, title TEXT NOT NULL,
  scale TEXT NOT NULL, grades TEXT NOT NULL, created BIGINT NOT NULL, UNIQUE(uid,title,scale));
+CREATE TABLE IF NOT EXISTS code_submissions (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, problem TEXT NOT NULL, source TEXT NOT NULL,
+ passed INTEGER NOT NULL, total INTEGER NOT NULL, elapsed INTEGER NOT NULL, created BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS code_author ON code_submissions(uid,problem,created);
+CREATE INDEX IF NOT EXISTS code_problems ON code_submissions(problem,created);
+CREATE TABLE IF NOT EXISTS rewards (
+ uid TEXT NOT NULL REFERENCES users, event TEXT NOT NULL, xp INTEGER NOT NULL,
+ day INTEGER NOT NULL, PRIMARY KEY(uid,event));
+CREATE INDEX IF NOT EXISTS rewards_day ON rewards(day,uid);
 CREATE INDEX IF NOT EXISTS notes_owner ON notes(uid,updated);
 CREATE INDEX IF NOT EXISTS essays_owner ON essays(uid,created);
 CREATE INDEX IF NOT EXISTS attempts_owner ON attempts(uid,started);
@@ -79,7 +88,8 @@ def now():
 STUDY_TABLES = (
     "decks cards study_reviews notes essays questions attempts semesters".split()
 )
-TABLES = BASE_TABLES + STUDY_TABLES
+JUDGE_TABLES = ["code_submissions", "rewards"]
+TABLES = BASE_TABLES + STUDY_TABLES + JUDGE_TABLES
 
 
 class Missing(Exception):

@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><title>PyJudge</title>
+<script nonce="{{csp_nonce}}">
+// The iframe has no same-origin privilege. Keep the clock outside student code.
+window.addEventListener('message', event => {
+    if (event.source !== parent || !event.ports[0]) return;
+    const port = event.ports[0];
+    const {scripts, payload} = event.data;
+    const url = URL.createObjectURL(new Blob(scripts,{type:'text/javascript'}));
+    const worker = new Worker(url);
+    let timer, running = false;
+    function finish(message) {
+        clearTimeout(timer);
+        worker.terminate();
+        URL.revokeObjectURL(url);
+        port.postMessage(message);
+        port.close();
+    }
+    timer = setTimeout(()=>finish({type:'error',message:'Pyodide'}),30000);
+    worker.onerror = e => finish({type:'error',message:e.message});
+    worker.onmessage = ({data}) => {
+        if (!running && data.type === 'ready') {
+            running = true;
+            clearTimeout(timer);
+            timer = setTimeout(()=>finish({type:'timeout'}),5000);
+            port.postMessage(data);
+        } else if (data.type === 'done' || data.type === 'error') finish(data);
+    };
+    worker.postMessage(payload);
+},{once:true});
+</script></html>

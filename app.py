@@ -8,6 +8,7 @@ from flask import Flask, render_template, request, redirect, g, session, abort
 from markdown_it import MarkdownIt
 from werkzeug.exceptions import HTTPException
 import pyotp
+import judge_views
 import study_views
 import admin_views, lms_views, sso, world, demo_data
 from store import Store
@@ -85,6 +86,8 @@ def create_app(config=None):
             request.max_content_length = (
                 int(os.getenv("RESTORE_LIMIT_MB", "128")) * 1024**2
             )
+        if request.endpoint in ("analyze", "submit_code"):
+            request.max_content_length = 64000
         g.site = s.settings()
         languages = g.site["languages"].split(",")
         g.lang = session.get("lang")
@@ -97,7 +100,12 @@ def create_app(config=None):
             and request.endpoint != "callback"
         ):
             if not hmac.compare_digest(
-                request.form.get("csrf", "").encode(), g.csrf.encode()
+                (
+                    request.headers.get("X-CSRF-Token", "")
+                    if request.is_json
+                    else request.form.get("csrf", "")
+                ).encode(),
+                g.csrf.encode(),
             ):
                 abort(400)
         if not app.testing or app.config.get("TEST_LIMITS"):
@@ -121,7 +129,7 @@ def create_app(config=None):
         forms = "'self'"
         if request.endpoint == "start":
             forms += " https://accounts.google.com https://login.microsoftonline.com https://appleid.apple.com https://github.com https://oauth.yandex.com https://www.facebook.com"
-        # WebAssembly runs only in dedicated, same-origin OCR workers.
+        # The OCR worker and the isolated PyJudge frame use separate WASM policies.
         notebook = request.path == "/study/notes"
         worker = request.path in (
             "/static/vendor/lecture_worker.js",
@@ -140,6 +148,10 @@ def create_app(config=None):
                 ),
             }
         )
+        if request.endpoint == "runtime":
+            r.headers["Content-Security-Policy"] = (
+                f"default-src 'none'; script-src 'nonce-{nonce}' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts"
+            )
         if request.endpoint != "static":
             r.headers["Cache-Control"] = "no-store"
         return r
@@ -225,7 +237,7 @@ def create_app(config=None):
     def health():
         with s.tx() as t:
             t.one("SELECT 1 AS healthy")
-        return {"ok": True, "version": "1.1"}
+        return {"ok": True, "version": "1.2"}
 
     @app.cli.command("seed")
     def seed():
@@ -248,6 +260,7 @@ def create_app(config=None):
             "admin",
         )
 
+    judge_views.setup(app, s, require)
     study_views.setup(app, s, require)
     lms_views.setup(app, s, require)
     admin_views.setup(app, s, require)

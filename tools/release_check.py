@@ -86,9 +86,18 @@ def main(folder):
                 "/study/notes?note=" + note,
                 "/study/writing?note=" + note,
                 "/study/practice?attempt=" + attempt,
+                "/code",
+                "/code/leaderboard",
+                "/code/howler",
+                "/code/grid",
             ],
-            "instructor": ["/builder", "/builder/" + cid],
-            "admin": ["/admin", "/admin?table=users"],
+            "instructor": [
+                "/builder",
+                "/builder/" + cid,
+                "/code/review/howler",
+                "/code/hello",
+            ],
+            "admin": ["/admin", "/admin?table=users", "/code/review/hello"],
         }.items():
             ctx = b.new_context(bypass_csp=True)
             p = ctx.new_page()

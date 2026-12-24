@@ -1,4 +1,4 @@
-# LearnFlow 1.1 · StudyMate (Phase 2)
+# LearnFlow 1.2 · PyJudge (Phase 3)
 
 Jean Michel Mujyambere
 
@@ -35,9 +35,22 @@ unset DEMO_PASSWORD
 | instructor@learnflow.demo | Open Builder, save a new course, add a module and lesson, and submit for approval. |
 | admin@learnflow.demo | Open Admin, preview the pending course, approve it and inspect the audit log. |
 
-Visitors can browse published courses, search lesson titles and verify certificates. Search for PyJudge to find lessons with coding lab placeholders. Search opens a lesson directly for enrolled students, its instructor and admins. Other visitors see the course outline. Resume lesson opens the first unfinished lesson in module order. Ctrl+K or Cmd+K opens search. Signed-in users can open StudyMate from search or the main menu. PyJudge is planned for Phase 3. LearnFlow includes Python lab labels and a shared text and AST similarity engine. It does not execute student code.
+Visitors can browse published courses, search lesson titles and verify certificates. Search for PyJudge to find lessons with Python exercises and linked lessons. Search opens a lesson directly for enrolled students, its instructor and admins. Other visitors see the course outline. Resume lesson opens the first unfinished lesson in module order. Ctrl+K or Cmd+K opens search. Signed-in users can open StudyMate from search or the main menu. Open PyJudge from the same menu or press Ctrl+K to find a problem.
 
 ![LearnFlow catalog](docs/catalog.png)
+
+## PyJudge
+
+Open `/code` to search 24 exercises, eight per difficulty. I wrote these as small functions inspired by Ken Youens-Clark's [Tiny Python Projects](https://github.com/kyclark/tiny_python_projects). The exercise text and hints are in English. Navigation and feedback use the six interface languages. Each exercise accepts one argument through `solve` and expects a return value of the specified type. Two examples appear up front. All test inputs and expected values are visible to the browser.
+
+- Review code sends the source to Flask for a read-only AST check. The complexity estimate starts at one and counts branches and Boolean choices. Naming, unused variable and nesting checks are suggestions. They can miss scope-specific cases.
+- Run tests creates a disposable worker inside an opaque sandbox. Pyodide 0.27.7 loads from local assets. After startup, a separate timer terminates the worker after five seconds. Network access is blocked in the frame and worker. Browser memory use is still limited by the device.
+- Submit runs the suite and sends a signed review ticket, source, duration and a pass flag for each case. The server checks the account, problem, revision, source digest, expiry and replay. It never runs the source. A modified browser can forge results. Use the grades for practice only.
+- Each student starts with 6 XP. A hint costs 2 XP once. The first complete solve earns 10, 20 or 30 XP. A perfect quiz and typing at 90% accuracy or better earn 5 XP each once per UTC day. The leaderboard ranks active learners by solved problems, current streak and balance. It shows display names.
+- In Builder, choose a graded Python lab when editing a lesson and submit the course for approval. Students need a recorded solve and any existing quiz answer before completing the lesson. Previous free-text lab labels remain optional. Solving an exercise once counts for all lessons that link it.
+- Instructors can open Review matches on a problem to see grades for their enrolled learners. Admins can review across the site. PyJudge checks up to 100 recent qualifying successful submissions per problem. It compares normalized syntax and token sequences, ignoring comments and identifier names. Matches above 85% need human review, especially for short tasks with few possible solutions. Stored submissions are included in encrypted backups. CSV and database previews mask source.
+
+[Problem library](docs/pyjudge.png) · [Mobile workspace](docs/pyjudge-mobile.png)
 
 ## StudyMate
 
@@ -70,6 +83,8 @@ Photos and microphone audio stay on the device. OCR assets load from this app on
 | lms_store.py, lms_views.py | Course authoring and approval state, access, quiz checks, Q&A and progress |
 | admin_store.py, admin_views.py | Settings, moderation, redacted table downloads, activity records and encrypted snapshots |
 | certificates.py, world.py, i18n.py | PDF generation, verification QR, localized dates and progress, six language catalogs |
+| judge_store.py, judge_views.py, problems.py | Exercises, course gates, reported scores, XP, hints and leaderboards |
+| code_reviewer.py | Static review of Python syntax without execution |
 | similarity.py | Shared cosine comparison of word sequences or Python AST node sequences |
 
 A course returns to draft when edited, even after publication. An instructor must submit it again. Existing certificates retain the original learner name, course title and issue date. The public verification page exposes these details to anyone with the random code. Keep certificates private when needed.
@@ -106,7 +121,7 @@ python -m unittest discover -s tests -v
 TEST_DATABASE_URL='postgresql://localhost/learnflow_test' python -m unittest discover -s tests -v
 ```
 
-The suite includes 31 platform tests and 32 StudyMate tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation, language pack installation, voice selection and Russian typing.
+The suite includes 31 platform tests, 32 StudyMate tests and 22 PyJudge tests. Run the OCR check with Chromium and DejaVu Sans installed. It checks a generated bilingual page, local asset requests, saved text, simulated local dictation, language pack installation, voice selection and Russian typing.
 
 Use a disposable PostgreSQL database with permission to create schemas and a direct connection. Each test creates and removes its own schema. The suite checks both successful and rejected workflows, including concurrent completions, foreign course edits, expired sessions, untrusted uploads, wrong quiz answers and invalid backup files.
 
@@ -117,21 +132,22 @@ python -m pip install playwright pyflakes bandit
 python -m playwright install chromium
 npm install --prefix .venv/qa axe-core@4.10.2
 python tools/ocr_check.py
+python tools/judge_check.py
 python tools/release_check.py .venv/qa/node_modules/axe-core/axe.min.js
 python -m pyflakes *.py tests/*.py tools/*.py
 python -m bandit -q *.py
 ```
 
-The browser script checks 23 role-specific views across six languages in light mode at 1200 by 1130 and dark mode at 390 by 844. It runs axe on the English pages in both configurations. Automated checks cannot establish full WCAG compliance. Admin SQL uses a fixed table allowlist. Two Bandit B608 exceptions mark the allowlisted table names for read and restore.
+The browser script checks 30 role-specific views across six languages in light mode at 1200 by 1130 and dark mode at 390 by 844. It runs axe on the English pages in both configurations. Automated checks cannot establish full WCAG compliance. Admin SQL uses a fixed table allowlist. Two Bandit B608 exceptions mark the allowlisted table names for read and restore.
 
 ## Deployment preparation
 
-The Dockerfile starts two Gunicorn workers under an unprivileged user. The Fly configuration forces HTTPS and checks /healthz. Provision the app name and a Neon database before deployment. Configure DATABASE_URL with TLS, SECRET_KEY, and optional provider secrets in Fly secrets. The Fly configuration sets PUBLIC_URL to https://michel-learnflow.fly.dev. Use `flyctl deploy` from this folder, then run `flyctl ssh console -C 'python -m flask --app app create-admin'` for initial setup. Confirm that /healthz returns version 1.1. No production credentials are included.
+The Dockerfile starts two Gunicorn workers under an unprivileged user. The Fly configuration forces HTTPS and checks /healthz. Provision the app name and a Neon database before deployment. Configure DATABASE_URL with TLS, SECRET_KEY, and optional provider secrets in Fly secrets. The Fly configuration sets PUBLIC_URL to https://michel-learnflow.fly.dev. Use `flyctl deploy` from this folder, then run `flyctl ssh console -C 'python -m flask --app app create-admin'` for initial setup. Confirm that /healthz returns version 1.2. No production credentials are included.
 
 ### Container and release checks
 
 ```sh
-docker build -t learnflow:1.1 .
+docker build -t learnflow:1.2 .
 bash tools/container_check.sh
 ```
 
