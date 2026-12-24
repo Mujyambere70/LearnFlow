@@ -1,0 +1,63 @@
+name: LearnFlow release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_test_only
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt pyflakes bandit playwright
+      - run: python -m pyflakes *.py tests/*.py tools/*.py && python -m bandit -q *.py
+      - name: SQLite
+        run: python -m unittest discover -s tests -v
+      - name: PostgreSQL
+        run: python -m unittest discover -s tests -v
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:local_test_only@127.0.0.1/postgres
+      - name: Browser, accessibility and OCR
+        run: |
+          python -m playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts axe-core@4.10.3
+          python tools/release_check.py "$RUNNER_TEMP/qa/node_modules/axe-core/axe.min.js"
+          python tools/ocr_check.py
+      - name: Build and verify container
+        run: |
+          docker build -t learnflow:ci .
+          bash tools/container_check.sh learnflow:ci
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.FLY_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: learnflow-production
+    environment: production
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa
+      - run: flyctl deploy --remote-only --app michel-learnflow
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - name: Check public version
+        run: |
+          curl -fsS --retry 5 --retry-all-errors https://michel-learnflow.fly.dev/healthz | python -c "import json,sys; assert json.load(sys.stdin)=={'ok':True,'version':'1.1'}"
+          curl -fsS --retry 3 https://michel-learnflow.fly.dev/login >/dev/null
