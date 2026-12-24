@@ -43,8 +43,23 @@
         const data = current() && parse(snapshot);
         return data && data.uid === user ? data : null;
     }
-    let generation=0, busy;
-    function forget() {generation++;clear();}
+    let generation=0, busy, retryTimer, delay=2000;
+    // Some browsers keep onLine true through a network outage and never
+    // emit an online event. Retry only while this account has queued work.
+    function scheduleRetry() {
+        if (retryTimer || !keys().length) return;
+        retryTimer=setTimeout(()=>{
+            retryTimer=null;
+            reconnect();
+        },delay);
+        delay=Math.min(delay*2,65000);
+    }
+    function forget() {
+        generation++;
+        clearTimeout(retryTimer);
+        retryTimer=null;
+        clear();
+    }
     document.addEventListener('submit', event => {
         if (event.target.getAttribute('action')==='/logout') forget();
     });
@@ -69,9 +84,10 @@
         const op=crypto.randomUUID().replaceAll('-','');
         const id=item.kind==='code' ? op : item.kind+':'+item.id;
         localStorage.setItem(pending+id, JSON.stringify({...item,uid:user,op}));
+        scheduleRetry();
     }
     async function drain() {
-        if (!read() || !navigator.onLine) return;
+        if (!read()) return;
         const session=await api('/session');
         if (!current() || session.uid!==user) { if(current()) forget(); return; }
         for (const k of keys()) {
@@ -82,13 +98,27 @@
                     'Content-Type':'application/json','X-CSRF-Token':session.csrf}});
                 if (body===localStorage.getItem(k)) localStorage.removeItem(k);
             } catch (error) {
-                if (!read() || error.message==='429') break;
+                if (error.message==='429') {
+                    clearTimeout(retryTimer);
+                    retryTimer=null;
+                    delay=65000;
+                    break;
+                }
+                if (!read()) break;
             }
         }
         if (read()) await refresh();
     }
     function sync() {
-        if (!busy) busy=drain().finally(()=>{busy=null;});
+        if (!busy) busy=drain().finally(()=>{
+            busy=null;
+            if (keys().length) scheduleRetry();
+            else {
+                clearTimeout(retryTimer);
+                retryTimer=null;
+                delay=2000;
+            }
+        });
         return busy;
     }
     window.flowCache={read,refresh,clear:forget,add,sync,keys,
@@ -99,6 +129,6 @@
         if (keys().length) sync().then(()=>window.dispatchEvent(new Event('flow-sync'))).catch(()=>{});
     }
     window.addEventListener('online',()=>{reconnect();setTimeout(reconnect,1500);});
-    setInterval(reconnect,65000);
+    scheduleRetry();
     if (pageUser) reconnect();
 })();

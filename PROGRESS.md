@@ -73,3 +73,16 @@ GitHub received the original release as cf2f991. The older access notes above de
 - [x] Repeated both unittest discovery commands above. SQLite passed 169 tests in 84.112 seconds and PostgreSQL passed 169 in 138.100 seconds. Both exited 0.
 - [x] Pyflakes and application Bandit exited 0. Existing Bandit suppression warnings remain. Ran bash syntax checks and exercised hook routing with a temporary local repository. Simulated missing Fly secrets, failed CI, stale releases, missing deployment credentials and revision mismatch. These checks used test doubles.
 - [ ] Authenticate Git locally in each development clone, review production capacity, backup and secrets, and activate the production environment. The Fly connection available during preparation lacked app access. Live deployment and worker operation remain unverified.
+
+### Offline reconnect regression
+
+GitHub Actions run 51656847736 failed in tools/offline_check.py before the Docker check. Reproduced on Chromium 152 with three pending operations even though the session endpoint was reachable. Chromium 131 passed the original test. Added account-scoped retry delays from 2 to 65 seconds and refreshed the public service-worker cache. Both browsers passed the original check after the fix. The regression test now blocks the online event and still requires all three operations to sync within 15 seconds.
+
+```sh
+CHROMIUM=/tmp/chromium python tools/offline_check.py ../.qa/node_modules/axe-core/axe.min.js
+CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/offline_check.py ../.qa/node_modules/axe-core/axe.min.js
+```
+
+The second local path contains Chromium 152. The Playwright 151 download was unavailable locally. GitHub Actions uses its own Playwright browser.
+
+Both commands exited 0 with the missing-event regression enabled. The original 15-second deadline and database assertions are unchanged.

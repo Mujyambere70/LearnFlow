@@ -70,6 +70,10 @@ def main(folder):
             print("Activated offline workspace passed axe at 390px in dark mode.")
         page.reload()
         assert page.evaluate("flowCache.keys().length") == 3
+        # A browser can miss the online event. The pending queue must
+        # recover on its own, even when the signal never reaches the app.
+        page.evaluate("""window.addEventListener('online',
+            event => event.stopImmediatePropagation(), {capture:true})""")
         ctx.set_offline(False)
         # Chromium may automatically reload the original URL after reconnect.
         deadline = time.monotonic() + 15
