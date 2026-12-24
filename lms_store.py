@@ -51,11 +51,27 @@ def upload(file, kind):
 
 
 class LmsMixin:
+    @staticmethod
+    def can_manage_course(user, owner):
+        return bool(
+            user
+            and (
+                user["role"] == "admin"
+                or (user["role"] == "instructor" and user["id"] == owner)
+            )
+        )
+
     def catalog(self, u=None, q="", mine=False):
         uid = u["id"] if u else ""
         with self.tx() as t:
             rows = t.all(
                 """SELECT c.*,u.name, e.started,r.rating,r.reviews,
+   CASE WHEN e.uid IS NOT NULL THEN (
+       SELECT next_l.id FROM modules next_m JOIN lessons next_l ON next_l.mid=next_m.id
+       WHERE next_m.cid=c.id AND NOT EXISTS (
+           SELECT 1 FROM completions finished WHERE finished.uid=e.uid AND finished.lid=next_l.id
+       ) ORDER BY next_m.pos,next_m.id,next_l.pos,next_l.id LIMIT 1
+   ) END AS resume_id,
    COALESCE(p.total,0) total,COALESCE(p.done,0) done FROM courses c JOIN users u ON u.id=c.owner
    LEFT JOIN enrollments e ON c.id=e.cid AND e.uid=?
    LEFT JOIN (SELECT cid,AVG(rating) rating,COUNT(*) reviews FROM reviews GROUP BY cid) r ON r.cid=c.id
@@ -67,27 +83,54 @@ class LmsMixin:
             )
             if not q:
                 return rows, []
+            # Public results include syllabus fields only. Check access again in lesson().
             matches = t.all(
-                """SELECT l.id,l.title,l.lab,c.title course,c.id cid FROM lessons l
-   JOIN modules m ON l.mid=m.id JOIN courses c ON c.id=m.cid WHERE c.state='published'"""
+                """SELECT l.id,l.title,l.lab,c.title course,c.id cid,c.owner,e.uid enrolled
+                FROM lessons l JOIN modules m ON l.mid=m.id JOIN courses c ON c.id=m.cid
+                LEFT JOIN enrollments e ON e.cid=c.id AND e.uid=?
+                WHERE c.state='published' ORDER BY c.title,c.id,m.pos,m.id,l.pos,l.id""",
+                (uid,),
             )
+            needle = q.casefold()
+            lab_search = needle in {
+                "pyjudge",
+                "code",
+                "coding",
+                "python lab",
+                "coding problems",
+                "код",
+                "программирование",
+                "programmation",
+                "programación",
+                "برمجة",
+                "编程",
+            }
 
             def contains(row, keys):
-                return any(q.casefold() in row[k].casefold() for k in keys)
+                return any(needle in row[k].casefold() for k in keys)
 
+            hits = []
+            for lesson in matches:
+                if not (
+                    contains(lesson, ("title", "lab")) or (lab_search and lesson["lab"])
+                ):
+                    continue
+                lesson["can_open"] = bool(lesson["enrolled"]) or self.can_manage_course(
+                    u, lesson["owner"]
+                )
+                hits.append(lesson)
+                if len(hits) == 50:
+                    break
             return [
                 c for c in rows if contains(c, ("title", "tags", "name", "summary"))
-            ], [l for l in matches if contains(l, ("title", "lab"))][:50]
+            ], hits
 
     def course(self, t, cid, u, edit=False, lock=False):
         c = t.one("SELECT * FROM courses WHERE id=?", (cid,), lock)
         if not c:
             raise Missing()
         if edit or c["state"] != "published":
-            if not u or not (
-                u["role"] == "admin"
-                or (u["role"] == "instructor" and u["id"] == c["owner"])
-            ):
+            if not self.can_manage_course(u, c["owner"]):
                 raise PermissionError()
         return c
 
@@ -231,6 +274,7 @@ class LmsMixin:
                 modules=modules,
                 lessons=rows,
                 enrolled=enrolled,
+                can_manage=self.can_manage_course(u, c["owner"]),
                 reviews=reviews,
                 cert=cert,
                 resume=next(

@@ -10,10 +10,10 @@
 {% if cert %}<a class="btn" href="/certificate/{{cert.id}}.pdf">{{t('Download certificate')}}</a><a href="/verify/{{cert.id}}">{{t('Verify')}}</a>{% endif %}</div>
 {% elif not user %}<a class="btn" href="/login">{{t('Sign in')}}</a>
 {% elif user.role=='student' %}<form method="post">{{token()}}{{submit('Enroll')}}</form>
-{% elif user.id==c.owner or user.role=='admin' %}<a href="/builder/{{c.id}}">{{t('Builder')}}</a>{% endif %}</section>
+{% elif can_manage %}<a href="/builder/{{c.id}}">{{t('Builder')}}</a>{% endif %}</section>
 <div class="split"><div><h2>{{t('Lessons')}}</h2>
 {% for m in modules %}<section class="panel"><h3 translate="no">{{m.title}}</h3>
-{% for l in lessons if l.mid==m.id %}<p id="{{l.id}}" translate="no">{% if l.done %}✓ {% endif %}{% if enrolled or user.id==c.owner or user.role=='admin' %}<a href="/lesson/{{l.id}}">{{l.title}}</a>{% else %}{{l.title}}{% endif %}</p>{% endfor %}</section>{% endfor %}</div>
+{% for l in lessons if l.mid==m.id %}<p id="{{l.id}}" translate="no">{% if l.done %}✓ {% endif %}{% if enrolled or can_manage %}<a href="/lesson/{{l.id}}">{{l.title}}</a>{% else %}{{l.title}}{% endif %}</p>{% endfor %}</section>{% endfor %}</div>
 <div><h2>{{t('Reviews')}}</h2>
 {% if enrolled %}<form method="post" class="panel">{{token()}}{{input('rating','Rating (1–5)',5,'number',true,'min="1" max="5"')}}{{area('body','Review')}}{{submit()}}</form>{% endif %}
 {% for r in reviews %}<p class="panel" translate="no">{{r.name}} · ★ {{r.rating}}<br>{{r.body}}</p>{% else %}<p>{{t('No reviews yet')}}</p>{% endfor %}</div></div>{% endblock %}

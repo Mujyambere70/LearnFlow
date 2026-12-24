@@ -20,6 +20,6 @@
 {% else %}<a href="/login">{{ t('Sign in') }}</a><a class="btn" href="/register">{{ t('Join free') }}</a>{% endif %}
 </nav></header>
 <main id="main" class="wrap">{% block body %}{% endblock %}</main>
-<dialog aria-labelledby="dialogtitle"><button class="quiet close" aria-label="{{ t('Close') }}">×</button><h2 id="dialogtitle">{{ t('Search') }}</h2>{{ search() }}<div class="row"><a href="/">{{ t('Catalog') }}</a><a href="/?q=Python">Python</a>{% if user %}{% for k,v in study_tabs.items() %}<a href="/study/{{k}}">{{t(v)}}</a>{% endfor %}{% endif %}{% if user %}<a href="/profile">{{ t('Profile') }}</a>{% endif %}</div></dialog>
+<dialog aria-labelledby="dialogtitle"><button class="quiet close" aria-label="{{ t('Close') }}">×</button><h2 id="dialogtitle">{{ t('Search') }}</h2>{{ search() }}<div class="row"><a href="/">{{ t('Catalog') }}</a><a href="/?q=Python">Python</a><a href="/?q=PyJudge">PyJudge</a>{% if user %}{% for k,v in study_tabs.items() %}<a href="/study/{{k}}">{{t(v)}}</a>{% endfor %}{% endif %}{% if user %}<a href="/profile">{{ t('Profile') }}</a>{% endif %}</div></dialog>
 <footer class="wrap row">{{ site.brand }} 1.1 <span>Jean Michel Mujyambere</span></footer>
 </body></html>

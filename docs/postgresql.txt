@@ -4,6 +4,8 @@ test_build_approval (test_phase1.PhaseOne.test_build_approval) ... ok
 test_certificate_multilingual (test_phase1.PhaseOne.test_certificate_multilingual) ... ok
 test_concurrent_finish_issues_once (test_phase1.PhaseOne.test_concurrent_finish_issues_once) ... ok
 test_csrf_csp (test_phase1.PhaseOne.test_csrf_csp) ... ok
+test_direct_resume_tracks_first_incomplete_lesson (test_phase1.PhaseOne.test_direct_resume_tracks_first_incomplete_lesson) ... ok
+test_former_instructor_loses_lesson_shortcuts (test_phase1.PhaseOne.test_former_instructor_loses_lesson_shortcuts) ... ok
 test_locales_search (test_phase1.PhaseOne.test_locales_search) ... ok
 test_lockout (test_phase1.PhaseOne.test_lockout) ... ok
 test_manage_and_revoke (test_phase1.PhaseOne.test_manage_and_revoke) ... ok
@@ -16,6 +18,8 @@ test_reject_cross_course_edit (test_phase1.PhaseOne.test_reject_cross_course_edi
 test_restore (test_phase1.PhaseOne.test_restore) ... ok
 test_roles (test_phase1.PhaseOne.test_roles) ... ok
 test_schema_twice (test_phase1.PhaseOne.test_schema_twice) ... ok
+test_search_lab_labels_and_visibility (test_phase1.PhaseOne.test_search_lab_labels_and_visibility) ... ok
+test_search_respects_enrollment (test_phase1.PhaseOne.test_search_respects_enrollment) ... ok
 test_settings_export (test_phase1.PhaseOne.test_settings_export) ... ok
 test_similarity (test_phase1.PhaseOne.test_similarity) ... ok
 test_sso_only_configured_provider_and_state (test_phase1.PhaseOne.test_sso_only_configured_provider_and_state) ... ok
@@ -50,6 +54,6 @@ test_trivia_timeout (test_phase2.PhaseTwo.test_trivia_timeout) ... ok
 test_typing_practice (test_phase2.PhaseTwo.test_typing_practice) ... ok
 
 ----------------------------------------------------------------------
-Ran 50 tests in 87.302s
+Ran 54 tests in 134.065s
 
 OK

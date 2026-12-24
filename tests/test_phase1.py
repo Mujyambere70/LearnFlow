@@ -58,6 +58,48 @@ class PlatformCase(unittest.TestCase):
 
 
 class PhaseOne(PlatformCase):
+    def test_direct_resume_tracks_first_incomplete_lesson(self):
+        self.login()
+        self.post(self.path)
+        self.assertIn('href="' + self.lesson + '"', self.c.get("/").text)
+        self.post(self.lesson, answer="75")
+        next_path = "/lesson/" + self.second["id"]
+        self.assertIn('href="' + next_path + '"', self.c.get("/").text)
+        self.post(next_path, answer="100")
+        self.assertNotIn("Resume lesson", self.c.get("/").text)
+
+    def test_search_respects_enrollment(self):
+        url = "/?q=variables"
+        for role in ("visitor", "student"):
+            if role == "student":
+                self.login()
+            html = self.c.get(url).text
+            self.assertIn(self.path + "#" + self.first["id"], html)
+            self.assertNotIn(self.lesson, html)
+            self.assertNotIn(self.first["notes"], html)
+        self.post(self.path)
+        self.assertIn(self.lesson, self.c.get(url).text)
+
+    def test_search_lab_labels_and_visibility(self):
+        for phrase in ("PyJudge", "coding problems", "программирование", "编程"):
+            results = self.s.catalog(q=phrase)[1]
+            self.assertEqual(
+                {r["id"] for r in results}, {self.first["id"], self.second["id"]}
+            )
+        self.login("instructor")
+        self.assertIn(self.lesson, self.c.get("/?q=PyJudge").text)
+        with self.s.tx(True) as t:
+            t.run("UPDATE courses SET state=? WHERE id=?", ("draft", self.cid))
+        self.assertEqual(self.s.catalog(q="PyJudge")[1], [])
+
+    def test_former_instructor_loses_lesson_shortcuts(self):
+        owner = self.login("instructor")
+        with self.s.tx(True) as t:
+            t.run("UPDATE users SET role=? WHERE id=?", ("student", owner["id"]))
+        self.assertNotIn(self.lesson, self.c.get("/?q=variables").text)
+        self.assertNotIn(self.lesson, self.c.get(self.path).text)
+        self.assertEqual(self.c.get(self.lesson).status_code, 403)
+
     def test_schema_twice(self):
         Store(self.s.url)
         seed(self.s, PASSWORD)
