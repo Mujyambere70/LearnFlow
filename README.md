@@ -23,7 +23,7 @@ The archived 1.5.1 build passed 168 tests on both SQLite and PostgreSQL. The bro
 
 The 1.5.1 source was published to [GitHub](https://github.com/Mujyambere70/LearnFlow/commit/cf2f991aaac9d1620bfc8c0c957d4e22c64f8834). The [release workflow](https://github.com/Mujyambere70/LearnFlow/actions/workflows/deploy.yml) verifies pushes to main and pull requests. Only the current main commit can deploy. The live health check compares the served revision with the tested Git SHA. A failed smoke check marks the run failed. It does not roll back database changes.
 
-**One-time setup in a trusted clone** with Bash, Python 3, Git, gh and flyctl. Sign in with an account that can administer this repository and deploy michel-learnflow. Check that the [production environment](https://github.com/Mujyambere70/LearnFlow/settings/environments) exists and restrict it to main. Keep any existing reviewer requirements. Confirm that the Fly PostgreSQL DATABASE_URL uses TLS, SECRET_KEY has at least 32 characters, and a native backup is available. Verify the database region, the Singapore 512 MB machine plan and the cost of a separate reminders machine. Deployments can incur charges.
+**One-time setup in a trusted clone** with Bash, Python 3, Git, gh and flyctl. Sign in with an account that can administer this repository and deploy michel-learnflow. Check that the [production environment](https://github.com/Mujyambere70/LearnFlow/settings/environments) exists and restrict it to main. Keep any existing reviewer requirements. Confirm that the Fly PostgreSQL DATABASE_URL uses TLS, SECRET_KEY has at least 32 characters, and a native backup is available. Verify the database region, the Singapore 512 MB machine plan and the cost of hourly temporary machines. Deployments can incur charges.
 
 ```bash
 gh auth login
@@ -35,7 +35,7 @@ bash tools/enable_deploy.sh --confirm-production
 
 The first script checks Git write access, preserves existing hooks and installs a post-commit hook in this clone only. It accepts the project's standard HTTPS or SSH origin. Pass github as the argument if that is the remote name. Every main commit pushes the branch including any earlier unpushed commits. Use feature branches for drafts. Check staged changes for private data. Use LEARNFLOW_NO_PUSH=1 for a local commit or run `git config --local --unset learnflow.pushremote` to disable the hook. A failed push leaves the commit local.
 
-The second script checks Fly secret names and a passing main run. It preserves any existing production FLY_API_TOKEN or creates an app-only token valid for 90 days. Rotate it before expiry. It sets the repository variable FLY_DEPLOY_ENABLED to true and starts a fresh verified release. To pause future deployments, run `gh variable set FLY_DEPLOY_ENABLED --body false -R Mujyambere70/LearnFlow`. Inspect the web and reminders machines after the first deployment. Revert a bad code change with a new commit after checking database compatibility.
+The second script checks Fly secret names and a passing main run. It preserves any existing production FLY_API_TOKEN or creates an app-only token valid for 90 days. Rotate it before expiry. It sets the repository variable FLY_DEPLOY_ENABLED to true and starts a fresh verified release. To pause future deployments, run `gh variable set FLY_DEPLOY_ENABLED --body false -R Mujyambere70/LearnFlow`. Inspect the web machine and scheduled reminder workflow after the first deployment. Revert a bad code change with a new commit after checking database compatibility.
 
 ### Earlier release recovery
 
@@ -61,8 +61,8 @@ For a direct deployment from the app folder, first confirm the target, take a na
 
 ```sh
 flyctl status --app michel-learnflow
-flyctl deploy --remote-only --app michel-learnflow
-flyctl scale count web=1 reminders=1 --app michel-learnflow
+flyctl deploy --ha=false --remote-only --app michel-learnflow
+flyctl scale count web=1 --app michel-learnflow
 flyctl status --app michel-learnflow
 python - <<'PY'
 import requests
@@ -123,7 +123,7 @@ python reminder_worker.py
 python reminder_worker.py --once
 ```
 
-Use a shared PostgreSQL database for separate Fly machines. The reminders process in fly.toml has no HTTP service. After deploying, provision it independently, for example with `fly scale count web=1 reminders=1 --app michel-learnflow`. Check the process is running even when web stops. Alternatively schedule the one-shot command every minute. Check machine and provider costs before enabling services.
+The Singapore web machine can stop when idle. With FLY_DEPLOY_ENABLED set and the app deployment token configured, GitHub Actions starts a temporary Fly console machine each hour at minute 17 UTC. It runs one batch using the current release and the same Fly secrets. Delivery and retries wait for the next scheduled run. Jobs can be delayed. Monitor the reminders workflow and use its manual trigger for a catch-up run. No continuously running worker is provisioned. The monthly budget is an estimate, not a spending cap.
 
 Set credentials through Fly secrets. Never put real keys in this repository. Leave optional providers unset for local search and in-app reminders only. Opt in under Notifications.
 

@@ -75,7 +75,7 @@ jobs:
             exit 0
           fi
           : "${FLY_API_TOKEN:?Set the production Fly deployment secret}"
-          flyctl deploy --remote-only --app michel-learnflow --env "LEARNFLOW_REVISION=$GITHUB_SHA"
+          flyctl deploy --ha=false --remote-only --app michel-learnflow --env "LEARNFLOW_REVISION=$GITHUB_SHA"
           echo "deployed=true" >> "$GITHUB_OUTPUT"
       - name: Check public revision and login
         if: steps.rollout.outputs.deployed == 'true'

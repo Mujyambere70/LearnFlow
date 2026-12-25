@@ -43,7 +43,15 @@ class Distribution(unittest.TestCase):
 
     def test_scheduler_is_separate(self):
         config = (ROOT / "fly.toml").read_text()
-        self.assertIn('reminders = "python reminder_worker.py"', config)
+        self.assertNotIn("reminders =", config)
+        workflow = (ROOT / ".github/workflows/reminders.yml").read_text()
+        self.assertIn("cron: '17 * * * *'", workflow)
+        self.assertIn("reminder_worker.py --once", workflow)
+        self.assertIn("flyctl console --app michel-learnflow", workflow)
+        self.assertIn("min_machines_running = 0", config)
+        self.assertIn('auto_stop_machines = "stop"', config)
+        self.assertIn('primary_region = "sin"', config)
+        self.assertIn('memory = "512mb"', config)
         self.assertIn('processes = ["web"]', config)
 
 
