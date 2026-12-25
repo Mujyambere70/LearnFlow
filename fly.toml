@@ -1,33 +1,38 @@
-app = "michel-learnflow"
-primary_region = "sin"
+# fly.toml app configuration file generated for michel-learnflow on 2026-12-25T00:38:17Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'michel-learnflow'
+primary_region = 'sin'
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = 'Dockerfile'
 
 [env]
-  PORT = "8080"
-  PUBLIC_URL = "https://michel-learnflow.fly.dev"
-  LEARNFLOW_PRODUCTION = "1"
+  LEARNFLOW_PRODUCTION = '1'
+  PORT = '8080'
+  PUBLIC_URL = 'https://michel-learnflow.fly.dev'
 
 [processes]
   web = "gunicorn --bind 0.0.0.0:8080 --workers 2 --threads 2 --timeout 120 'app:create_app()'"
 
 [http_service]
-  processes = ["web"]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "stop"
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
+  processes = ['web']
 
   [[http_service.checks]]
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "10s"
-    method = "GET"
-    path = "/healthz"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/healthz'
 
 [[vm]]
-  memory = "512mb"
-  cpu_kind = "shared"
+  memory = '512mb'
+  cpu_kind = 'shared'
   cpus = 1
