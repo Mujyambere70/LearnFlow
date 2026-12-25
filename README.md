@@ -99,6 +99,8 @@ python -m flask --app app seed
 unset DEMO_PASSWORD
 ```
 
+All three accounts use the same password you entered at the local prompt. There is no default password. Running the seed command again will leave existing passwords unchanged. On the live site, register your own account. The demo logins are local only.
+
 | Demo account | What to try |
 |---|---|
 | student@learnflow.demo | Enroll in Python Programming from Scratch. Answer 75 in the first lesson and 100 in the second. Download the certificate. |

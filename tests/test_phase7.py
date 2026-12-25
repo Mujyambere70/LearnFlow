@@ -69,6 +69,12 @@ class Release(PlatformCase):
                 self.assertEqual(response.headers.get("X-LearnFlow-Revision"), expected)
         self.assertIn(b'type="password"', self.c.get("/login").data)
 
+    def test_new_release_overrides_initial_fly_revision(self):
+        workflow = (ROOT / ".github/workflows/deploy.yml").read_text()
+        self.assertIn('LEARNFLOW_DEPLOY_SHA=$GITHUB_SHA', workflow)
+        with patch.dict("os.environ", LEARNFLOW_REVISION="a" * 40, LEARNFLOW_DEPLOY_SHA="b" * 40):
+            self.assertEqual(self.c.get("/healthz").headers["X-LearnFlow-Revision"], "b" * 40)
+
     def test_private_responses_and_logout(self):
         self.login()
         for path in ("/portfolio", "/notifications", "/analytics", "/paths"):
