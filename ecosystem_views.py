@@ -139,6 +139,9 @@ def setup(app, s, require):
     def notifications():
         uid = g.user["id"]
         if request.method == "POST":
+            if request.form.get("action") == "chat_code":
+                s.request_chat_code(uid, request.form.get("chat", ""))
+                return redirect("/notifications?sent=1", 303)
             if request.form.get("action") == "read":
                 with s.tx(True) as t:
                     t.run(
@@ -151,6 +154,7 @@ def setup(app, s, require):
         return render_template(
             "ecosystem/notifications.html",
             channels=CHANNELS,
+            telegram_ready=bool(os.getenv("TELEGRAM_BOT_TOKEN")),
             vapid=os.getenv("VAPID_PUBLIC_KEY", ""),
             **s.alerts(uid)
         )

@@ -1,6 +1,8 @@
 """Durable delivery. A lease is a fencing token, not a held network transaction."""
 
 import json
+import secrets
+import hashlib
 import os
 import re
 import smtplib
@@ -41,7 +43,32 @@ def push_payload(raw):
 
 
 class Reminders:
+    def request_chat_code(self, uid, chat):
+        chat = chat.strip()
+        token = os.getenv("TELEGRAM_BOT_TOKEN")
+        if not token or not re.fullmatch("[1-9][0-9]{3,15}", chat):
+            raise Invalid()
+        bucket = hashlib.sha256(chat.encode()).hexdigest()
+        if not self.rate("tg.user." + uid, 2) or not self.rate("tg.chat." + bucket, 1):
+            raise Invalid()
+        code = str(10000000 + secrets.randbelow(90000000))
+        proof = self.fernet.encrypt((chat + ":" + code).encode()).decode()
+        try:
+            post("https://api.telegram.org/bot" + token + "/sendMessage",
+                 dict(chat_id=chat, text="LearnFlow verification code: " + code +
+                      ". Expires in five minutes. Do not share it."))
+        except (requests.RequestException, RuntimeError):
+            raise Invalid() from None
+        with self.tx(True) as t:
+            t.run("DELETE FROM telegram_challenges WHERE expires<=?", (now(),))
+            t.run("""INSERT INTO telegram_challenges VALUES(?,?,?)
+                     ON CONFLICT(uid) DO UPDATE SET proof=excluded.proof,expires=excluded.expires""",
+                  (uid, proof, now() + 300))
+
     def preferences(self, uid, d):
+        if "telegram" in d.getlist("channel") and d.get("chat", "").strip():
+            if not self.rate("tg.verify." + uid, 5):
+                raise Invalid()
         with self.tx(True) as t:
             user = t.one(
                 "SELECT email FROM users WHERE id=? AND active=1", (uid,), True
@@ -66,16 +93,25 @@ class Reminders:
                 destination = ""
                 if channel == "telegram":
                     destination = d.get("chat", "").strip()
-                    if not destination and old:
+                    if not destination and old and self.fernet.decrypt(
+                        old["destination"]).startswith(b"verified:"):
                         continue
-                    if not re.fullmatch("[1-9][0-9]{3,15}", destination):
+                    challenge = t.one("SELECT proof FROM telegram_challenges WHERE uid=? AND expires>?",
+                                      (uid, now()), True)
+                    candidate = (destination + ":" + d.get("chat_code", "").strip()).encode()
+                    if not challenge or not secrets.compare_digest(
+                            self.fernet.decrypt(challenge["proof"]), candidate):
                         raise Invalid()
+                    t.run("DELETE FROM telegram_challenges WHERE uid=?", (uid,))
+                    destination = "verified:" + destination
                 if channel == "push":
                     if not d.get("subscription") and old:
                         continue
                     destination = push_payload(d.get("subscription"))
                 if channel == "email":
                     destination = user["email"]
+                    if destination.endswith("@sso.invalid"):
+                        raise Invalid()
                 if (
                     old
                     and self.fernet.decrypt(old["destination"]).decode() == destination
@@ -224,7 +260,9 @@ class Reminders:
         if pref:
             try:
                 dest = self.fernet.decrypt(pref["destination"]).decode()
-                if job["channel"] != "email" or dest == pref["email"]:
+                if job["channel"] == "telegram":
+                    dest = dest.removeprefix("verified:") if dest.startswith("verified:") else ""
+                if job["channel"] == "inapp" or (dest and (job["channel"] != "email" or dest == pref["email"])):
                     if job["channel"] != "inapp":
                         (sender or send)(
                             job,

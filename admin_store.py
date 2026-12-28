@@ -122,12 +122,16 @@ class AdminMixin:
             authorize(t, actor, "owner")
             t.log(actor, "backup")
             data = {name: t.all(self.table_sql(name)) for name in TABLES}
+            data["lesson_checks"] = t.all("SELECT * FROM lesson_checks")
             token = self.fernet.encrypt(json.dumps(data).encode()).decode()
             return json.dumps({"format": "learnflow-1", "encrypted": token})
 
     def restore(self, actor, blob):
         try:
             data = json.loads(self.fernet.decrypt(json.loads(blob)["encrypted"]))
+            checks = data.pop("lesson_checks", [])
+            if not isinstance(checks, list):
+                raise Invalid()
             if set(data) == set(BASE_TABLES):
                 data.update({name: [] for name in STUDY_TABLES})
             if set(data) == set(BASE_TABLES + STUDY_TABLES):
@@ -185,4 +189,11 @@ class AdminMixin:
                 sql = prefix + " VALUES(" + ",".join("?" for _ in cols) + ")"
                 for row in data[name]:
                     t.run(sql, tuple(row[k] for k in cols))
+            # Deleting completions cascades to checks. Restore recorded evidence only.
+            for check in checks:
+                t.run("INSERT INTO lesson_checks(uid,lid,method,checked_at) VALUES(?,?,?,?)",
+                      (check["uid"], check["lid"], check["method"], check["checked_at"]))
+            t.run("DELETE FROM telegram_challenges")
+            t.run("""UPDATE outbox SET state='cancelled',lease=NULL
+                     WHERE state IN ('pending','sending')""")
             t.log(actor, "restore")

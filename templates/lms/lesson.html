@@ -18,6 +18,7 @@
 <video controls playsinline preload="metadata" aria-label="{{lesson_clips[clip]}}" src="/static/lessons/{{clip}}.mp4">
 <track kind="captions" srclang="en" label="English" src="/static/lessons/{{clip}}.vtt" default>
 </video>
+<details><summary>{{t('Transcript')}}</summary><p lang="en" dir="ltr" translate="no">{{transcript(clip)}}</p></details>
 {% elif l.video %}<a href="{{l.video}}" rel="noopener noreferrer">{{t('Watch video')}}</a>{% endif %}
 <div class="notes" translate="no">{{l.notes|notes|safe}}</div>
 {% if 'attachment' in media %}<a href="/lesson/{{l.id}}/attachment">{{t('Download attachment')}}</a>{% endif %}

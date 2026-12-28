@@ -16,8 +16,13 @@ CREATE TABLE IF NOT EXISTS study_minutes(uid TEXT REFERENCES users,minute BIGINT
 CREATE TABLE IF NOT EXISTS recall_events(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,stamp BIGINT NOT NULL,grade INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS quiz_events(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,stamp BIGINT NOT NULL,passed INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS portfolios(uid TEXT PRIMARY KEY REFERENCES users, headline TEXT NOT NULL, projects TEXT NOT NULL,languages TEXT NOT NULL, public_id TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS telegram_challenges(
+ uid TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+ proof TEXT NOT NULL, expires BIGINT NOT NULL);
+
 CREATE TABLE IF NOT EXISTS preferences(uid TEXT REFERENCES users,channel TEXT NOT NULL,destination TEXT NOT NULL,token TEXT NOT NULL UNIQUE, PRIMARY KEY(uid,channel));
 CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,channel TEXT NOT NULL,event TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL,attempts INTEGER NOT NULL,available BIGINT NOT NULL,lease TEXT,created BIGINT NOT NULL,seen INTEGER DEFAULT 0, UNIQUE(uid,channel,event));
+CREATE INDEX IF NOT EXISTS inbox_history ON outbox(uid,channel,state,created);
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state,available);
 CREATE INDEX IF NOT EXISTS outbox_user ON outbox(uid,channel,created);
 CREATE INDEX IF NOT EXISTS room_members ON members(uid,blocked);

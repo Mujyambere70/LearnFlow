@@ -2,7 +2,7 @@
 {% set title=t('Join free') if register else t('Sign in') %}
 {% block title %}{{ title }}{% endblock %}
 {% block body %}<section class="panel narrow"><h1>{{ title }}</h1>
-{% if invalid %}<p role="alert">{{ t('Passwords do not match.' if request.form.get('password') != request.form.get('confirm') else 'Check your entries and try again.') }}</p>{% endif %}
+{% if invalid %}<p role="alert" tabindex="-1" autofocus>{{ t('Passwords do not match.' if request.form.get('password') != request.form.get('confirm') else 'Check your entries and try again.') }}</p>{% endif %}
 {% if not challenge %}{% for p in providers %}
 <form method="post" action="/auth/{{p}}">{{ token() }}<button class="outline">{{ t('Continue with') }} <bdi>{{ p }}</bdi></button></form>
 {% endfor %}{% endif %}

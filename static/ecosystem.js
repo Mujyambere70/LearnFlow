@@ -32,7 +32,9 @@
         let active=Date.now();
         for(const name of ['keydown','scroll','pointerdown','input']) document.addEventListener(name,()=>active=Date.now(),{passive:true,capture:true});
         setInterval(()=>{
-            if(!document.hidden && document.hasFocus() && Date.now()-active<65000)
+            const watching = Array.from(document.querySelectorAll('video')).some(v =>
+                !v.paused && !v.ended && v.readyState >= 3);
+            if(!document.hidden && document.hasFocus() && (watching || Date.now()-active<65000))
                 fetch('/api/study-minute',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':script.csrf},body:'{}'}).catch(()=>{});
         },60000);
     }

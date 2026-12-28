@@ -293,3 +293,11 @@ The check starts a temporary container with production settings and a disposable
 The release workflow in `.github/workflows/deploy.yml` verifies both databases, browser layouts, accessibility, OCR and the container. Production deployment is disabled until you provision the Fly app and configure its secrets. Set the GitHub Actions secret `FLY_API_TOKEN` to an app-scoped deploy token in the production environment. Set the repository variable `FLY_DEPLOY_ENABLED` to `true`, then run LearnFlow release on main. Keep provider credentials in Fly secrets only.
 
 On a device with a supported browser, open Notebook and select a language. If Dictate offers Install local dictation, click it to download that language pack, then select Dictate again. Voice playback uses local system voices only.
+
+## Recovery and account changes
+
+Pause reminders and let running batches finish before restoring content. Restoring signs users out, clears pending verification codes, cancels pending and leased deliveries, and restores server-check evidence when the archive contains it. Older archives cannot recreate missing evidence. The snapshot is not a full database image. Use a native database backup and review sharing and notification consent before reopening a recovered installation.
+
+Telegram requires TELEGRAM_BOT_TOKEN on the server. Start a private chat with the configured bot. Under Reminders request a verification code, then tick Telegram and enter the same chat ID and the eight digits within five minutes. Leave both blank to keep an already verified destination. SSO-only placeholder addresses cannot receive email.
+
+Run `python tools/load_check.py` for a disposable SQLite sample. Use `python tools/access_check.py chromium firefox webkit` after installing the Playwright engines to check keyboard order, localized errors and reflow.

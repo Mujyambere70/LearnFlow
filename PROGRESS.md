@@ -86,3 +86,26 @@ CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/offline_check.py ../.qa/no
 The second local path contains Chromium 152. The Playwright 151 download was unavailable locally. GitHub Actions uses its own Playwright browser.
 
 Both commands exited 0 with the missing-event regression enabled. The original 15-second deadline and database assertions are unchanged.
+
+## Recovery, accessibility and reminders · 28 December 2026
+
+Chapter 8 and 9 follow-up. The archived reports describe the installation at the time of writing. Run 52235414817 subsequently passed hosted verification and deployed revision 70b16d5. The public revision check and independent reminder workflow have been exercised. New builds use the release workflow on main.
+
+- Synthetic recovery restores saved lesson evidence, keeps a revoked portfolio unavailable, ends old sessions and prevents stale queued deliveries. Pause the scheduled worker and drain active sends before any real recovery. A send already accepted by a provider cannot be recalled.
+- Application backup covers course content and lesson checks. The live ecosystem records, channel consent, security history and authorizations remain separate. Keep native PostgreSQL backups for full recovery. Never restore a production snapshot to a public development deployment.
+- Telegram destination changes require a five-minute verification challenge. The encrypted challenge table is outside backup, CSV and admin preview. Old, unverified chat destinations must be verified before sending resumes. Tests use a mock bot.
+- The six locales now cover more navigation, assistant consent and learner controls. Captions are also available as readable English transcripts. Long videos count as activity while playing with focus. This still estimates time, not attention.
+- Local benchmark on Linux, SQLite, Flask test clients and eight synthetic students. Across 160 requests the median was 70.1 ms, p95 was 193.7 ms and peak RSS was 104.7 MiB. All eight in-app reminders finished within 669 ms of scheduling. These measurements exclude real network delays, the hourly wake-up delay and Fly cold starts.
+- Pending human review includes native-language proofreading, screen readers and speech navigation, and production-like staging load. Browser tests do not establish WCAG conformance.
+
+Commands for the follow-up
+
+```sh
+python -m unittest discover -s tests -p test_recovery.py -v
+python -m unittest discover -s tests -v
+python tools/load_check.py
+CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/access_check.py
+python tools/access_check.py chromium firefox webkit
+```
+
+The four focused tests, local load sample and Chromium 152 registration check passed. The release workflow records the three-engine results, both full database suites and container checks.

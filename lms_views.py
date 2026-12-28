@@ -1,11 +1,23 @@
 from io import BytesIO
+from functools import lru_cache
+from pathlib import Path
 from base64 import b64decode
 from flask import g, request, render_template, redirect, send_file
 from lms_store import LEVELS, CLIPS
 from certificates import pdf
 
 
+@lru_cache(maxsize=len(CLIPS))
+def transcript(slug):
+    if slug not in CLIPS:
+        return ""
+    captions = Path(__file__).parent / "static" / "lessons" / (slug + ".vtt")
+    return " ".join(line.strip() for line in captions.read_text(encoding="utf-8").splitlines()
+                    if line.strip() and line != "WEBVTT" and "-->" not in line)
+
+
 def setup(app, s, require):
+    app.jinja_env.globals["transcript"] = transcript
     app.jinja_env.globals["lesson_clips"] = CLIPS
 
     @app.get("/")

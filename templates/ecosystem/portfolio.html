@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}{{data.name}} · Portfolio{% endblock %}
+{% block title %}{{data.name}} · {{t('Portfolio')}}{% endblock %}
 {% block body %}
 <article class="narrow">
-{% if private %}<div class="between"><h1>My portfolio</h1><a class="btn" href="/portfolio/resume.pdf">Download PDF resume</a></div>
-<details class="panel" {% if not data.headline %}open{% endif %}><summary>Edit portfolio</summary>
+{% if private %}<div class="between"><h1>{{t('My portfolio')}}</h1><a class="btn" href="/portfolio/resume.pdf">{{t('Download PDF resume')}}</a></div>
+<details class="panel" {% if not data.headline %}open{% endif %}><summary>{{t('Edit portfolio')}}</summary>
 <form method="post">{{action('save')}}{{input('headline','Skill headline',data.headline or '')}}{{area('projects','Projects and skills',data.projects or '',false)}}{{area('languages','Language results, test and score',data.languages or '',false)}}
 <p>Saving makes your profile private and invalidates the previous link.</p>{{submit('Save privately')}}</form></details>
 {% if data.public_id %}<div class="panel"><a href="/p/{{data.public_id}}">{{origin}}/p/{{data.public_id}}</a>
