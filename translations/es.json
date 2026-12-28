@@ -386,5 +386,9 @@
   "sign-in method connected": "Método vinculado",
   "sign-in method removed": "Método eliminado",
   "password sign-in enabled": "Acceso por contraseña activado",
-  "other sessions revoked": "Otras sesiones cerradas"
+  "other sessions revoked": "Otras sesiones cerradas",
+  "Lesson activities": "Actividades de la lección",
+  "Write and submit code in PyJudge": "Escribe y envía tu código en PyJudge",
+  "Answer the lesson questions": "Responde las preguntas de la lección",
+  "Complete earlier lessons to unlock this exam": "Completa las lecciones anteriores para acceder al examen"
 }

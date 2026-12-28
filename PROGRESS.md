@@ -146,3 +146,7 @@ A paced Chromium walkthrough of all three courses completed the server quizzes a
 ## Certificate and theory update
 
 The shared course and track renderer now includes the LearnFlow book mark, a vector seal, an LF issuer monogram and a clickable QR code. Sample PDFs have a separate flag and point to a course preview. Earned records retain their verification links. The theory migration covers the 55 stock lessons, with 10 multiple-choice items and one written answer per lesson. The old progress, certificate IDs and instructor-edited quizzes are retained. The migration runs once under the catalog transaction. Use `python -m unittest discover -s tests -v` for the regression suite. Six targeted catalog tests passed locally, including repeat startup and preserving staff edits. Verify live question counts after deployment.
+
+## Lesson activity links
+
+In-page links lead to the embedded practice editor and server quiz. They follow actual lesson content and enrollment, with a separate target for flashcard practice. The 390px and 1280px Chromium checks covered all six interface languages, keyboard focus, retained code and quiz text, and axe WCAG A/AA checks on a coding lesson. The checks found no overflow or axe violations. Run `python -m unittest discover -s tests -p test_phase4.py -v` for the navigation regression tests and `python -m unittest discover -s tests -v` for the full suite.

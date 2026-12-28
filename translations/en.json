@@ -386,5 +386,9 @@
   "sign-in method connected": "sign-in method connected",
   "sign-in method removed": "sign-in method removed",
   "password sign-in enabled": "password sign-in enabled",
-  "other sessions revoked": "other sessions revoked"
+  "other sessions revoked": "other sessions revoked",
+  "Lesson activities": "Lesson activities",
+  "Write and submit code in PyJudge": "Write and submit code in PyJudge",
+  "Answer the lesson questions": "Answer the lesson questions",
+  "Complete earlier lessons to unlock this exam": "Complete earlier lessons to unlock this exam"
 }

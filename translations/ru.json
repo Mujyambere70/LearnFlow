@@ -386,5 +386,9 @@
   "sign-in method connected": "Способ входа добавлен",
   "sign-in method removed": "Способ входа отключён",
   "password sign-in enabled": "Включён вход по паролю",
-  "other sessions revoked": "Другие сеансы завершены"
+  "other sessions revoked": "Другие сеансы завершены",
+  "Lesson activities": "Задания урока",
+  "Write and submit code in PyJudge": "Напишите и отправьте код в PyJudge",
+  "Answer the lesson questions": "Ответьте на вопросы урока",
+  "Complete earlier lessons to unlock this exam": "Завершите предыдущие уроки, чтобы открыть экзамен"
 }

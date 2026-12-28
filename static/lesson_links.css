@@ -1,0 +1,47 @@
+.lesson-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 12px;
+    margin-block: 0 24px;
+}
+.lesson-jump {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    text-decoration: none;
+}
+.lesson-jump strong, .lesson-jump small, .practice-entry span { display: block }
+.lesson-jump small, .practice-entry span { font-weight: 400; margin-block-start: 3px }
+.jump-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: var(--hero);
+    border-radius: 13px;
+}
+.jump-arrow { font-size: 1.4rem }
+.lesson-jump:is(:hover, :focus-visible) { border-color: var(--green) }
+.lesson-jump:is(:hover, :focus-visible) strong { text-decoration: underline }
+.lesson-target { scroll-margin-block-start: 20px; border-radius: 12px }
+.lesson-target:target { outline: 2px solid var(--green); outline-offset: 6px }
+.practice-entry {
+    padding: 16px;
+    background: var(--hero);
+    border-radius: 14px;
+    margin-block: 24px;
+}
+.practice-entry span { font-size: .9rem }
+.practice-entry a, .practice-links a { display: inline-block; padding-block: 6px }
+.practice-links { margin-block-end: 14px; justify-content: space-between }
+.quiz-return { width: fit-content; margin-inline-start: auto; margin-block: 14px }
+@media (max-width: 520px) {
+    .lesson-jump { padding: 12px; gap: 10px }
+    .jump-icon { width: 36px; height: 36px }
+}

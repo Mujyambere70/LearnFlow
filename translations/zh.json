@@ -386,5 +386,9 @@
   "sign-in method connected": "已关联登录方式",
   "sign-in method removed": "已解除关联",
   "password sign-in enabled": "已启用密码登录",
-  "other sessions revoked": "其他会话已结束"
+  "other sessions revoked": "其他会话已结束",
+  "Lesson activities": "课程活动",
+  "Write and submit code in PyJudge": "在 PyJudge 中编写并提交代码",
+  "Answer the lesson questions": "回答本课问题",
+  "Complete earlier lessons to unlock this exam": "完成之前的课程后即可解锁考试"
 }

@@ -386,5 +386,9 @@
   "sign-in method connected": "ربط طريقة دخول",
   "sign-in method removed": "إزالة طريقة دخول",
   "password sign-in enabled": "تفعيل الدخول بكلمة المرور",
-  "other sessions revoked": "إنهاء الجلسات الأخرى"
+  "other sessions revoked": "إنهاء الجلسات الأخرى",
+  "Lesson activities": "أنشطة الدرس",
+  "Write and submit code in PyJudge": "اكتب الحل وأرسله في PyJudge",
+  "Answer the lesson questions": "أجب عن أسئلة الدرس",
+  "Complete earlier lessons to unlock this exam": "أكمل الدروس السابقة لفتح هذا الاختبار"
 }

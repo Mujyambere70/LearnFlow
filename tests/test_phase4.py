@@ -231,3 +231,34 @@ class PhaseFour(PlatformCase):
             "Content-Encoding",
             self.c.get("/api/offline", headers={"Accept-Encoding": "gzip"}).headers,
         )
+
+    def test_activity_links_follow_the_lesson(self):
+        self.student()
+        for lab, question, targets in (
+            ("code:howler", "Percentage?", ["practice", "assessment"]),
+            ("code:howler", "", ["practice"]),
+            ("", "Percentage?", ["assessment"]),
+            ("", "", []),
+        ):
+            with self.subTest(lab=lab, question=question):
+                self.lab(lab, question)
+                page = self.c.get(self.lesson).text
+                if targets:
+                    nav = page.split('<nav class="lesson-links"', 1)[1].split("</nav>", 1)[0]
+                    self.assertEqual(nav.count('href="#'), len(targets))
+                    for target in targets:
+                        self.assertIn(f'href="#{target}"', nav)
+                        self.assertEqual(page.count(f'id="{target}"'), 1)
+                    if "practice" in targets:
+                        self.assertIn("Client-reported practice", nav)
+                    if "assessment" in targets:
+                        self.assertIn("Server-checked quiz", nav)
+                else:
+                    self.assertNotIn('class="lesson-links"', page)
+
+    def test_instructor_preview_has_no_missing_quiz_target(self):
+        self.lab("code:howler", "Percentage?")
+        self.login("instructor")
+        page = self.c.get(self.lesson).text
+        self.assertIn('href="#practice"', page)
+        self.assertNotIn('href="#assessment"', page)
