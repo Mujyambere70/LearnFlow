@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% from 'public/connection_fields.html' import verify,credentials %}
+{% macro intent(value) %}{{action(value)}}<input type="hidden" name="proof" value="{{session.pending_login}}">{% endmacro %}
+{% block title %}{{t('Sign-in methods')}}{% endblock %}
+{% block body %}
+<section class="narrow"><h1>{{t('Sign-in methods')}}</h1>
+<p><strong>{{provider}}</strong> · <bdi translate="no">{{display}}</bdi></p>
+{% if invalid %}<p role="alert" autofocus tabindex="-1">{{t('Check your email, password and authenticator code. If you already have an account, connect it instead.')}}</p>{% endif %}
+{% if purpose in ('choose','link') %}
+<form class="panel" method="post">{{intent('link')}}
+<h2>{{t('Connect existing account')}}</h2>
+<p>{{t('Keep your courses, progress and certificates. Confirm your LearnFlow password once.')}}</p>
+{% if user %}<p><bdi>{{user.email}}</bdi></p>{% else %}{{input('email','Email','','email',true,'autocomplete="username" maxlength="254"')}}{% endif %}
+{{verify(user and user.secured)}}{{submit('Connect and sign in')}}</form>
+{% if purpose=='choose' %}
+<details class="panel" {% if request.form.get('action')=='new' %}open{% endif %}><summary>{{t('Create a separate student account')}}</summary>
+<form method="post">{{intent('new')}}
+{{input('name','Full name',display,'text',true,'autocomplete="name" maxlength="64"')}}
+{% set details=request.form %}{% include 'public/details.html' %}
+<p>{{t('Add an email and password now or leave all three fields blank to use only this provider.')}}</p>
+{{credentials(false)}}{{submit('Join free')}}</form></details>
+{% endif %}
+{% elif purpose=='setup' %}
+<form class="panel" method="post">{{intent('setup')}}<h2>{{t('Add email and password')}}</h2>
+<p>{{t('Use an unused email address. This keeps your current profile and progress.')}}</p>
+{{credentials()}}{% if user.secured %}{{verify(true,false)}}{% endif %}{{submit()}}</form>
+{% else %}
+<form class="panel" method="post">{{intent('otp')}}{{verify(true,false)}}{{submit('Sign in')}}</form>
+{% endif %}
+<form method="post">{{intent('cancel')}}<button class="quiet">{{t('Cancel')}}</button></form></section>
+{% endblock %}

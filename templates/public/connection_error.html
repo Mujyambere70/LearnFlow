@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Sign-in methods')}}{% endblock %}
+{% block body %}<section class="panel narrow"><h1>{{t('Sign-in methods')}}</h1>
+{% if conflict %}
+<p role="alert">{{t('This sign-in method is already connected. Your accounts have not changed.')}}</p>
+<p>{{t('To move a provider, sign in to its original profile, add a separate password login if needed, then disconnect it there. Progress stays with each profile.')}}</p>
+{% else %}
+<p role="alert">{{t('Sign-in was cancelled or expired. Please start again.')}}</p>
+{% endif %}
+<a class="btn" href="{{'/connections' if user else '/login'}}">{{t('Sign-in methods' if user else 'Sign in')}}</a></section>{% endblock %}

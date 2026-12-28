@@ -1,0 +1,10 @@
+{% from 'ui.html' import input %}
+{% macro verify(otp=false, password=true) %}
+{% if password %}{{input('password','Current password','','password',true,'autocomplete="current-password" maxlength="256"')}}{% endif %}
+{{input('code','Authenticator code' if otp else 'Authenticator code if enabled','','text',otp,'inputmode="numeric" maxlength="6" autocomplete="one-time-code"')}}
+{% endmacro %}
+{% macro credentials(required=true) %}
+{{input('email','Email','','email',required,'autocomplete="email" maxlength="254"')}}
+{{input('password','Password (12+ characters)','','password',required,'autocomplete="new-password" minlength="12" maxlength="256"')}}
+{{input('confirm','Confirm password','','password',required,'autocomplete="new-password" minlength="12" maxlength="256"')}}
+{% endmacro %}

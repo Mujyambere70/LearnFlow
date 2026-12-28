@@ -216,7 +216,7 @@ Photos and microphone audio stay on the device. OCR assets load from this app on
 
 A course returns to draft when edited, even after publication. An instructor must submit it again. Existing certificates retain the original learner name, course title and issue date. The public verification page exposes these details to anyone with the random code. Keep certificates private when needed.
 
-Each lesson accepts Markdown text, an optional short-answer quiz, an HTTPS YouTube or Vimeo link, an MP4 upload up to 25 MB and a PDF, PNG or JPEG attachment up to 4 MB. Raw HTML is escaped. Embedded Markdown images and links are disabled. The application opens approved video links in the browser without fetching the URL on the server. Instructors should provide a transcript in lesson notes. Uploaded files are stored in the database, so large video libraries require a separate storage plan.
+Each lesson accepts Markdown text, an optional short-answer quiz, an HTTPS YouTube or Vimeo link, an MP4 upload up to 64 MB and a PDF, PNG or JPEG attachment up to 4 MB. Raw HTML is escaped. Embedded Markdown images and links are disabled. The application opens approved video links in the browser without fetching the URL on the server. Instructors should provide a transcript in lesson notes. Uploaded files are stored in the database, so large video libraries require a separate storage plan.
 
 ## Security and operations
 
@@ -228,7 +228,11 @@ The admin database viewer displays up to 150 rows. CSV export includes the entir
 
 ## Registration and lesson videos
 
-Email registration asks for a full name and password confirmation. Phone and learning goals are optional and editable from Profile. Both registration and login offer configured providers. New provider users can finish their details in Profile. Keep using the original sign-in method for existing accounts, especially staff accounts.
+Email registration asks for a full name and password confirmation. Phone and learning goals are optional and editable from Profile. Both registration and login offer configured providers. Use Profile > Sign-in methods to connect a configured provider to an existing account. Enter the current LearnFlow password and a fresh authenticator code if enabled. A successful connection keeps the same courses, role, progress, certificates and user ID. Other devices are signed out. A new email registration can go directly to the connection page.
+
+On the first sign-in through a provider, choose Connect existing account or explicitly create a student account. A new student can add email and password immediately. For older provider-only accounts, open /connections, choose Add email and password and confirm the same provider again. Use an unused email. After adding a password you can connect more providers, remove one, review recent access and end other sessions. Students and instructors can also change their password here. Staff use their back-office profile for password changes.
+
+If a provider already belongs to a different profile, sign in to that profile first. Establish a separate password login on it before disconnecting. Then connect the provider from the desired profile. Each profile keeps its own records. There is no automatic data merger or transfer of grades, permissions or certificates.
 
 In Builder, choose a Lesson video or supply an external video URL. Ten original English micro-lessons with synthetic narration and WebVTT captions are bundled in static/lessons. These clips are public assets. Keep restricted videos in the authenticated MP4 upload feature. Save the lesson and submit the course for approval.
 
@@ -245,7 +249,9 @@ Set both `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` for the providers
 | APPLE | https://michel-learnflow.fly.dev/auth/Apple/callback |
 | FACEBOOK | https://michel-learnflow.fly.dev/auth/Facebook/callback |
 
-Register the full callback URL with the provider. Microsoft defaults to personal accounts. Set MICROSOFT_TENANT to the specific directory ID for an organization. Apple requires a signed client secret with a valid expiry and a production HTTPS callback. First sign-in creates a student identified by provider and subject, with an internal address under sso.invalid. Matching names or emails never merge accounts automatically.
+Register the full callback URL with the provider. Microsoft defaults to personal accounts. Set MICROSOFT_TENANT to the specific directory ID for an organization. Apple requires a signed client secret with a valid expiry and a production HTTPS callback. A provider is identified by its name and stable subject. Matching names or email claims cannot link profiles. A provider-only student receives an internal address under sso.invalid until adding password sign-in. The login_proofs table holds short-lived, single-use requests for at most five minutes of validity. No provider access tokens are stored. Expired requests are removed on provider callbacks and outstanding requests are cleared on restore. This table is outside backup, CSV and dashboard data.
+
+Run python tools/connection_check.py to exercise the Authlib redirect, callback and repeat login against a local simulated provider. Production checks require real provider credentials and the account holder's consent.
 
 ## Tests
 

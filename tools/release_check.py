@@ -139,6 +139,7 @@ def main(folder):
                 "/notifications",
                 "/offline",
                 "/profile",
+                "/connections",
                 "/",
                 course,
                 "/lesson/" + lessons[0]["id"],
@@ -173,6 +174,7 @@ def main(folder):
             "manager": [
                 "/admin",
                 "/admin/my-profile",
+                "/connections",
                 "/admin/cms",
                 "/admin/catalog",
                 "/admin/data",
@@ -181,6 +183,7 @@ def main(folder):
             "admin": [
                 "/admin/analytics",
                 "/admin/my-profile",
+                "/connections",
                 "/admin/team",
                 "/admin/abilities",
                 "/admin/cms",

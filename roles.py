@@ -237,6 +237,10 @@ class StaffMixin:
                             "lock",
                             "login failed",
                             "2FA changed",
+                            "sign-in method connected",
+                            "sign-in method removed",
+                            "password sign-in enabled",
+                            "other sessions revoked",
                             "credentials",
                             "team",
                         )

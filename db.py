@@ -83,6 +83,11 @@ CREATE INDEX IF NOT EXISTS module_order ON modules(cid,pos);
 CREATE INDEX IF NOT EXISTS lesson_order ON lessons(mid,pos);
 CREATE INDEX IF NOT EXISTS thread_order ON posts(lid,created);
 CREATE INDEX IF NOT EXISTS review_course ON reviews(cid);
+CREATE TABLE IF NOT EXISTS login_proofs (
+ id TEXT PRIMARY KEY,provider TEXT NOT NULL,subject TEXT NOT NULL,display TEXT NOT NULL,
+ purpose TEXT NOT NULL,uid TEXT NOT NULL,sid TEXT NOT NULL,expires BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS proof_expiry ON login_proofs(expires);
+CREATE UNIQUE INDEX IF NOT EXISTS provider_per_user ON identities(uid,provider);
 CREATE INDEX IF NOT EXISTS lf_session_user ON sessions(uid);
 """
 BASE_TABLES = "settings users identities courses modules lessons files enrollments completions certificates posts reviews audit".split()

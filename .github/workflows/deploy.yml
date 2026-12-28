@@ -49,6 +49,7 @@ jobs:
         run: |
           python -m playwright install --with-deps chromium firefox webkit
           python tools/access_check.py chromium firefox webkit
+          python tools/connection_check.py
           npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts axe-core@4.14.1
           python tools/release_check.py "$RUNNER_TEMP/qa/node_modules/axe-core/axe.min.js"
           python tools/ocr_check.py

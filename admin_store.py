@@ -181,6 +181,7 @@ class AdminMixin:
             for u in data["users"]:
                 t.run("UPDATE users SET name=? WHERE id=?", (u["name"], u["id"]))
             t.run("DELETE FROM sessions")
+            t.run("DELETE FROM login_proofs")
             preserve = {
                 "users",
                 "identities",

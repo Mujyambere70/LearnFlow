@@ -1,7 +1,7 @@
 {% extends 'admin/office.html' %}
 {% block work %}<div class="split">
 <form method="post" class="panel" enctype="multipart/form-data">{{action('profile')}}
-<h2>My profile</h2>
+<h2>My profile</h2><a href="/connections">{{t('Sign-in methods')}}</a>
 {% if profile.avatar %}<img width="80" alt="Profile" src="data:image/png;base64,{{profile.avatar}}">{% endif %}
 {{input('avatar','Replace avatar',type='file',required=false)}}
 {{input('full_name','Full name',user.name)}}{{input('email','Email',user.email,'email')}}

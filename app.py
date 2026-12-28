@@ -1,5 +1,4 @@
 import os
-import time
 import secrets
 import hmac
 from pathlib import Path
@@ -158,7 +157,7 @@ def create_app(config=None):
     def secure(r):
         nonce = g.get("nonce", "")
         forms = "'self'"
-        if request.endpoint in ("auth", "start"):
+        if request.endpoint in ("auth", "start", "connections"):
             forms += " https://accounts.google.com https://login.microsoftonline.com https://appleid.apple.com https://github.com https://oauth.yandex.com https://www.facebook.com"
         # The OCR worker and the isolated PyJudge frame use separate WASM policies.
         notebook = request.path == "/study/notes"
@@ -250,34 +249,31 @@ def create_app(config=None):
     @app.route("/register", methods=["GET", "POST"])
     def auth():
         register = request.path == "/register"
-        challenge = session.get("challenge")
-        if challenge and challenge[1] < time.time():
-            session.pop("challenge")
-            challenge = None
+        session.pop("challenge", None)
         if request.method == "POST":
             if register:
                 try:
                     s.register(request.form)
                 except Invalid:
                     return render_template("public/auth.html", register=True,
-                                           challenge=False, invalid=True), 400
-                session.pop("challenge", None)
+                                           invalid=True), 400
+                if request.form.get("next") == "connections":
+                    response = signin(s.authenticate(request.form["email"], request.form["password"]))
+                    response.location = "/connections"
+                    return response
                 return redirect("/login")
-            return signin(
-                s.authenticate(
-                    request.form.get("email", ""),
-                    request.form.get("password", ""),
-                    request.form.get("code", ""),
-                    challenge[0] if challenge else None,
-                    bool(challenge),
-                )
-            )
-        return render_template(
-            "public/auth.html", register=register, challenge=challenge and not register
-        )
+            sid = s.authenticate(request.form.get("email", ""), request.form.get("password", ""),
+                                 request.form.get("code", ""))
+            if not sid:
+                return render_template("public/auth.html", register=False, login_error=True), 401
+            return signin(sid)
+        return render_template("public/auth.html", register=register)
 
     @app.post("/logout")
     def logout():
+        if session.get("pending_login"):
+            with s.tx(True) as t:
+                t.run("DELETE FROM login_proofs WHERE id=?", (session["pending_login"],))
         s.logout(session.get("sid", ""))
         session.clear()
         return redirect("/")

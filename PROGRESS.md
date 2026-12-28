@@ -125,3 +125,10 @@ The four focused tests, local load sample and Chromium 152 registration check pa
 - The eight-client local SQLite sample made 160 requests. Median 46.6 ms, p95 192.2 ms, peak 104.8 MiB. The last in-app reminder finished after 590.4 ms. These are synthetic results.
 - Commands: `python -m unittest discover -s tests -v`, `python tools/load_check.py`, `CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/video_check.py`. Hosted checks also run `python tools/load_check.py seed` and `python tools/load_check.py verify` around a native PostgreSQL restore. See the matching workflow for actual results.
 - Pending: human screen-reader testing, native-language speech review, low-memory phone and full-length video testing, and production traffic measurements. Keep secrets and native backups separate from application archives.
+
+## Linked sign-in methods
+
+- Replaced automatic creation on the first provider callback with an explicit existing-account connection or new student registration. Existing provider mappings remain valid. No automatic account merge. Provider-only learners can enable password sign-in after fresh provider verification.
+- Added /connections, single-use /auth/finish requests, revocation of stale sessions, recent activity and learner password changes. Added a multilingual link from both staff and learner profiles.
+- Local commands passed. `python -m unittest discover -s tests -v` ran 195 tests. `CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/connection_check.py` verified the browser flow at 390px with a simulated OAuth provider. Six integrations use mocks in unit tests. Hosted checks run both database suites and the browser exercise. Confirm hosted results against the commit in GitHub Actions.
+- No live identities were moved. Live consent, real provider callbacks and account-specific connections need verification by their account holders. An existing pair of separate profiles retains separate activity and progress.

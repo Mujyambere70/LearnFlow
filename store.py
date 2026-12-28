@@ -1,3 +1,4 @@
+from account_links import AccountLinksMixin
 from evidence import V151Mixin
 from paths import PathMixin
 from cohorts import CohortMixin
@@ -17,6 +18,7 @@ from db import Database
 
 
 class Store(
+    AccountLinksMixin,
     V151Mixin,
     PathMixin,
     CohortMixin,

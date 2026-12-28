@@ -27,6 +27,16 @@ def number(v, high=9999):
     return int(v)
 
 
+def password_credentials(data):
+    email = field(data, "email", 254).casefold()
+    pw = data.get("password", "")
+    if (not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+            or email.endswith("@sso.invalid")
+            or not 12 <= len(pw) <= 256 or data.get("confirm", pw) != pw):
+        raise Invalid()
+    return email, generate_password_hash(pw)
+
+
 class CoreMixin:
     def protect(self, secret):
         self.fernet = Fernet(
@@ -66,20 +76,14 @@ class CoreMixin:
 
     def register(self, data, role="student"):
         name = field(data, "name", 64)
-        email = field(data, "email", 254).casefold()
-        pw = data.get("password", "")
-        if (
-            not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
-            or not 12 <= len(pw) <= 256
-            or data.get("confirm", pw) != pw
-            or role not in ROLES or role == "owner"
-        ):
+        email, password_hash = password_credentials(data)
+        if role not in ROLES or role == "owner":
             raise Invalid()
         uid = key()
         with self.tx(True) as t:
             if not t.run(
                 "INSERT INTO users(id,email,name,password,role) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
-                (uid, email, name, generate_password_hash(pw), role),
+                (uid, email, name, password_hash, role),
             ).rowcount:
                 raise Invalid()
             self.save_details(t, uid, data)
@@ -117,42 +121,50 @@ class CoreMixin:
                 (identity or email.strip().casefold(),),
                 True,
             )
-            if not u or not u["active"] or u["locked"] > now():
-                return None
-            ok = bool(
-                identity
-                or (
-                    u["password"]
-                    and check_password_hash(u["password"], (password or "")[:257])
-                )
+            ok = self.check_login(t, u, password, code, identity, challenge)
+            return self.open_session(t, u["id"]) if ok is True else ok
+
+    def check_login(self, t, u, password, code, identity=False, challenge=False):
+        if not u or not u["active"] or u["locked"] > now():
+            return None
+        ok = bool(
+            identity
+            or (
+                u["password"]
+                and check_password_hash(u["password"], (password or "")[:257])
             )
-            step = now() // 30
-            if ok and u["otp"]:
-                if identity and not challenge:
-                    return "challenge"
-                otp = pyotp.TOTP(self.fernet.decrypt(u["otp"]).decode())
-                ok = (
-                    step > u["last_step"]
-                    and code.isascii()
-                    and otp.verify(code, for_time=step * 30)
-                )
-            if not ok:
-                count = u["failed"] + 1
-                t.run(
-                    "UPDATE users SET failed=?,locked=? WHERE id=?",
-                    (count % 5, now() + 900 if count >= 5 else 0, u["id"]),
-                )
-                t.log(u["id"], "lock" if count >= 5 else "login failed")
-                return None
+        )
+        step = now() // 30
+        if ok and u["otp"]:
+            if identity and not challenge:
+                return "challenge"
+            otp = pyotp.TOTP(self.fernet.decrypt(u["otp"]).decode())
+            ok = (
+                step > u["last_step"]
+                and len(code) == 6 and code.isascii()
+                and otp.verify(code, for_time=step * 30)
+            )
+        if not ok:
+            count = u["failed"] + 1
             t.run(
-                "UPDATE users SET failed=0,locked=0,last_step=? WHERE id=?",
-                (step if u["otp"] else 0, u["id"]),
+                "UPDATE users SET failed=?,locked=? WHERE id=?",
+                (count % 5, now() + 900 if count >= 5 else 0, u["id"]),
             )
-            sid = key()
-            t.run("DELETE FROM sessions WHERE expires<=?", (now(),))
-            t.run("INSERT INTO sessions VALUES(?,?,?)", (sid, u["id"], now() + 3600))
-            t.log(u["id"], "login")
-            return sid
+            t.log(u["id"], "lock" if count >= 5 else "login failed")
+            return None
+        t.run(
+            "UPDATE users SET failed=0,locked=0,last_step=? WHERE id=?",
+            (step if u["otp"] else 0, u["id"]),
+        )
+        return True
+
+    @staticmethod
+    def open_session(t, uid):
+        sid = key()
+        t.run("DELETE FROM sessions WHERE expires<=?", (now(),))
+        t.run("INSERT INTO sessions VALUES(?,?,?)", (sid, uid, now() + 3600))
+        t.log(uid, "login")
+        return sid
 
     def current(self, sid):
         with self.tx() as t:

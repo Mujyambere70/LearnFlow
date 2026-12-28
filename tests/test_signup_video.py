@@ -1,6 +1,7 @@
 import os
 from unittest.mock import patch, MagicMock
 from pathlib import Path
+from flask import redirect
 from app import create_app
 from db import key, Invalid
 from lms_store import CLIPS
@@ -39,12 +40,23 @@ class SignupVideo(PlatformCase):
                 info = dict(sub="42", id=42, name="Learner", email="admin@learnflow.demo")
                 client.authorize_access_token.return_value = {"userinfo": info}
                 client.get.return_value.json.return_value = info
+                client.authorize_redirect.return_value = redirect("/mock")
                 ids = []
-                for _ in range(2):
+                for attempt in range(2):
+                    self.post("/auth/"+n)
+                    with self.c.session_transaction() as sess:
+                        state = sess["oauth_start"][1]
                     url = "/auth/"+n+"/callback"
-                    r = (self.c.post(url, data={"state":"test","code":"mock"}) if n=="Apple"
-                         else self.c.get(url+"?state=test&code=mock"))
+                    r = (self.c.post(url, data={"state":state,"code":"mock"}) if n=="Apple"
+                         else self.c.get(url+"?state="+state+"&code=mock"))
                     self.assertEqual(r.status_code, 302)
+                    if not attempt:
+                        self.assertEqual(r.location, "/auth/finish")
+                        with self.c.session_transaction() as sess:
+                            self.assertNotIn("sid", sess)
+                            proof = sess["pending_login"]
+                        self.assertEqual(self.post("/auth/finish", proof=proof, action="new",
+                                                  name="Learner").status_code, 302)
                     with self.c.session_transaction() as sess:
                         user = self.s.current(sess["sid"])
                     self.assertEqual(user["role"], "student")
