@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.100
+A list keeps several values together. Record each session in
+
+00:00:04.100 --> 00:00:08.200
+minutes, separated by commas inside square brackets.
+
+00:00:08.200 --> 00:00:12.100
+Positions start at zero. The first item is twenty five. The last
+
+00:00:12.100 --> 00:00:16.000
+item can also be found at index minus one.
+
+00:00:16.000 --> 00:00:19.500
+Sum adds the entries. Twenty five plus thirty gives fifty five.
+
+00:00:19.500 --> 00:00:23.000
+Forty five more brings us to one hundred minutes.
+
+00:00:23.000 --> 00:00:26.600
+To display hours and minutes, divide by sixty and keep the
+
+00:00:26.600 --> 00:00:30.200
+remainder. The result is one hour and forty minutes.

@@ -9,7 +9,10 @@
 <form method="post" enctype="multipart/form-data">{{action('lesson')}}
 <input type="hidden" name="mid" value="{{m.id}}"><input type="hidden" name="id" value="{{l.id}}">
 {{input('title','Title',l.title)}}{{input('pos','Order',l.pos or lessons|length+1,'number')}}
-{{area('notes','Notes (Markdown)',l.notes)}}{{input('url','YouTube or Vimeo URL',l.video,'url',false)}}
+{{area('notes','Notes (Markdown)',l.notes)}}{{input('url','YouTube or Vimeo URL',l.video if l.video and not l.video.startswith('clip:') else '','url',false)}}
+<label>{{t('Lesson video')}}<select name="clip"><option value="">{{t('None')}}</option>
+{% for slug,title in lesson_clips.items() %}<option value="{{slug}}" {% if l.video=='clip:'+slug %}selected{% endif %}>{{title}}</option>{% endfor %}
+</select></label>
 {{input('video','Video (MP4)',type='file',required=false)}}{{input('attachment','Attachment (PDF, PNG, JPEG)',type='file',required=false)}}
 {{input('question','Quiz question',l.question,required=false)}}{{input('answer','Correct answer',l.answer,required=false)}}
 <label>{{t('Practice')}}<select name="lab"><option value="">{{t('None')}}</option>{% if l.lab and not l.lab.startswith(('code:', 'deck:')) %}<option selected translate="no">{{l.lab}}</option>{% endif %}{% for k,p in problems.items() %}<option value="code:{{k}}" {% if l.lab=='code:'+k %}selected{% endif %}>{{p.title}}</option>{% endfor %}{% for d in decks %}<option value="deck:{{d.id}}" {% if l.lab=='deck:'+d.id %}selected{% endif %}>{{t('Flashcards')}} · {{d.title}}</option>{% endfor %}</select></label>

@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.200
+Define a function with two inputs. The caller supplies a list of
+
+00:00:03.200 --> 00:00:06.400
+study times and a target in minutes.
+
+00:00:06.400 --> 00:00:09.900
+Inside the function, subtract the minutes already studied. The
+
+00:00:09.900 --> 00:00:13.400
+variable gap is local to this call.
+
+00:00:13.400 --> 00:00:16.700
+If you exceeded the target, a negative time would be confusing.
+
+00:00:16.700 --> 00:00:20.000
+Return the larger of zero and the gap.
+
+00:00:20.000 --> 00:00:23.700
+Forty plus fifty is ninety. The result is thirty minutes left. Try a
+
+00:00:23.700 --> 00:00:27.400
+goal of eighty to test the zero case.

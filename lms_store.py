@@ -7,6 +7,14 @@ from db import Missing, key, now, Invalid
 from core_store import field, number
 from i18n import LANGS
 
+CLIPS = {
+    "variables": "Variables and values", "lists": "Sum a week of study",
+    "decisions": "Check a study goal", "loops": "Count focused sessions",
+    "functions": "Write a reusable function", "planner": "Project: a weekly planner",
+    "median": "Mean and outliers", "chart": "Choose a chart",
+    "research": "Find the research question", "change": "Describe a change",
+}
+
 LEVELS = ("Beginner", "Intermediate", "Advanced")
 
 
@@ -212,7 +220,12 @@ class LmsMixin:
                     ):
                         raise PermissionError()
                     video = field(data, "url", 500, True)
-                    if video:
+                    clip = field(data, "clip", 40, True)
+                    if clip:
+                        if clip not in CLIPS or video:
+                            raise Invalid()
+                        video = "clip:" + clip
+                    elif video:
                         try:
                             v = urlsplit(video)
                         except ValueError:

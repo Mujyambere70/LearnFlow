@@ -155,7 +155,7 @@ def create_app(config=None):
     def secure(r):
         nonce = g.get("nonce", "")
         forms = "'self'"
-        if request.endpoint == "start":
+        if request.endpoint in ("auth", "start"):
             forms += " https://accounts.google.com https://login.microsoftonline.com https://appleid.apple.com https://github.com https://oauth.yandex.com https://www.facebook.com"
         # The OCR worker and the isolated PyJudge frame use separate WASM policies.
         notebook = request.path == "/study/notes"
@@ -234,6 +234,10 @@ def create_app(config=None):
         )
         return response
 
+    @app.get("/auth", strict_slashes=False)
+    def auth_redirect():
+        return redirect("/login")
+
     @app.route("/login", methods=["GET", "POST"])
     @app.route("/register", methods=["GET", "POST"])
     def auth():
@@ -244,7 +248,12 @@ def create_app(config=None):
             challenge = None
         if request.method == "POST":
             if register:
-                s.register(request.form)
+                try:
+                    s.register(request.form)
+                except Invalid:
+                    return render_template("public/auth.html", register=True,
+                                           challenge=False, invalid=True), 400
+                session.pop("challenge", None)
                 return redirect("/login")
             return signin(
                 s.authenticate(
@@ -286,7 +295,7 @@ def create_app(config=None):
             return redirect("/profile")
         if not g.user["secured"]:
             session.setdefault("seed", pyotp.random_base32())
-        return render_template("public/profile.html")
+        return render_template("public/profile.html", details=s.learner_details(g.user["id"]))
 
     @app.get("/healthz")
     def health():

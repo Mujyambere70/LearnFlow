@@ -2,11 +2,23 @@
 {% set title=t('Join free') if register else t('Sign in') %}
 {% block title %}{{ title }}{% endblock %}
 {% block body %}<section class="panel narrow"><h1>{{ title }}</h1>
+{% if invalid %}<p role="alert">{{ t('Passwords do not match.' if request.form.get('password') != request.form.get('confirm') else 'Check your entries and try again.') }}</p>{% endif %}
+{% if not challenge %}{% for p in providers %}
+<form method="post" action="/auth/{{p}}">{{ token() }}<button class="outline">{{ t('Continue with') }} <bdi>{{ p }}</bdi></button></form>
+{% endfor %}{% endif %}
 <form method="post">{{ token() }}
-{% if register %}{{ input('name','Name') }}{% endif %}
-{% if not challenge %}{{ input('email','Email','','email') }}
-{{ input('password','Password (12+ characters)','','password',true,'minlength="12" maxlength="256"') }}{% endif %}
-{% if not register %}{{ input('code','Authenticator code if enabled','','text',challenge,'inputmode="numeric"') }}{% endif %}
+{% set details=request.form %}
+{% if register %}{{ input('name','Full name',details.get('name',''),'text',true,'autocomplete="name" maxlength="64"') }}{% endif %}
+{% if not challenge %}
+{{ input('email','Email',details.get('email',''),'email',true,'autocomplete="email" maxlength="254"') }}
+{% if register %}
+{% include 'public/details.html' %}
+{{ input('password','Password (12+ characters)','','password',true,'autocomplete="new-password" minlength="12" maxlength="256"') }}
+{{ input('confirm','Confirm password','','password',true,'autocomplete="new-password" minlength="12" maxlength="256"') }}
+{% else %}
+{{ input('password','Password (12+ characters)','','password',true,'autocomplete="current-password" maxlength="256"') }}
+{% endif %}{% endif %}
+{% if not register %}{{ input('code','Authenticator code if enabled','','text',challenge,'inputmode="numeric" autocomplete="one-time-code"') }}{% endif %}
 <button>{{ title }}</button></form>
-{% if not register %}{% for p in providers %}<form method="post" action="/auth/{{p}}">{{ token() }}<button class="outline">{{ p }}</button></form>{% endfor %}{% endif %}
+<p><a href="{{ '/login' if register else '/register' }}">{{ t('Sign in' if register else 'Join free') }}</a></p>
 </section>{% endblock %}

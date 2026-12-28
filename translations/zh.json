@@ -279,5 +279,12 @@
   "Use a private device. Local copies are readable in this browser profile. Sync before signing out to avoid losing changes.": "请使用个人设备。此浏览器配置文件可读取本地副本。退出前请同步更改。",
   "Python practice cannot certify a course alone. Pass a server-checked quiz or lesson question too.": "仅完成 Python 练习不能获得证书。还需通过服务器评分的测验或课程问题。",
   "Review both solutions before drawing any conclusion about authorship.": "请先人工审阅两份解答，再判断作者身份。",
-  "This record confirms issuance. Python practice is reported by the browser and is not an independently verified grade.": "此记录确认已颁发证书。Python 练习结果由浏览器上报，未经独立评分。"
+  "This record confirms issuance. Python practice is reported by the browser and is not an independently verified grade.": "此记录确认已颁发证书。Python 练习结果由浏览器上报，未经独立评分。",
+  "Confirm password": "确认密码",
+  "Continue with": "继续使用",
+  "Full name": "姓名",
+  "Lesson video": "课程视频",
+  "Passwords do not match.": "两次密码不一致。",
+  "Phone (optional)": "电话（选填）",
+  "What do you want to learn? (optional)": "你想学什么？（选填）"
 }

@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.400
+We want the number of sessions lasting at least thirty minutes.
+
+00:00:03.400 --> 00:00:06.800
+Summing all minutes answers a different question.
+
+00:00:06.800 --> 00:00:10.100
+Start the counter at zero before the loop. Putting this line inside
+
+00:00:10.100 --> 00:00:13.400
+the loop would erase earlier matches.
+
+00:00:13.400 --> 00:00:16.733
+Each pass takes one number. Twenty five fails. Thirty and forty five
+
+00:00:16.733 --> 00:00:20.067
+both qualify. Ten fails. Only the matching values increase the
+
+00:00:20.067 --> 00:00:23.400
+counter.
+
+00:00:23.400 --> 00:00:27.300
+Print after the loop. The result is two. Add another thirty minute
+
+00:00:27.300 --> 00:00:31.200
+session to the list and check that the answer becomes three.

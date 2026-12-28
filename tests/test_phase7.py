@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import tomllib
 import unittest
 from unittest.mock import patch
 from test_phase1 import PlatformCase
@@ -48,11 +49,14 @@ class Distribution(unittest.TestCase):
         self.assertIn("cron: '17 * * * *'", workflow)
         self.assertIn("reminder_worker.py --once", workflow)
         self.assertIn("flyctl console --app michel-learnflow", workflow)
-        self.assertIn("min_machines_running = 0", config)
-        self.assertIn('auto_stop_machines = "stop"', config)
-        self.assertIn('primary_region = "sin"', config)
-        self.assertIn('memory = "512mb"', config)
-        self.assertIn('processes = ["web"]', config)
+        parsed = tomllib.loads(config)
+        service = parsed["http_service"]
+        self.assertEqual(service["min_machines_running"], 0)
+        self.assertEqual(service["auto_stop_machines"], "stop")
+        self.assertTrue(service["auto_start_machines"])
+        self.assertEqual(parsed["primary_region"], "sin")
+        self.assertEqual(parsed["vm"][0]["memory"], "512mb")
+        self.assertEqual(service["processes"], ["web"])
 
 
 class Release(PlatformCase):

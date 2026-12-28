@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.100
+Suppose your goal is two hours this week. Keep both values in
+
+00:00:03.100 --> 00:00:06.200
+minutes so you compare like units.
+
+00:00:06.200 --> 00:00:09.500
+A comparison returns true or false. This branch runs only if the
+
+00:00:09.500 --> 00:00:12.800
+total reaches or exceeds the goal.
+
+00:00:12.800 --> 00:00:15.900
+Line up else with if. Here the comparison is false. The indented
+
+00:00:15.900 --> 00:00:19.000
+line shows twenty minutes left.
+
+00:00:19.000 --> 00:00:22.067
+Try the exact boundary. One hundred twenty is equal to the goal. The
+
+00:00:22.067 --> 00:00:25.133
+first branch now runs. What would change with a strict greater than
+
+00:00:25.133 --> 00:00:28.200
+sign?

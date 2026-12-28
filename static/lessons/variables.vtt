@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.300
+You have three study sessions today. Give that count a name so you
+
+00:00:04.300 --> 00:00:08.600
+can reuse it later. The equals sign stores the value on the right.
+
+00:00:08.600 --> 00:00:12.600
+Each session lasts twenty five minutes. Store that duration
+
+00:00:12.600 --> 00:00:16.600
+separately. The names tell us which number measures time.
+
+00:00:16.600 --> 00:00:19.900
+The star means multiplication. Python reads the two stored values
+
+00:00:19.900 --> 00:00:23.200
+and saves their product in total.
+
+00:00:23.200 --> 00:00:27.000
+Printing shows seventy five minutes. Change sessions to four and run
+
+00:00:27.000 --> 00:00:30.800
+all the lines again. You should now see one hundred.

@@ -1,11 +1,13 @@
 from io import BytesIO
 from base64 import b64decode
 from flask import g, request, render_template, redirect, send_file
-from lms_store import LEVELS
+from lms_store import LEVELS, CLIPS
 from certificates import pdf
 
 
 def setup(app, s, require):
+    app.jinja_env.globals["lesson_clips"] = CLIPS
+
     @app.get("/")
     def home():
         q = request.args.get("q", "").strip()[:100]

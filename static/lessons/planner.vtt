@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.800
+Build a weekly report from four sessions. First calculate the total
+
+00:00:03.800 --> 00:00:07.600
+by hand. It should be one hundred ten minutes.
+
+00:00:07.600 --> 00:00:10.800
+Split the total into whole hours and leftover minutes. The two
+
+00:00:10.800 --> 00:00:14.000
+variables now hold one and fifty.
+
+00:00:14.000 --> 00:00:17.600
+Reuse your function from the previous lesson. A target of one
+
+00:00:17.600 --> 00:00:21.200
+hundred fifty leaves forty minutes to plan.
+
+00:00:21.200 --> 00:00:25.600
+Check the report against your hand calculation. Test an empty week,
+
+00:00:25.600 --> 00:00:30.000
+an exact match and a week above target before trusting your program.

@@ -109,4 +109,7 @@ def setup(app, store, signin):
         if sid == "challenge":
             session["challenge"] = [uid, time.time() + 180]
             return redirect("/login")
-        return signin(sid)
+        response = signin(sid)
+        if not store.learner_details(uid):
+            response.location = "/profile"
+        return response

@@ -48,6 +48,22 @@ class CoreMixin:
                 <= maximum
             )
 
+    def learner_details(self, uid):
+        with self.tx() as t:
+            return t.one("SELECT phone,bio FROM profiles WHERE uid=?", (uid,)) or {}
+
+    @staticmethod
+    def save_details(t, uid, data):
+        if "phone" not in data and "bio" not in data:
+            return
+        phone = field(data, "phone", 32, True)
+        if phone and not re.fullmatch(r"\+?[0-9][0-9 ().-]{5,30}", phone):
+            raise Invalid()
+        t.run("""INSERT INTO profiles(uid,phone,bio,avatar,preference)
+                 VALUES(?,?,?,'','all') ON CONFLICT(uid) DO UPDATE SET
+                 phone=excluded.phone,bio=excluded.bio""",
+              (uid, phone, field(data, "bio", 300, True)))
+
     def register(self, data, role="student"):
         name = field(data, "name", 64)
         email = field(data, "email", 254).casefold()
@@ -55,6 +71,7 @@ class CoreMixin:
         if (
             not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
             or not 12 <= len(pw) <= 256
+            or data.get("confirm", pw) != pw
             or role not in ROLES or role == "owner"
         ):
             raise Invalid()
@@ -65,6 +82,7 @@ class CoreMixin:
                 (uid, email, name, generate_password_hash(pw), role),
             ).rowcount:
                 raise Invalid()
+            self.save_details(t, uid, data)
             t.log(uid, "register", role)
         return uid
 
@@ -183,4 +201,5 @@ class CoreMixin:
                     "UPDATE users SET name=? WHERE id=?",
                     (field(data, "name", 64), u["id"]),
                 )
+                self.save_details(t, u["id"], data)
                 t.log(u["id"], "profile")

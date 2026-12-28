@@ -226,18 +226,24 @@ Five consecutive failed password or authenticator attempts lock the account for 
 
 The admin database viewer displays up to 150 rows. CSV export includes the entire selected table with sensitive fields masked. Backups are encrypted JSON envelopes. They contain account data, media, course records, private study records and audit history. Sessions and temporary rate counters are excluded. Restore requires the original secret, a current Owner present in the snapshot and matching account IDs, roles and activation states. Live credentials, grants, page rules and security history stay in place. Test a restore on a separate database first. Restore replaces application data in a transaction and clears sessions. The default restore request limit is 128 MiB. Set RESTORE_LIMIT_MB before importing a larger file and allow enough memory for decoding.
 
+## Registration and lesson videos
+
+Email registration asks for a full name and password confirmation. Phone and learning goals are optional and editable from Profile. Both registration and login offer configured providers. New provider users can finish their details in Profile. Keep using the original sign-in method for existing accounts, especially staff accounts.
+
+In Builder, choose a Lesson video or supply an external video URL. Ten original English micro-lessons with synthetic narration and WebVTT captions are bundled in static/lessons. These clips are public assets. Keep restricted videos in the authenticated MP4 upload feature. Save the lesson and submit the course for approval.
+
 ## Optional identity providers
 
 Set both `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` for the providers you want. Unconfigured buttons stay hidden. The callback path is case sensitive.
 
-| Variable prefix | Callback path |
+| Variable prefix | Production redirect URI |
 |---|---|
-| GOOGLE | /auth/Google/callback |
-| GITHUB | /auth/GitHub/callback |
-| MICROSOFT | /auth/Microsoft/callback |
-| YANDEX | /auth/Yandex/callback |
-| APPLE | /auth/Apple/callback |
-| FACEBOOK | /auth/Facebook/callback |
+| GOOGLE | https://michel-learnflow.fly.dev/auth/Google/callback |
+| GITHUB | https://michel-learnflow.fly.dev/auth/GitHub/callback |
+| MICROSOFT | https://michel-learnflow.fly.dev/auth/Microsoft/callback |
+| YANDEX | https://michel-learnflow.fly.dev/auth/Yandex/callback |
+| APPLE | https://michel-learnflow.fly.dev/auth/Apple/callback |
+| FACEBOOK | https://michel-learnflow.fly.dev/auth/Facebook/callback |
 
 Register the full callback URL with the provider. Microsoft defaults to personal accounts. Set MICROSOFT_TENANT to the specific directory ID for an organization. Apple requires a signed client secret with a valid expiry and a production HTTPS callback. First sign-in creates a student identified by provider and subject, with an internal address under sso.invalid. Matching names or emails never merge accounts automatically.
 

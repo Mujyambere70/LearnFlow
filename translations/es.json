@@ -279,5 +279,12 @@
   "Use a private device. Local copies are readable in this browser profile. Sync before signing out to avoid losing changes.": "Usa un dispositivo privado. Las copias se pueden leer en este perfil. Sincroniza antes de salir.",
   "Python practice cannot certify a course alone. Pass a server-checked quiz or lesson question too.": "La práctica de Python por sí sola no da un certificado. Supera también una prueba o pregunta corregida por el servidor.",
   "Review both solutions before drawing any conclusion about authorship.": "Revisa ambas soluciones antes de sacar conclusiones sobre la autoría.",
-  "This record confirms issuance. Python practice is reported by the browser and is not an independently verified grade.": "Este registro confirma la emisión. El navegador comunica los resultados de Python sin evaluación independiente."
+  "This record confirms issuance. Python practice is reported by the browser and is not an independently verified grade.": "Este registro confirma la emisión. El navegador comunica los resultados de Python sin evaluación independiente.",
+  "Confirm password": "Confirmar contraseña",
+  "Continue with": "Continuar con",
+  "Full name": "Nombre completo",
+  "Lesson video": "Vídeo de la lección",
+  "Passwords do not match.": "Las contraseñas no coinciden.",
+  "Phone (optional)": "Teléfono (opcional)",
+  "What do you want to learn? (optional)": "¿Qué quieres aprender? (opcional)"
 }
