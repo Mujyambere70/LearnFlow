@@ -177,7 +177,7 @@ def build(item, voice):
         subprocess.run(["ffmpeg","-nostdin","-loglevel","error","-y","-f","image2pipe","-framerate",str(FPS),
                         "-vcodec","png","-i","slides","-i","talk.wav","-vf","format=yuv420p",
                         "-c:v","libx264","-threads","2","-preset","veryfast","-crf","20",
-                        "-af","highpass=f=70,loudnorm=I=-16:LRA=7:TP=-2","-ar","44100",
+                        "-af","highpass=f=70,loudnorm=I=-16:LRA=7:TP=-2,aresample=44100,alimiter=limit=0.65:level=false:latency=true","-ar","44100",
                         "-c:a","aac","-b:a","96k","-movflags","+faststart",str(target)], cwd=work, check=True)
         meta = json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries",
                           "stream=codec_name,duration","-of","json",str(target)]))
@@ -185,8 +185,16 @@ def build(item, voice):
         if (video["codec_name"] != "h264" or sound["codec_name"] != "aac" or
                 max(abs(float(stream["duration"])-samples/RATE) for stream in (video,sound)) > .2):
             raise ValueError("Invalid render " + slug)
+        # Check the decoded AAC stream since encoding can add new peaks.
+        meter = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(target),
+                                "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
+                               capture_output=True, text=True, check=True).stderr.split("Summary:")[-1]
+        loudness = float(re.search(r"I:\s+(-?[0-9.]+) LUFS", meter)[1])
+        peak = float(re.search(r"Peak:\s+(-?[0-9.]+) dBFS", meter)[1])
+        if peak >= 0 or not -22 < loudness < -12:
+            raise ValueError(f"{slug} outside speech limits ({peak} dBTP, {loudness} LUFS)")
         (DEST/(slug+".vtt")).write_text("\n".join(cues))
-        print(slug, round(samples/RATE,1), flush=True)
+        print(slug, round(samples/RATE,1), loudness, peak, flush=True)
 
 
 if __name__ == "__main__":

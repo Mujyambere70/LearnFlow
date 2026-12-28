@@ -138,3 +138,5 @@ The four focused tests, local load sample and Chromium 152 registration check pa
 - Three new course syllabi and 45 walkthroughs, six project rubrics, 42 browser labs, 42 quizzes and three final exams.
 - Two upload batches covered 25 PDFs with four duplicate pairs. The lessons use original Python 3 examples. The source PDFs and OCR text stay outside Git.
 - Local verification commands are `python -m unittest discover -s tests -v`, `python -m pyflakes *.py tests/*.py tools/*.py` and `python -m bandit -q *.py`. The first full SQLite run passed 199 tests. Recheck after changes via release CI, including PostgreSQL, container media and Fly revision checks.
+
+The 390px Chromium run exercised all 42 reference solutions in the browser worker. All 168 example cases passed and no tested lesson had horizontal overflow. The first exercise also passed submission and the quiz through the UI. The first neural render showed occasional intersample peaks, so the build now limits peaks and checks the decoded AAC for every clip. The desktop extension tasks still need manual review by the learner.
