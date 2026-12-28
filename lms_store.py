@@ -4,6 +4,7 @@ from db import postgres_sql
 import hmac
 import course_quiz
 import python_track
+import theory
 import lesson_media
 from io import BytesIO
 from urllib.parse import urlsplit
@@ -64,7 +65,7 @@ class LmsMixin:
             if t.pg:
                 t.run("SELECT pg_advisory_xact_lock(7214962)")
             if t.one("SELECT 1 FROM audit WHERE id=?", (receipt,)):
-                return False
+                return theory.upgrade(t)
             author = t.one("SELECT id FROM users WHERE email=? AND active=0 AND role='instructor'",
                            ("catalog@learnflow.invalid",))
             if not author:
@@ -93,6 +94,7 @@ class LmsMixin:
                     cursor.executemany(postgres_sql(sql)[0] if t.pg else sql, rows)
             t.run("INSERT INTO audit VALUES(?,?,?,?,?)",
                   (receipt, "system", "install catalog", python_track.EDITION, created))
+            theory.upgrade(t)
             return True
 
     @staticmethod

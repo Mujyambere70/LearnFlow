@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from test_phase1 import PlatformCase
 from course_quiz import parse
+from theory import full_quiz, EXTRA, QUESTIONS, ORIGINAL
 from db import Invalid, key, Missing
 from lms_views import transcript
 from python_track import TRACK, LABS, identity
@@ -8,7 +9,7 @@ from python_track import TRACK, LABS, identity
 
 def answers(row):
     fields = {"action": "finish", "answer": row["answer"]}
-    for i, item in enumerate(parse(row["quiz"])[1], 1):
+    for i, item in enumerate(parse(full_quiz(row))[1], 1):
         fields["choice"+str(i)] = item[1]
     return fields
 
@@ -44,12 +45,13 @@ class PythonTrack(PlatformCase):
                 self.assertIn(row["title"], public)
                 self.assertNotIn(row["question"], public)
                 self.assertEqual(transcript(slug), " ".join(row["narration"]))
-                final, items = parse(row["quiz"])
+                final, items = parse(full_quiz(row))
                 self.assertEqual(final, i == 14)
-                self.assertEqual(len(items), 10 if final else 1)
+                self.assertEqual(len(items), 10)
                 if not final:
                     self.assertEqual(len(LABS[slug]["tests"]), 4)
                 material = self.s.lesson(student, identity(slug))
+                self.assertEqual(len(material["quiz"]["options"]), 10)
                 self.assertNotIn("answer", material["l"])
                 self.assertEqual(material["quiz"]["locked"], final)
                 self.assertIn(slug + ".mp4", self.c.get("/lesson/" + identity(slug)).text)
@@ -93,3 +95,34 @@ class PythonTrack(PlatformCase):
         for text in ("!final", "one|two", "question|yes|no|yes", "q||a|b"):
             with self.assertRaises(Invalid):
                 parse(text)
+
+    def test_existing_courses_upgrade_once_without_overwriting_staff_edits(self):
+        self.s.install_python_track()
+        cid = next(iter(ORIGINAL))
+        with self.s.tx(True) as t:
+            t.run("INSERT INTO courses SELECT ?,owner,title,summary,level,language,tags,state,created FROM courses WHERE id=?", (cid,self.cid))
+            mid = key()
+            t.run("INSERT INTO modules VALUES(?,?,?,1)", (mid,cid,"First"))
+            t.run("INSERT INTO lessons VALUES(?,?,?,?,?,?,?,?,?)", (mid,mid,"Intro",1,"notes","clip:variables","q","a",""))
+            from unittest.mock import patch
+            import theory
+            real = identity
+            with patch.object(theory, "identity", side_effect=lambda n: real("retry" if n=="theory-1" else n)):
+                t.run("UPDATE files SET content=? WHERE lid=?", ("edited|A|B|C",identity("py1-01")))
+                t.run("UPDATE files SET content=? WHERE lid=?", (TRACK[1][1]["quiz"],identity("py1-02")))
+                self.assertTrue(theory.upgrade(t))
+                self.assertFalse(theory.upgrade(t))
+            def read(lid):
+                return t.one("SELECT content FROM files WHERE lid=? AND kind='assessment'", (lid,))["content"]
+            self.assertEqual(read(identity("py1-01")), "edited|A|B|C")
+            self.assertEqual(len(parse(read(identity("py1-02")))[1]),10)
+            self.assertEqual(len(parse(read(mid))[1]),10)
+
+    def test_theory_bank(self):
+        quizzes = [full_quiz(row) for rows in TRACK.values() for row in rows]
+        quizzes += [EXTRA[k]+"\n"+QUESTIONS[k] for k in EXTRA]
+        self.assertEqual(len(quizzes),55)
+        for text in quizzes:
+            _, items = parse(text)
+            self.assertEqual(len(items),10)
+            self.assertEqual(len({q[0] for q in items}),10)

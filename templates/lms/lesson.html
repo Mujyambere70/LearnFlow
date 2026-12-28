@@ -40,6 +40,8 @@
 {% elif l.lab %}<p>{% if l.lab.startswith('code:') and l.lab[5:] in problems %}<a href="/code/{{l.lab[5:]}}">{{t('Client-reported practice')}} · {{problems[l.lab[5:]].title}}</a> · <span id="lab-status" data-done="✓ {{t('Solved')}}">{% if lab_passed %}✓ {{t('Solved')}}{% else %}{{t('Pass all tests before completing this lesson.')}}{% endif %}</span>{% else %}<a href="/code">PyJudge · <span translate="no">{{l.lab}}</span></a>{% endif %}</p>{% endif %}
 {% if enrolled %}<section id="assessment">
 {% if quiz.options %}<h2>{{t('Server-checked quiz')}}</h2>
+<p lang="en" translate="no">{{quiz.options|length}} multiple-choice questions and one written answer.
+{% if quiz.final %}Pass with at least 80% on the choices and a correct written answer.{% else %}Answer every question correctly to pass. You can retry.{% endif %}</p>
 {% if feedback and feedback.practice %}<p role="alert">{{t('Pass all tests before completing this lesson.')}} <a href="#practice">PyJudge</a></p>
 {% elif feedback and not feedback.locked %}<p role="alert">Multiple choice · {{feedback.score}} / {{quiz.options|length}}. {% if not feedback.written %}Review your written answer. {% endif %}{% if feedback.missed %}Try questions {{feedback.missed|join(', ')}} again.{% endif %}</p>{% endif %}
 {% endif %}
@@ -47,7 +49,8 @@
 {% else %}<form method="post" action="#assessment">{{action('finish')}}
 {% if l.question %}<label><span translate="no">{{l.question}}</span><input name="answer" required maxlength="250" value="{{request.form.get('answer','')}}"></label>{% endif %}
 {% for prompt, choices in quiz.options %}{% set field='choice' ~ loop.index %}
-<label translate="no">{{loop.index}}. {{prompt}}
+{% if loop.first %}<h3 lang="en">Theory test</h3>{% endif %}
+<label translate="no">{{loop.index}}. {{prompt}}{% if feedback and loop.index in feedback.missed %} <strong>· Try again</strong>{% endif %}
 <select name="{{field}}" required><option value="">…</option>
 {% for choice in choices %}<option value="{{choice}}" {% if request.form.get(field)==choice %}selected{% endif %}>{{choice}}</option>{% endfor %}</select></label>
 {% endfor %}{{submit('Complete lesson')}}</form>{% endif %}</section>{% endif %}</article>

@@ -328,7 +328,7 @@ Archives containing video blocks store the encrypted application data and an ord
 
 ## Python studio
 
-The three Python courses each contain four modules, 14 labs including two projects and a final exam. Watch the trace, open the transcript, submit all four practice cases, then complete the two question quiz. Each final requires all earlier lessons, the written answer and at least eight correct choices out of ten. Full project extensions use a self-review rubric. A certificate records course completion with server-checked questions. Browser practice and local project quality are not independently verified.
+The three Python courses each contain four modules, 14 labs including two projects and a final exam. Watch the trace, open the transcript, submit all four practice cases, then complete ten multiple-choice questions and a written question. Each final requires all earlier lessons, the written answer and at least eight correct choices out of ten. Full project extensions use a self-review rubric. A certificate records course completion with server-checked questions. Browser practice and local project quality are not independently verified.
 
 Builder accepts additional lines in the form `prompt | correct | other | other`. Put `!final` on a separate first line to create an exam. The source and example tests are public educational material. These are open study checks, unsuitable for proctored grading.
 
