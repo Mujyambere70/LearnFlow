@@ -776,3 +776,9 @@ dialog .row {
 .bar-item{margin-top:.65rem}
 .bar-item:hover{background:var(--hero)}
 @media(max-width:600px){.ecosystem{gap:7px 13px}.ecosystem button{margin-inline-start:0}}
+
+[data-studio] { min-width:0; margin:1rem 0; border:1px solid var(--line); border-radius:12px; }
+[data-studio] input, [data-studio] textarea { max-width:100%; }
+[data-studio] [hidden] { display:none; }
+[data-studio] video { max-height:18rem; }
+.speech-text { white-space:pre-line; }

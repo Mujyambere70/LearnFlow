@@ -1,31 +1,53 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Builder')}}{% endblock %}
+{% block head %}<script defer src="/static/builder.js"></script>{% endblock %}
+{% macro save(label) %}
+<div class="row">{{submit(label)}}{% if user.role in ('owner','manager') and c and (lessons or label=='Save lesson') %}
+<button name="publish" value="1">{{t('Save and publish')}}</button>{% endif %}</div>
+{% endmacro %}
 {% macro section(m={}) %}
 <form class="panel" method="post">{{action('module')}}<input type="hidden" name="id" value="{{m.id}}">
-{{input('title','Module',m.title)}}{{input('pos','Order',m.pos or modules|length+1,'number')}}{{submit('Save module')}}</form>
+{{input('title','Module',m.title)}}{{input('pos','Order',m.pos or modules|length+1,'number')}}{{save('Save module')}}</form>
 {% endmacro %}
 {% macro edit(m,l={}) %}
-<details class="panel"><summary>{% if l %}<span translate="no">{{ l.title }}</span>{% else %}{{ t('Add lesson') }}{% endif %}</summary>
+<details class="panel" {% if l %}id="lesson-{{l.id}}"{% endif %}><summary>{% if l %}<span translate="no">{{ l.title }}</span>{% else %}{{ t('Add lesson') }}{% endif %}</summary>
 <form method="post" enctype="multipart/form-data">{{action('lesson')}}
-<input type="hidden" name="mid" value="{{m.id}}"><input type="hidden" name="id" value="{{l.id}}">
+<label>{{t('Module')}}<select name="mid">{% for unit in modules %}<option value="{{unit.id}}" {% if unit.id==m.id %}selected{% endif %}>{{unit.title}}</option>{% endfor %}</select></label><input type="hidden" name="id" value="{{l.id}}">
 {{input('title','Title',l.title)}}{{input('pos','Order',l.pos or lessons|length+1,'number')}}
 {{area('notes','Notes (Markdown)',l.notes)}}{{input('url','YouTube or Vimeo URL',l.video if l.video and not l.video.startswith('clip:') else '','url',false)}}
 <label>{{t('Lesson video')}}<select name="clip"><option value="">{{t('None')}}</option>
 {% for slug,title in lesson_clips.items() %}<option value="{{slug}}" {% if l.video=='clip:'+slug %}selected{% endif %}>{{title}}</option>{% endfor %}
 </select></label>
-{{input('video','Video (MP4)',type='file',required=false)}}{{input('attachment','Attachment (PDF, PNG, JPEG)',type='file',required=false)}}
+<fieldset data-studio data-loading="{{t('Loading speech model')}}" data-running="{{t('Transcribing video')}}" data-ready="{{t('Review the transcript before saving.')}}" data-failed="{{t('Enter the transcript manually or retry.')}}" data-limit="{{t('Check file size and video length.')}}">
+<legend>{{t('Video (MP4)')}} · 25 MB</legend>
+{% if l.has_video %}
+<video controls playsinline preload="none" aria-label="{{l.title}}" src="/lesson/{{l.id}}/video"></video>
+<label><input type="checkbox" name="remove_video">{{t('Remove uploaded video and transcript')}}</label>
+{% endif %}
+{{select('speech_language','Spoken language',langs,l.speech_language or c.language)}}
+<label>{{t('Video (MP4)')}}<input type="file" name="video" accept="video/mp4,.mp4"></label>
+<small>{{t('Automatic transcription runs on this device for videos up to 15 minutes.')}} {{t('First download')}} ≈ 64 MB.</small>
+<div class="row"><button type="button" class="quiet" data-retry>{{t('Transcribe video')}}</button>
+<button type="button" data-stop hidden>{{t('Cancel')}}</button></div>
+<p role="status" aria-live="polite"></p>
+<label>{{t('Transcript')}}<textarea dir="auto" name="transcript" rows="6" maxlength="60000">{{l.transcript or ''}}</textarea></label>
+<small>{{t('Plain text or one line per caption with start and end in seconds.')}} <code>0 4 Hello</code></small>
+</fieldset>
+{% if l.has_attachment %}<a href="/lesson/{{l.id}}/attachment">{{t('Download attachment')}}</a>
+<label><input type="checkbox" name="remove_attachment">{{t('Remove attachment')}}</label>{% endif %}
+{{input('attachment','Attachment (PDF, PNG, JPEG)',type='file',required=false)}}
 {{input('question','Quiz question',l.question,required=false)}}{{input('answer','Correct answer',l.answer,required=false)}}
-<label>{{t('Practice')}}<select name="lab"><option value="">{{t('None')}}</option>{% if l.lab and not l.lab.startswith(('code:', 'deck:')) %}<option selected translate="no">{{l.lab}}</option>{% endif %}{% for k,p in problems.items() %}<option value="code:{{k}}" {% if l.lab=='code:'+k %}selected{% endif %}>{{p.title}}</option>{% endfor %}{% for d in decks %}<option value="deck:{{d.id}}" {% if l.lab=='deck:'+d.id %}selected{% endif %}>{{t('Flashcards')}} · {{d.title}}</option>{% endfor %}</select></label>
-{{input('deadline','Deadline',l.deadline or '', 'date', false)}}<small>PyJudge · {{t('Client-reported practice')}}</small>{{submit('Save lesson')}}</form></details>
+<label>{{t('Practice')}}<select name="lab"><option value="">{{t('None')}}</option>{% if l.lab and ((l.lab.startswith('deck:') and l.lab[5:] not in decks|map(attribute='id')|list) or (not l.lab.startswith('deck:') and not l.lab.startswith('code:'))) %}<option selected translate="no">{{l.lab}}</option>{% endif %}{% for k,p in problems.items() %}<option value="code:{{k}}" {% if l.lab=='code:'+k %}selected{% endif %}>{{p.title}}</option>{% endfor %}{% for d in decks %}<option value="deck:{{d.id}}" {% if l.lab=='deck:'+d.id %}selected{% endif %}>{{t('Flashcards')}} · {{d.title}}</option>{% endfor %}</select></label>
+{{input('deadline','Deadline',l.deadline or '', 'date', false)}}<small>PyJudge · {{t('Client-reported practice')}}</small>{{save('Save lesson')}}</form></details>
 {% endmacro %}
 {% block body %}
-<h1>{{t('Builder')}}</h1><div class="columns"><aside><a class="btn" href="/builder">{{t('New course')}}</a>{% for o in owned %}<a class="panel block" href="/builder/{{o.id}}"><strong translate="no">{{o.title}}</strong><br>{{t(o.state)}}</a>{% endfor %}</aside>
+<div class="between"><h1>{{t('Builder')}}</h1>{% if user.role in ('owner','manager') %}<a href="/admin/catalog{% if c %}#course-{{c.id}}{% endif %}">{{t('All courses')}}</a>{% endif %}</div><div class="columns"><aside><a class="btn" href="/builder">{{t('New course')}}</a>{% for o in owned %}<a class="panel block" href="/builder/{{o.id}}"><strong translate="no">{{o.title}}</strong><br>{{t(o.state)}}</a>{% endfor %}</aside>
 <div>{% if not c %}{% set c={} %}{% endif %}
 <form class="panel" method="post">{{action('course')}}{{input('title','Title',c.title)}}{{area('summary','Summary',c.summary)}}
-{{select('level','Difficulty',levels,c.level)}}{{select('language','Language',langs,c.language)}}{{input('tags','Category tags',c.tags)}}{{submit('Save course')}}</form>
+{{select('level','Difficulty',levels,c.level)}}{{select('language','Language',langs,c.language)}}{{input('tags','Category tags',c.tags)}}{{save('Save course')}}</form>
 {% if c %}<div class="between"><a href="/course/{{c.id}}">{{t('Preview')}}</a><b>{{t(c.state)}}</b>
 {% if lessons and c.state=='draft' %}<form method="post">{{action('submit')}}{{submit('Submit for approval')}}</form>{% endif %}</div>
-<p>{{t('Editing returns the course to draft.')}}</p>
+<p>{{t('Editing returns the course to draft.')}} {% if user.role in ('owner','manager') %}{{t('Use Save and publish to keep the course live.')}}{% endif %}</p>
 {% for m in modules %}<h2 translate="no">{{m.title}}</h2>
 <details><summary>{{t('Edit module')}}</summary>{{section(m)}}</details>
 {% for l in lessons if l.mid==m.id %}{{edit(m,l)}}{% endfor %}{{edit(m)}}{% endfor %}

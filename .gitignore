@@ -6,3 +6,4 @@ instance/
 .venv/
 .coverage
 release-files/
+/static/speech-v1/

@@ -8,3 +8,4 @@ tess/core/*             tesseract.js-core 5.1.1 (Tesseract OCR compiled to WebAs
 tess/lang/*.traineddata.gz   Tesseract trained data 4.0.0_best_int for English and Russian,
                         from the npm packages @tesseract.js-data/eng, rus - Apache License 2.0
 Pyodide 0.27.7 from https://registry.npmjs.org/pyodide/-/pyodide-0.27.7.tgz (MPL-2.0). Source and third-party notices at https://github.com/pyodide/pyodide/tree/0.27.7
+speech-v1 is installed by tools/speech_assets.py. Transformers.js 3.8.1 (Apache-2.0), ONNX Runtime Web (MIT, ort-license.txt), Xenova/whisper-tiny converted from openai/whisper-tiny (whisper-license.txt). Sources and checksums in the build script.

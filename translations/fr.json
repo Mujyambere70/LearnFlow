@@ -329,5 +329,21 @@
   "Enter your chat ID and code below within five minutes.": "Saisissez l’identifiant et le code ci-dessous dans les cinq minutes.",
   "Join path": "Rejoindre le parcours",
   "No paths published yet.": "Aucun parcours publié.",
-  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "Terminez les étapes dans l’ordre pour gagner des badges. Les certificats attestent la fin du cours. Les résultats Python du navigateur comptent comme entraînement."
+  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "Terminez les étapes dans l’ordre pour gagner des badges. Les certificats attestent la fin du cours. Les résultats Python du navigateur comptent comme entraînement.",
+  "Save and publish": "Enregistrer et publier",
+  "Use Save and publish to keep the course live.": "Pour garder le cours en ligne, choisissez Enregistrer et publier.",
+  "Spoken language": "Langue parlée",
+  "Transcribe video": "Transcrire la vidéo",
+  "Transcribing video": "Transcription en cours",
+  "Loading speech model": "Chargement du modèle vocal",
+  "Review the transcript before saving.": "Relisez le texte avant de l’enregistrer.",
+  "Enter the transcript manually or retry.": "Saisissez le texte ou réessayez.",
+  "Check file size and video length.": "Vérifiez la taille et la durée de la vidéo.",
+  "Remove uploaded video and transcript": "Supprimer la vidéo importée et sa transcription",
+  "Remove attachment": "Supprimer la pièce jointe",
+  "Download captions": "Télécharger les sous-titres",
+  "Automatic transcription runs on this device for videos up to 15 minutes.": "Cet appareil transcrit automatiquement les vidéos de 15 minutes maximum.",
+  "First download": "Premier téléchargement",
+  "Cancel": "Annuler",
+  "Plain text or one line per caption with start and end in seconds.": "Texte simple ou une ligne par sous-titre avec début et fin en secondes."
 }

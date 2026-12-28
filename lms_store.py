@@ -1,5 +1,6 @@
 import base64
 import hmac
+import lesson_media
 from io import BytesIO
 from urllib.parse import urlsplit
 from PIL import Image, UnidentifiedImageError
@@ -34,6 +35,7 @@ def upload(file, kind):
             b"M4V ",
         ):
             raise Invalid()
+        lesson_media.check_mp4(b)
         mime = "video/mp4"
     elif b.startswith(b"%PDF-") and kind == "attachment" and b"%%EOF" in b[-1024:]:
         mime = "application/pdf"
@@ -91,9 +93,9 @@ class LmsMixin:
        MAX(CASE WHEN seq=1 AND lid IS NULL THEN id END) next_id
        FROM progress GROUP BY cid) p ON p.cid=c.id
    LEFT JOIN catalog_order co ON co.kind='course' AND co.item=c.id
-   WHERE ((?=1 AND c.owner=?) OR (?=0 AND c.state='published'))
+   WHERE ((?=1 AND (c.owner=? OR ?=1)) OR (?=0 AND c.state='published'))
    ORDER BY COALESCE(co.featured,0) DESC,COALESCE(co.pos,10000),e.started IS NULL,e.started DESC,c.created,c.title""",
-                (uid, uid, int(mine), uid, int(mine)),
+                (uid, uid, int(mine), uid, int(self.can_manage_course(u, None)), int(mine)),
             )
             if not q:
                 return rows, []
@@ -219,6 +221,12 @@ class LmsMixin:
                         "SELECT id FROM modules WHERE id=? AND cid=?", (mid, cid)
                     ):
                         raise PermissionError()
+                    lid = data.get("id") or key()
+                    old = None
+                    if data.get("id"):
+                        old = t.one("SELECT l.lab FROM lessons l JOIN modules m ON l.mid=m.id WHERE l.id=? AND m.cid=?", (lid, cid))
+                        if not old:
+                            raise PermissionError()
                     video = field(data, "url", 500, True)
                     clip = field(data, "clip", 40, True)
                     if clip:
@@ -247,7 +255,7 @@ class LmsMixin:
 
                         if lab[5:] not in catalog_problems(t):
                             raise Invalid()
-                    if lab.startswith("deck:") and not self.deck_available(
+                    if lab.startswith("deck:") and (not old or old["lab"] != lab) and not self.deck_available(
                         t, u["id"], lab[5:]
                     ):
                         raise Invalid()
@@ -260,11 +268,10 @@ class LmsMixin:
                         answer,
                         lab,
                     )
-                    lid = data.get("id") or key()
                     if data.get("id"):
                         if not t.run(
-                            "UPDATE lessons SET title=?,pos=?,notes=?,video=?,question=?,answer=?,lab=? WHERE id=? AND mid=?",
-                            (*values, lid, mid),
+                            "UPDATE lessons SET title=?,pos=?,notes=?,video=?,question=?,answer=?,lab=?,mid=? WHERE id=?",
+                            (*values, mid, lid),
                         ).rowcount:
                             raise PermissionError()
                     else:
@@ -279,15 +286,18 @@ class LmsMixin:
                         )
                     if "deadline" in data:
                         self.deadline(t, lid, data["deadline"])
-                    for kind, item in media.items():
-                        if item:
-                            t.run(
-                                "INSERT INTO files VALUES(?,?,?,?) ON CONFLICT(lid,kind) DO UPDATE SET mime=excluded.mime,content=excluded.content",
-                                (lid, kind, *item),
-                            )
+                    lesson_media.save_media(t, lid, data, media, video)
                 else:
                     raise Invalid()
-                t.run("UPDATE courses SET state='draft' WHERE id=?", (cid,))
+                if data.get("publish"):
+                    if u["role"] not in ("owner", "manager"):
+                        raise PermissionError()
+                    from cms_store import ensure_ready
+                    ensure_ready(t, cid)
+                    t.run("UPDATE courses SET state='published' WHERE id=?", (cid,))
+                    t.log(u["id"], "approve course", cid)
+                else:
+                    t.run("UPDATE courses SET state='draft' WHERE id=?", (cid,))
             t.log(u["id"], action, cid)
         return cid
 
@@ -311,6 +321,17 @@ class LmsMixin:
    ORDER BY COALESCE(mo.featured,0) DESC,COALESCE(lo.featured,0) DESC,m.pos,m.id,l.pos,l.id""",
                 (uid, cid),
             )
+            assets = t.all(
+                """SELECT f.lid,f.kind,CASE WHEN f.kind='transcript' AND ?=1 THEN f.content END AS text_data
+                FROM files f JOIN lessons l ON l.id=f.lid JOIN modules m ON m.id=l.mid WHERE m.cid=?""",
+                (int(edit), cid),
+            )
+            by_id = {row["id"]: row for row in rows}
+            for asset in assets:
+                row = by_id[asset["lid"]]
+                row["has_" + asset["kind"]] = True
+                if asset["text_data"]:
+                    row["speech_language"], row["transcript"] = lesson_media.decode(asset["text_data"])
             reviews = t.all(
                 "SELECT r.*,u.name FROM reviews r JOIN users u ON u.id=r.uid WHERE cid=?",
                 (cid,),
@@ -371,10 +392,25 @@ class LmsMixin:
             if not enrolled:
                 self.course(t, cid, u, True)
             if kind:
+                if kind not in ("video", "attachment", "captions"):
+                    raise Missing()
+                if kind == "captions":
+                    r = t.one("SELECT content FROM files WHERE lid=? AND kind='transcript'", (lid,))
+                    if not r:
+                        raise Missing()
+                    vtt = lesson_media.parse(lesson_media.decode(r["content"])[1])[1]
+                    if not vtt:
+                        raise Missing()
+                    return vtt
                 f = t.one("SELECT * FROM files WHERE lid=? AND kind=?", (lid, kind))
                 if not f:
                     raise Missing()
                 return f
+            if data is None:
+                saved = t.one("SELECT content FROM files WHERE lid=? AND kind='transcript'", (lid,))
+                if saved:
+                    l["speech_language"], text = lesson_media.decode(saved["content"])
+                    l["transcript"], l["captions"] = lesson_media.parse(text)
             if data is not None:
                 if data.get("action") == "post":
                     parent = data.get("parent") or None

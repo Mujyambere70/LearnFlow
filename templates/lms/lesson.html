@@ -5,6 +5,7 @@
 <script defer src="/static/runner.js"></script><script defer src="/static/pyjudge.js"></script>{% endif %}{% endblock %}
 {% block body %}
 <a href="/course/{{c.id}}" translate="no">{{c.title}}</a>
+{% if user.role=='owner' or user.catalog_access or (user.role=='instructor' and c.owner==user.id) %}<a class="btn" href="/builder/{{c.id}}#lesson-{{l.id}}">{{t('Builder')}}</a>{% endif %}
 <h1 translate="no">{{l.title}}</h1>
 {% if l.deadline %}<p>{{t('Deadline')}} · <time>{{l.deadline}}</time></p>{% endif %}
 {% if p %}<section class="judge"><div class="between"><strong>{{t('Client-reported practice')}}</strong>
@@ -12,7 +13,11 @@
 <p>{{t('Python practice cannot certify a course alone. Pass a server-checked quiz or lesson question too.')}}</p>
 {% include 'code/workspace.html' %}</section>{% endif %}
 <div class="split"><article class="panel">
-{% if 'video' in media %}<video controls preload="metadata" src="/lesson/{{l.id}}/video" aria-label="{{l.title}}"></video>{% endif %}
+{% if 'video' in media %}<video controls playsinline preload="metadata" src="/lesson/{{l.id}}/video" aria-label="{{l.title}}">
+{% if l.captions %}<track kind="captions" srclang="{{l.speech_language}}" label="{{langs[l.speech_language]}}" src="/lesson/{{l.id}}/captions" default>{% endif %}
+</video>
+{% if l.transcript %}<details><summary>{{t('Transcript')}}</summary><p class="speech-text" lang="{{l.speech_language}}" dir="auto" translate="no">{{l.transcript}}</p>
+{% if l.captions %}<a download="captions.vtt" href="/lesson/{{l.id}}/captions">{{t('Download captions')}}</a>{% endif %}</details>{% endif %}{% endif %}
 {% if l.video.startswith('clip:') and l.video[5:] in lesson_clips %}
 {% set clip = l.video[5:] %}
 <video controls playsinline preload="metadata" aria-label="{{lesson_clips[clip]}}" src="/static/lessons/{{clip}}.mp4">

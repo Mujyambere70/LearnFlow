@@ -86,6 +86,8 @@ def setup(app, s, require):
     @require()
     def media(lid, kind):
         f = s.lesson(g.user, lid, kind=kind)
+        if kind == "captions":
+            return f, 200, {"Content-Type": "text/vtt; charset=utf-8"}
         return send_file(
             BytesIO(b64decode(f["content"])),
             mimetype=f["mime"],

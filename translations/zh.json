@@ -329,5 +329,21 @@
   "Enter your chat ID and code below within five minutes.": "请在五分钟内在下方输入聊天 ID 和验证码。",
   "Join path": "加入路径",
   "No paths published yet.": "暂无已发布的路径。",
-  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "按顺序完成阶段可获得徽章。证书确认课程完成记录。浏览器中的 Python 成绩仅作练习。"
+  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "按顺序完成阶段可获得徽章。证书确认课程完成记录。浏览器中的 Python 成绩仅作练习。",
+  "Save and publish": "保存并发布",
+  "Use Save and publish to keep the course live.": "选择保存并发布以保持课程在线。",
+  "Spoken language": "语音语言",
+  "Transcribe video": "转录视频",
+  "Transcribing video": "正在转录视频",
+  "Loading speech model": "正在加载语音模型",
+  "Review the transcript before saving.": "请在保存前核对转录文本。",
+  "Enter the transcript manually or retry.": "请手动输入或重试。",
+  "Check file size and video length.": "请检查文件大小和视频时长。",
+  "Remove uploaded video and transcript": "删除已上传的视频和转录文本",
+  "Remove attachment": "删除附件",
+  "Download captions": "下载字幕",
+  "Automatic transcription runs on this device for videos up to 15 minutes.": "本设备自动转录最长 15 分钟的视频。",
+  "First download": "首次下载",
+  "Cancel": "取消",
+  "Plain text or one line per caption with start and end in seconds.": "输入纯文本或每行一条字幕，开头写起止秒数。"
 }

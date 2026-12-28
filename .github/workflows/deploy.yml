@@ -49,6 +49,12 @@ jobs:
         run: |
           docker build -t learnflow:ci .
           bash tools/container_check.sh learnflow:ci
+      - name: Test captions with the packaged speech model
+        run: |
+          id=$(docker create learnflow:ci)
+          trap 'docker rm "$id" >/dev/null' EXIT
+          docker cp "$id:/app/static/speech-v1" static/
+          python tools/video_check.py
   deploy:
     needs: verify
     if: github.repository == 'Mujyambere70/LearnFlow' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.FLY_DEPLOY_ENABLED == 'true'

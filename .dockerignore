@@ -9,3 +9,6 @@
 !/translations/
 !/translations/**
 !/requirements.lock
+
+!/tools/speech_assets.py
+/static/speech-v1/

@@ -329,5 +329,21 @@
   "Enter your chat ID and code below within five minutes.": "أدخل المعرف والرمز أدناه خلال خمس دقائق.",
   "Join path": "انضم للمسار",
   "No paths published yet.": "لا توجد مسارات منشورة.",
-  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "أكمل المراحل بالترتيب لكسب الشارات. تؤكد الشهادات إتمام الدورة. نتائج بايثون من متصفحك للتدريب فقط."
+  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "أكمل المراحل بالترتيب لكسب الشارات. تؤكد الشهادات إتمام الدورة. نتائج بايثون من متصفحك للتدريب فقط.",
+  "Save and publish": "حفظ ونشر",
+  "Use Save and publish to keep the course live.": "لإبقاء الدورة متاحة اختر حفظ ونشر.",
+  "Spoken language": "لغة الصوت",
+  "Transcribe video": "تحويل الكلام إلى نص",
+  "Transcribing video": "جارٍ تحويل الصوت إلى نص",
+  "Loading speech model": "جارٍ تحميل نموذج الصوت",
+  "Review the transcript before saving.": "راجع النص قبل الحفظ.",
+  "Enter the transcript manually or retry.": "أدخل النص يدويًا أو أعد المحاولة.",
+  "Check file size and video length.": "تحقق من حجم الملف ومدة الفيديو.",
+  "Remove uploaded video and transcript": "حذف الفيديو المرفوع والنص",
+  "Remove attachment": "حذف المرفق",
+  "Download captions": "تنزيل الترجمة النصية",
+  "Automatic transcription runs on this device for videos up to 15 minutes.": "يحوّل هذا الجهاز صوت الفيديو إلى نص تلقائيًا لمدة تصل إلى 15 دقيقة.",
+  "First download": "التنزيل الأول",
+  "Cancel": "إلغاء",
+  "Plain text or one line per caption with start and end in seconds.": "نص عادي أو سطر لكل مقطع مع وقت البداية والنهاية بالثواني."
 }

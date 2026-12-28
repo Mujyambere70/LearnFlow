@@ -329,5 +329,21 @@
   "Enter your chat ID and code below within five minutes.": "Enter your chat ID and code below within five minutes.",
   "Join path": "Join path",
   "No paths published yet.": "No paths published yet.",
-  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice."
+  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.",
+  "Save and publish": "Save and publish",
+  "Use Save and publish to keep the course live.": "Use Save and publish to keep the course live.",
+  "Spoken language": "Spoken language",
+  "Transcribe video": "Transcribe video",
+  "Transcribing video": "Transcribing video",
+  "Loading speech model": "Loading speech model",
+  "Review the transcript before saving.": "Review the transcript before saving.",
+  "Enter the transcript manually or retry.": "Enter the transcript manually or retry.",
+  "Check file size and video length.": "Check file size and video length.",
+  "Remove uploaded video and transcript": "Remove uploaded video and transcript",
+  "Remove attachment": "Remove attachment",
+  "Download captions": "Download captions",
+  "Automatic transcription runs on this device for videos up to 15 minutes.": "Automatic transcription runs on this device for videos up to 15 minutes.",
+  "First download": "First download",
+  "Cancel": "Cancel",
+  "Plain text or one line per caption with start and end in seconds.": "Plain text or one line per caption with start and end in seconds."
 }

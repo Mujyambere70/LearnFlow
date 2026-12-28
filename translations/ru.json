@@ -329,5 +329,21 @@
   "Enter your chat ID and code below within five minutes.": "Введите ID чата и код ниже в течение пяти минут.",
   "Join path": "Начать обучение",
   "No paths published yet.": "Пока нет опубликованных траекторий.",
-  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "Проходите этапы по порядку, чтобы получить значки. Сертификат подтверждает прохождение курса. Результаты Python из браузера считаются практикой."
+  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "Проходите этапы по порядку, чтобы получить значки. Сертификат подтверждает прохождение курса. Результаты Python из браузера считаются практикой.",
+  "Save and publish": "Сохранить и опубликовать",
+  "Use Save and publish to keep the course live.": "Чтобы курс остался доступным, выберите «Сохранить и опубликовать».",
+  "Spoken language": "Язык речи",
+  "Transcribe video": "Расшифровать видео",
+  "Transcribing video": "Идёт расшифровка видео",
+  "Loading speech model": "Загрузка модели распознавания речи",
+  "Review the transcript before saving.": "Проверьте текст перед сохранением.",
+  "Enter the transcript manually or retry.": "Введите текст вручную или повторите попытку.",
+  "Check file size and video length.": "Проверьте размер файла и длительность видео.",
+  "Remove uploaded video and transcript": "Удалить загруженное видео и текст",
+  "Remove attachment": "Удалить вложение",
+  "Download captions": "Скачать субтитры",
+  "Automatic transcription runs on this device for videos up to 15 minutes.": "Видео до 15 минут автоматически расшифровываются на этом устройстве.",
+  "First download": "Первая загрузка",
+  "Cancel": "Отмена",
+  "Plain text or one line per caption with start and end in seconds.": "Обычный текст или строка для каждого субтитра с началом и концом в секундах."
 }

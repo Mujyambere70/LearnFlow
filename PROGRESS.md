@@ -109,3 +109,11 @@ python tools/access_check.py chromium firefox webkit
 ```
 
 The four focused tests, local load sample and Chromium 152 registration check passed. The release workflow records the three-engine results, both full database suites and container checks.
+
+## Course management and captions
+
+- Added all-course Builder access for authorized staff, module moves, publishing with validation, media removal, upload checks, in-browser Whisper transcription, private captions and downloadable VTT. No new database tables. Course files include transcript data in the existing backup.
+- Local checks passed with six focused tests and four real timed cues from variables.mp4. The 390px Chromium workflow opens the student transcript and waits for the caption track. Manager tests sign in again after grant changes invalidate sessions.
+- Commands: `python -m unittest discover -s tests -p test_lesson_media.py -v`, `python -m unittest discover -s tests -v`, `CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/video_check.py`.
+- Hosted release checks run the complete suite on SQLite and PostgreSQL and repeat real transcription with Docker assets. Check the Actions run for the commit before treating it as deployed.
+- Pending evaluation includes speech accuracy across languages, real low-memory phones and human accessibility testing. The sample had word errors. Editors should correct captions before publishing.

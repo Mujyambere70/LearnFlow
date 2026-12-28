@@ -301,3 +301,13 @@ Pause reminders and let running batches finish before restoring content. Restori
 Telegram requires TELEGRAM_BOT_TOKEN on the server. Start a private chat with the configured bot. Under Reminders request a verification code, then tick Telegram and enter the same chat ID and the eight digits within five minutes. Leave both blank to keep an already verified destination. SSO-only placeholder addresses cannot receive email.
 
 Run `python tools/load_check.py` for a disposable SQLite sample. Use `python tools/access_check.py chromium firefox webkit` after installing the Playwright engines to check keyboard order, localized errors and reflow.
+
+## Editing courses and uploading video
+
+Open Admin > Catalog > Open Builder. Owners and Managers with catalog access can edit any course. Instructors edit their own courses and submit drafts for approval. Select a different module in a lesson to move it inside the same course. Use Save and publish to publish the complete course in one transaction. Other save buttons return it to draft. Catalog contains the ordering, feature, approval, unpublish and protected deletion controls.
+
+Choose the spoken language and select an MP4 (maximum 25,000,000 bytes). Automatic transcription starts on selection. For a saved upload, use Transcribe video. Keep the tab open. Check names, numbers, punctuation and timing before saving. For timed captions, enter one line per cue, for example `0 4 Hello` followed by `4 8 Welcome back` on the next line. Times are seconds, ordered without overlap. Plain paragraphs also work as a transcript without timed captions. Students can open Transcript and download timed captions in WebVTT format.
+
+Speech recognition runs in a local browser worker. The first use downloads about 64 MB of model and runtime files from this site. No external transcription API receives the video. The saved upload and text go to LearnFlow. Use a current browser with WebAssembly SIMD and a supported audio codec. Automatic transcription is limited to 15 minutes per clip and a 15 minute processing timeout. Split long recordings, or enter text manually. Device memory, audio quality and language affect results. External links are not transcribed. Replacing an upload clears its previous transcript.
+
+Docker installs the pinned, checksum-verified assets automatically. For a local checkout, run `python tools/speech_assets.py` from the repository root before using speech recognition. Run `python tools/video_check.py` with Playwright Chromium installed. This uses synthetic accounts and a bundled lesson.

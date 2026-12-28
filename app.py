@@ -161,6 +161,7 @@ def create_app(config=None):
         notebook = request.path == "/study/notes"
         worker = request.path in (
             "/static/vendor/lecture_worker.js",
+            "/static/transcribe_worker.js",
             "/static/vendor/tess/worker.min.js",
         )
         wasm = " 'wasm-unsafe-eval'" if worker or notebook else ""
@@ -176,6 +177,10 @@ def create_app(config=None):
                 ),
             }
         )
+        if request.endpoint == "builder":
+            r.headers["Content-Security-Policy"] += "; media-src 'self' blob:"
+        if request.path.startswith("/static/speech-v1/"):
+            r.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         if request.endpoint == "offline":
             r.headers["Content-Security-Policy"] = (
                 f"default-src 'self'; script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; "

@@ -329,5 +329,21 @@
   "Enter your chat ID and code below within five minutes.": "Introduce el ID y el código en cinco minutos.",
   "Join path": "Unirse a la ruta",
   "No paths published yet.": "No hay rutas publicadas.",
-  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "Completa las etapas en orden para ganar insignias. Los certificados acreditan la finalización del curso. Los resultados de Python del navegador cuentan como práctica."
+  "Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.": "Completa las etapas en orden para ganar insignias. Los certificados acreditan la finalización del curso. Los resultados de Python del navegador cuentan como práctica.",
+  "Save and publish": "Guardar y publicar",
+  "Use Save and publish to keep the course live.": "Para mantener el curso disponible, selecciona Guardar y publicar.",
+  "Spoken language": "Idioma del audio",
+  "Transcribe video": "Transcribir vídeo",
+  "Transcribing video": "Transcribiendo vídeo",
+  "Loading speech model": "Cargando el modelo de voz",
+  "Review the transcript before saving.": "Revisa la transcripción antes de guardar.",
+  "Enter the transcript manually or retry.": "Escribe la transcripción o vuelve a intentarlo.",
+  "Check file size and video length.": "Comprueba el tamaño y la duración del vídeo.",
+  "Remove uploaded video and transcript": "Eliminar el vídeo subido y la transcripción",
+  "Remove attachment": "Eliminar archivo adjunto",
+  "Download captions": "Descargar subtítulos",
+  "Automatic transcription runs on this device for videos up to 15 minutes.": "Este dispositivo transcribe automáticamente vídeos de hasta 15 minutos.",
+  "First download": "Primera descarga",
+  "Cancel": "Cancelar",
+  "Plain text or one line per caption with start and end in seconds.": "Texto sin formato o una línea por subtítulo con inicio y fin en segundos."
 }
