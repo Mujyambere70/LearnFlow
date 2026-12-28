@@ -782,3 +782,8 @@ dialog .row {
 [data-studio] [hidden] { display:none; }
 [data-studio] video { max-height:18rem; }
 .speech-text { white-space:pre-line; }
+[data-cues] { max-height:24rem; overflow:auto; overflow-wrap:anywhere; }
+[data-cues] div { padding:.5rem 0; border-bottom:1px solid var(--line); }
+[data-cues] button { padding:.25rem .6rem; font-variant-numeric:tabular-nums; }
+[data-cues] button[aria-current] { outline:2px solid currentColor; }
+[data-reader] [hidden] { display:none; }

@@ -1,10 +1,12 @@
-"""Small reproducible load sample. Uses a disposable local database only."""
+"""Disposable SQLite or CI-only PostgreSQL load and recovery sample."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter
+import os
 import resource
+import psycopg
 import sys
 import secrets
 from werkzeug.datastructures import MultiDict
@@ -15,14 +17,14 @@ from db import now
 from demo_data import seed
 
 
-def sample(folder):
-    app = create_app(dict(TESTING=True, DATABASE_URL=folder+"/test.db",
+def sample(url, readers):
+    app = create_app(dict(TESTING=True, DATABASE_URL=url,
                           SECRET_KEY=secrets.token_hex(32)))
     store = app.store
     password = secrets.token_urlsafe(24)
     seed(store, password)
     clients = []
-    for i in range(8):
+    for i in range(readers):
         email = f"reader{i}@example.org"
         uid = store.register(dict(name=f"Reader {i}", email=email, password=password))
         client = app.test_client()
@@ -47,7 +49,7 @@ def sample(folder):
     start = perf_counter()
     store.schedule()
     queued = perf_counter()
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(readers) as pool:
         tasks = [pool.submit(browse, client) for client in clients]
         delays = []
         while store.deliver_one("https://example.org"):
@@ -61,6 +63,37 @@ def sample(folder):
     print(f"Peak process RSS {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024:.1f} MiB on Linux")
 
 
+def rehearsal(mode):
+    if os.getenv("GITHUB_ACTIONS") != "true" or mode not in ("seed", "verify"):
+        raise RuntimeError("The PostgreSQL rehearsal requires an isolated CI service")
+    base = os.environ["TEST_DATABASE_URL"]
+    if not base.endswith("@127.0.0.1/postgres"):
+        raise RuntimeError("Expected the local test service")
+    url = base.rsplit("/", 1)[0] + "/"
+    if mode == "seed":
+        sample(url+"lf_sample", 12)
+        return
+    with psycopg.connect(url+"lf_sample") as before, psycopg.connect(url+"lf_recovered") as after:
+        tables = before.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'").fetchall()
+        for (table,) in tables:
+            query = psycopg.sql.SQL("SELECT count(*) FROM {}").format(psycopg.sql.Identifier(table))
+            if before.execute(query).fetchone() != after.execute(query).fetchone():
+                raise RuntimeError("Restore mismatch in " + table)
+        if after.execute("SELECT n FROM owner_guard").fetchone() != (1,):
+            raise RuntimeError("Owner count mismatch")
+        try:
+            with after.transaction():
+                after.execute("UPDATE users SET active=0 WHERE role='owner'")
+        except psycopg.errors.CheckViolation:
+            pass
+        else:
+            raise RuntimeError("Restored Owner guard missing")
+        print("Native PostgreSQL restore checked", len(tables), "table counts and the last Owner guard")
+
+
 if __name__ == "__main__":
-    with TemporaryDirectory() as folder:
-        sample(folder)
+    if len(sys.argv) > 1:
+        rehearsal(sys.argv[1])
+    else:
+        with TemporaryDirectory() as folder:
+            sample(folder+"/test.db", 8)

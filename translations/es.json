@@ -345,5 +345,11 @@
   "Automatic transcription runs on this device for videos up to 15 minutes.": "Este dispositivo transcribe automáticamente vídeos de hasta 15 minutos.",
   "First download": "Primera descarga",
   "Cancel": "Cancelar",
-  "Plain text or one line per caption with start and end in seconds.": "Texto sin formato o una línea por subtítulo con inicio y fin en segundos."
+  "Plain text or one line per caption with start and end in seconds.": "Texto sin formato o una línea por subtítulo con inicio y fin en segundos.",
+  "Automatic transcription runs on this device for videos up to 45 minutes.": "Este dispositivo transcribe automáticamente vídeos de hasta 45 minutos.",
+  "Check caption times and format.": "Comprueba los tiempos y el formato de los subtítulos.",
+  "Undo transcript replacement": "Restaurar la transcripción anterior",
+  "Import captions": "Importar subtítulos",
+  "Playback speed": "Velocidad de reproducción",
+  "Search transcript": "Buscar en la transcripción"
 }

@@ -345,5 +345,11 @@
   "Automatic transcription runs on this device for videos up to 15 minutes.": "本设备自动转录最长 15 分钟的视频。",
   "First download": "首次下载",
   "Cancel": "取消",
-  "Plain text or one line per caption with start and end in seconds.": "输入纯文本或每行一条字幕，开头写起止秒数。"
+  "Plain text or one line per caption with start and end in seconds.": "输入纯文本或每行一条字幕，开头写起止秒数。",
+  "Automatic transcription runs on this device for videos up to 45 minutes.": "本设备自动转录最长 45 分钟的视频。",
+  "Check caption times and format.": "请检查字幕时间和格式。",
+  "Undo transcript replacement": "恢复之前的转录文本",
+  "Import captions": "导入字幕",
+  "Playback speed": "播放速度",
+  "Search transcript": "搜索转录文本"
 }

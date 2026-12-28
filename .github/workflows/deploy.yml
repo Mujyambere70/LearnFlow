@@ -33,6 +33,18 @@ jobs:
         run: python -m unittest discover -s tests -v
         env:
           TEST_DATABASE_URL: postgresql://postgres:local_test_only@127.0.0.1/postgres
+      - name: Synthetic PostgreSQL load and native recovery rehearsal
+        env:
+          PG_SERVICE: ${{ job.services.postgres.id }}
+          TEST_DATABASE_URL: postgresql://postgres:local_test_only@127.0.0.1/postgres
+        run: |
+          set -euo pipefail
+          docker exec "$PG_SERVICE" createdb -U postgres lf_sample
+          docker exec "$PG_SERVICE" createdb -U postgres lf_recovered
+          python tools/load_check.py seed
+          docker exec "$PG_SERVICE" pg_dump -U postgres -Fc lf_sample |
+            docker exec -i "$PG_SERVICE" pg_restore --exit-on-error -U postgres -d lf_recovered
+          python tools/load_check.py verify
       - name: Browser, accessibility and OCR
         run: |
           python -m playwright install --with-deps chromium firefox webkit

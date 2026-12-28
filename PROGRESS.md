@@ -117,3 +117,11 @@ The four focused tests, local load sample and Chromium 152 registration check pa
 - Commands: `python -m unittest discover -s tests -p test_lesson_media.py -v`, `python -m unittest discover -s tests -v`, `CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/video_check.py`.
 - Hosted release checks run the complete suite on SQLite and PostgreSQL and repeat real transcription with Docker assets. Check the Actions run for the commit before treating it as deployed.
 - Pending evaluation includes speech accuracy across languages, real low-memory phones and human accessibility testing. The sample had word errors. Editors should correct captions before publishing.
+
+## Video, accessibility and recovery follow-up
+
+- Tested the upload boundary with a padded MP4 in an isolated SQLite app. 64,000,000 bytes succeeded. 64,000,001 bytes was rejected. The last ten bytes matched. Peak local process RSS was 104.6 MiB.
+- Chromium at 390px transcribed the bundled English sample, imported SRT, undid the replacement, published the lesson, then checked student search, speed, seeking and text export.
+- The eight-client local SQLite sample made 160 requests. Median 46.6 ms, p95 192.2 ms, peak 104.8 MiB. The last in-app reminder finished after 590.4 ms. These are synthetic results.
+- Commands: `python -m unittest discover -s tests -v`, `python tools/load_check.py`, `CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/video_check.py`. Hosted checks also run `python tools/load_check.py seed` and `python tools/load_check.py verify` around a native PostgreSQL restore. See the matching workflow for actual results.
+- Pending: human screen-reader testing, native-language speech review, low-memory phone and full-length video testing, and production traffic measurements. Keep secrets and native backups separate from application archives.

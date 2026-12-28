@@ -345,5 +345,11 @@
   "Automatic transcription runs on this device for videos up to 15 minutes.": "يحوّل هذا الجهاز صوت الفيديو إلى نص تلقائيًا لمدة تصل إلى 15 دقيقة.",
   "First download": "التنزيل الأول",
   "Cancel": "إلغاء",
-  "Plain text or one line per caption with start and end in seconds.": "نص عادي أو سطر لكل مقطع مع وقت البداية والنهاية بالثواني."
+  "Plain text or one line per caption with start and end in seconds.": "نص عادي أو سطر لكل مقطع مع وقت البداية والنهاية بالثواني.",
+  "Automatic transcription runs on this device for videos up to 45 minutes.": "يحوّل هذا الجهاز صوت الفيديو إلى نص تلقائيًا لمدة تصل إلى 45 دقيقة.",
+  "Check caption times and format.": "تحقق من توقيت النص وتنسيقه.",
+  "Undo transcript replacement": "استعادة النص السابق",
+  "Import captions": "استيراد الترجمة النصية",
+  "Playback speed": "سرعة التشغيل",
+  "Search transcript": "البحث في النص"
 }

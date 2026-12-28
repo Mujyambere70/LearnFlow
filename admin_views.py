@@ -4,7 +4,7 @@ import base64
 import csv
 import io
 import pyotp
-from flask import abort, g, request, render_template, redirect, session, Response
+from flask import abort, g, request, render_template, redirect, session, Response, send_file
 from itsdangerous import URLSafeTimedSerializer, BadData
 from core_store import ROLES
 from db import Invalid, Missing
@@ -216,8 +216,12 @@ def setup(app, s, require):
     @require("owner")
     def backup():
         fresh()
+        archive = s.backup(staff_id(), download=True)
+        if hasattr(archive, "read"):
+            return send_file(archive, as_attachment=True, download_name="learnflow.json",
+                             mimetype="application/json", conditional=False)
         return Response(
-            s.backup(staff_id()),
+            archive,
             mimetype="application/json",
             headers={"Content-Disposition": 'attachment; filename="learnflow.json"'},
         )
@@ -228,6 +232,6 @@ def setup(app, s, require):
         fresh()
         if request.form.get("confirm") != "RESTORE" or not request.files.get("backup"):
             raise Invalid()
-        s.restore(staff_id(), request.files["backup"].read())
+        s.restore(staff_id(), request.files["backup"].stream)
         session.clear()
         return redirect("/login")

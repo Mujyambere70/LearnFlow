@@ -345,5 +345,11 @@
   "Automatic transcription runs on this device for videos up to 15 minutes.": "Видео до 15 минут автоматически расшифровываются на этом устройстве.",
   "First download": "Первая загрузка",
   "Cancel": "Отмена",
-  "Plain text or one line per caption with start and end in seconds.": "Обычный текст или строка для каждого субтитра с началом и концом в секундах."
+  "Plain text or one line per caption with start and end in seconds.": "Обычный текст или строка для каждого субтитра с началом и концом в секундах.",
+  "Automatic transcription runs on this device for videos up to 45 minutes.": "Видео до 45 минут автоматически расшифровываются на этом устройстве.",
+  "Check caption times and format.": "Проверьте время и формат субтитров.",
+  "Undo transcript replacement": "Вернуть предыдущий текст",
+  "Import captions": "Импорт субтитров",
+  "Playback speed": "Скорость воспроизведения",
+  "Search transcript": "Поиск по тексту"
 }

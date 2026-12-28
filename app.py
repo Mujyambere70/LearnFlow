@@ -89,10 +89,6 @@ def create_app(config=None):
         if request.endpoint == "records":
             request.max_form_memory_size = 1100000
             request.max_content_length = 1200000
-        if request.endpoint == "restore":
-            request.max_content_length = (
-                int(os.getenv("RESTORE_LIMIT_MB", "128")) * 1024**2
-            )
         if request.endpoint in ("analyze", "submit_code"):
             request.max_content_length = 64000
         if request.endpoint == "sync":
@@ -109,6 +105,13 @@ def create_app(config=None):
                 g.user["catalog_access"] = True
             except PermissionError:
                 g.user["catalog_access"] = False
+        if request.endpoint == "builder" and g.user and (
+            g.user["role"] in ("owner", "instructor") or g.user.get("catalog_access")
+        ):
+            request.max_content_length = 70_000_000
+            request.max_form_memory_size = 300_000
+        if request.endpoint == "restore" and g.user and g.user["role"] == "owner":
+            request.max_content_length = int(os.getenv("RESTORE_LIMIT_MB", "512")) * 1024**2
         g.csrf = session.setdefault("csrf", secrets.token_hex(32))
         if (
             request.method not in ("GET", "HEAD", "OPTIONS")

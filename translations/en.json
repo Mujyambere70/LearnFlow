@@ -345,5 +345,11 @@
   "Automatic transcription runs on this device for videos up to 15 minutes.": "Automatic transcription runs on this device for videos up to 15 minutes.",
   "First download": "First download",
   "Cancel": "Cancel",
-  "Plain text or one line per caption with start and end in seconds.": "Plain text or one line per caption with start and end in seconds."
+  "Plain text or one line per caption with start and end in seconds.": "Plain text or one line per caption with start and end in seconds.",
+  "Automatic transcription runs on this device for videos up to 45 minutes.": "Automatic transcription runs on this device for videos up to 45 minutes.",
+  "Check caption times and format.": "Check caption times and format.",
+  "Undo transcript replacement": "Undo transcript replacement",
+  "Import captions": "Import captions",
+  "Playback speed": "Playback speed",
+  "Search transcript": "Search transcript"
 }

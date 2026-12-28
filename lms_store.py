@@ -22,22 +22,12 @@ LEVELS = ("Beginner", "Intermediate", "Advanced")
 def upload(file, kind):
     if not file or not file.filename:
         return
-    b = file.read()
-    if not b or len(b) > (25_000_000 if kind == "video" else 4_000_000):
-        raise Invalid()
     if kind == "video":
-        if b[4:8] != b"ftyp" or b[8:12] not in (
-            b"isom",
-            b"iso2",
-            b"mp41",
-            b"mp42",
-            b"avc1",
-            b"M4V ",
-        ):
-            raise Invalid()
-        lesson_media.check_mp4(b)
-        mime = "video/mp4"
-    elif b.startswith(b"%PDF-") and kind == "attachment" and b"%%EOF" in b[-1024:]:
+        return lesson_media.check_mp4(file.stream), file.stream
+    b = file.read(4_000_001)
+    if not b or len(b) > 4_000_000:
+        raise Invalid()
+    if b.startswith(b"%PDF-") and kind == "attachment" and b"%%EOF" in b[-1024:]:
         mime = "application/pdf"
     else:
         try:
@@ -323,7 +313,7 @@ class LmsMixin:
             )
             assets = t.all(
                 """SELECT f.lid,f.kind,CASE WHEN f.kind='transcript' AND ?=1 THEN f.content END AS text_data
-                FROM files f JOIN lessons l ON l.id=f.lid JOIN modules m ON m.id=l.mid WHERE m.cid=?""",
+                FROM files f JOIN lessons l ON l.id=f.lid JOIN modules m ON m.id=l.mid WHERE m.cid=? AND f.kind NOT LIKE 'part:%'""",
                 (int(edit), cid),
             )
             by_id = {row["id"]: row for row in rows}
@@ -477,7 +467,7 @@ class LmsMixin:
                 enrolled=enrolled,
                 media=[
                     r["kind"]
-                    for r in t.all("SELECT kind FROM files WHERE lid=?", (lid,))
+                    for r in t.all("SELECT kind FROM files WHERE lid=? AND kind NOT LIKE 'part:%'", (lid,))
                 ],
                 posts=t.all(
                     "SELECT p.*,u.name FROM posts p JOIN users u ON u.id=p.uid WHERE lid=? ORDER BY p.created,p.id",

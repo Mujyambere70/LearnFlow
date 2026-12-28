@@ -5,6 +5,9 @@ from base64 import b64decode
 from flask import g, request, render_template, redirect, send_file
 from lms_store import LEVELS, CLIPS
 from certificates import pdf
+from lesson_media import read_video
+from flask import Response
+from werkzeug.exceptions import RequestedRangeNotSatisfiable
 
 
 @lru_cache(maxsize=len(CLIPS))
@@ -86,6 +89,23 @@ def setup(app, s, require):
     @require()
     def media(lid, kind):
         f = s.lesson(g.user, lid, kind=kind)
+        if kind == "video" and f["content"].startswith("blocks:"):
+            _, version, size = f["content"].split(":")
+            size = int(size)
+            headers = {"Accept-Ranges": "bytes", "ETag": f'"{version}"'}
+            start, stop = 0, size
+            status = 200
+            if (request.method != "HEAD" and "Range" in request.headers and
+                    request.headers.get("If-Range", headers["ETag"]) == headers["ETag"]):
+                bounds = request.range.range_for_length(size) if request.range else None
+                if not bounds:
+                    raise RequestedRangeNotSatisfiable(size)
+                start, stop = bounds
+                status = 206
+                headers["Content-Range"] = f"bytes {start}-{stop-1}/{size}"
+            headers["Content-Length"] = str(stop-start)
+            return Response(read_video(s, lid, version, start, stop), status,
+                            headers=headers, mimetype="video/mp4")
         if kind == "captions":
             return f, 200, {"Content-Type": "text/vtt; charset=utf-8"}
         return send_file(

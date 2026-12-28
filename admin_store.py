@@ -1,4 +1,5 @@
 import csv
+import media_archive
 import io
 import json
 import re
@@ -28,7 +29,8 @@ class AdminMixin:
             authorize(t, actor, "owner")
             rows = []
             if table:
-                sql = self.table_sql(table)
+                sql = ("SELECT lid,kind,mime,'' AS content FROM files WHERE kind NOT LIKE 'part:%'"
+                       if table == "files" else self.table_sql(table))
                 rows = t.all(sql if export else sql + " LIMIT 150")
             for row in rows:
                 if table in STUDY_TABLES or table in EXTRA:
@@ -115,20 +117,29 @@ class AdminMixin:
                 raise Invalid()
             t.log(u["id"], action, target)
 
-    def backup(self, actor):
+    def backup(self, actor, download=False):
         with self.tx(True) as t:
             if self.pg:
                 t.run("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             authorize(t, actor, "owner")
             t.log(actor, "backup")
-            data = {name: t.all(self.table_sql(name)) for name in TABLES}
+            data = {name: t.all(self.table_sql(name)) for name in TABLES if name != "files"}
+            data["files"] = []
             data["lesson_checks"] = t.all("SELECT * FROM lesson_checks")
+            if t.one("SELECT 1 FROM files WHERE kind LIKE 'part:%'"):
+                parts = t.one("SELECT count(*) AS total FROM files")["total"]
+                handle = media_archive.archive(t, self.fernet, data, parts)
+                if download:
+                    return handle
+                with handle:
+                    return handle.read()
+            data["files"] = t.all("SELECT * FROM files")
             token = self.fernet.encrypt(json.dumps(data).encode()).decode()
             return json.dumps({"format": "learnflow-1", "encrypted": token})
 
     def restore(self, actor, blob):
         try:
-            data = json.loads(self.fernet.decrypt(json.loads(blob)["encrypted"]))
+            data = media_archive.unpack(blob, self.fernet)
             checks = data.pop("lesson_checks", [])
             if not isinstance(checks, list):
                 raise Invalid()

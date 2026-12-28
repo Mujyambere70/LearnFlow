@@ -18,18 +18,20 @@
 <label>{{t('Lesson video')}}<select name="clip"><option value="">{{t('None')}}</option>
 {% for slug,title in lesson_clips.items() %}<option value="{{slug}}" {% if l.video=='clip:'+slug %}selected{% endif %}>{{title}}</option>{% endfor %}
 </select></label>
-<fieldset data-studio data-loading="{{t('Loading speech model')}}" data-running="{{t('Transcribing video')}}" data-ready="{{t('Review the transcript before saving.')}}" data-failed="{{t('Enter the transcript manually or retry.')}}" data-limit="{{t('Check file size and video length.')}}">
-<legend>{{t('Video (MP4)')}} · 25 MB</legend>
+<fieldset data-studio data-invalid="{{t('Check caption times and format.')}}" data-loading="{{t('Loading speech model')}}" data-running="{{t('Transcribing video')}}" data-ready="{{t('Review the transcript before saving.')}}" data-failed="{{t('Enter the transcript manually or retry.')}}" data-limit="{{t('Check file size and video length.')}}">
+<legend>{{t('Video (MP4)')}} · 64 MB</legend>
 {% if l.has_video %}
 <video controls playsinline preload="none" aria-label="{{l.title}}" src="/lesson/{{l.id}}/video"></video>
 <label><input type="checkbox" name="remove_video">{{t('Remove uploaded video and transcript')}}</label>
 {% endif %}
 {{select('speech_language','Spoken language',langs,l.speech_language or c.language)}}
 <label>{{t('Video (MP4)')}}<input type="file" name="video" accept="video/mp4,.mp4"></label>
-<small>{{t('Automatic transcription runs on this device for videos up to 15 minutes.')}} {{t('First download')}} ≈ 64 MB.</small>
+<small>{{t('Automatic transcription runs on this device for videos up to 45 minutes.')}} {{t('First download')}} ≈ 64 MB.</small>
 <div class="row"><button type="button" class="quiet" data-retry>{{t('Transcribe video')}}</button>
 <button type="button" data-stop hidden>{{t('Cancel')}}</button></div>
 <p role="status" aria-live="polite"></p>
+<label>{{t('Import captions')}} (.vtt, .srt, .txt)<input type="file" data-import accept=".srt,.vtt,.txt"></label>
+<button type="button" class="quiet" data-undo hidden>{{t('Undo transcript replacement')}}</button>
 <label>{{t('Transcript')}}<textarea dir="auto" name="transcript" rows="6" maxlength="60000">{{l.transcript or ''}}</textarea></label>
 <small>{{t('Plain text or one line per caption with start and end in seconds.')}} <code>0 4 Hello</code></small>
 </fieldset>

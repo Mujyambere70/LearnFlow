@@ -16,7 +16,9 @@ class LessonMedia(PlatformCase):
         self.data.update(action="lesson", publish="1", speech_language="en")
 
     def save(self, **changes):
-        return self.post(self.edit, **(self.data | changes)).status_code
+        with self.post(self.edit, **(self.data | changes)) as response:
+            response.request.environ["wsgi.input"].close()
+            return response.status_code
 
     def video(self):
         return BytesIO(Path("static/lessons/variables.mp4").read_bytes()), "lesson.mp4"
@@ -85,3 +87,47 @@ class LessonMedia(PlatformCase):
                 parse(text)
         self.assertEqual(self.save(video=self.video(), transcript="0 2 hello", speech_language="xx"), 400)
         self.assertEqual(self.c.get(self.lesson + "/video").status_code, 404)
+
+    def test_ranges_across_blocks_and_legacy_video(self):
+        from lesson_media import BLOCK
+        from base64 import b64encode
+        original = self.video()[0].read()
+        movie = original + (BLOCK+8).to_bytes(4, "big") + b"free" + b"x"*BLOCK
+        url = self.lesson+"/video"
+        self.assertEqual(self.save(video=(BytesIO(movie), "big.mp4")), 302)
+        head = self.c.head(url)
+        self.assertEqual(head.content_length, len(movie))
+        self.assertEqual(head.data, b"")
+        for value, expected in [(f"{BLOCK-9}-{BLOCK+9}", movie[BLOCK-9:BLOCK+10]),
+                                ("-33", movie[-33:]), ("0-3", movie[:4])]:
+            response = self.c.get(url, headers={"Range":"bytes="+value})
+            self.assertEqual(response.status_code, 206)
+            self.assertEqual(response.data, expected)
+        self.assertEqual(self.c.get(url, headers={"Range":"bytes=999999999-"}).status_code, 416)
+        with self.c.get(url) as full:
+            self.assertEqual(full.data, movie)
+        self.assertEqual(self.save(remove_video="on"), 302)
+        with self.s.tx(True) as t:
+            self.assertFalse(t.one("SELECT 1 FROM files WHERE kind LIKE 'part:%'"))
+            t.run("INSERT INTO files VALUES(?,?,?,?)", (self.first["id"], "video", "video/mp4",
+                                                       b64encode(original).decode()))
+        self.assertEqual(self.c.get(url).data, original)
+
+    def test_ordered_restore_and_rollback(self):
+        self.assertEqual(self.save(video=self.video(), transcript="0 2 private"), 302)
+        with self.post("/admin/backup", current_password=PASSWORD) as download:
+            archive = download.data
+        self.assertNotIn(b"private", archive)
+        self.assertIn(b"learnflow-2", archive)
+        self.assertEqual(self.save(remove_video="on", title="Updated"), 302)
+        parts = archive.splitlines(keepends=True)
+        parts[1], parts[2] = parts[2], parts[1]
+        for damaged in (archive[:-1], b"".join(parts)):
+            with self.assertRaises(Invalid):
+                self.s.restore(self.owner, damaged)
+            self.assertIn("Updated", self.c.get(self.edit).text)
+        self.assertEqual(self.post("/admin/restore", current_password=PASSWORD,
+                                   confirm="RESTORE", backup=(BytesIO(archive),"course.json")).status_code, 302)
+        self.login("admin")
+        self.assertEqual(self.c.get(self.lesson+"/video").data, self.video()[0].read())
+        self.assertIn("private", self.c.get(self.lesson+"/captions").text)

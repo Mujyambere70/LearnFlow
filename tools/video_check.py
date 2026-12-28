@@ -7,7 +7,7 @@ import secrets
 import sys
 import tempfile
 import threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -55,6 +55,13 @@ def check(folder):
             text = field.input_value()
             assert "minutes" in text.lower(), text
             print("Generated", len(text.splitlines()), "cues")
+            form.locator("[data-import]").set_input_files({
+                "name":"timed.srt", "mimeType":"text/plain",
+                "buffer":b"1\n00:00:00,000 --> 00:00:02,000\nCaption one\n"
+            })
+            expect(field).to_have_value("0 2 Caption one")
+            form.locator("[data-undo]").click()
+            assert field.input_value() == text
             field.fill(text.replace("studies sessions", "study sessions"))
             with owner.expect_navigation():
                 form.locator("[name=publish]").click()
@@ -63,9 +70,18 @@ def check(folder):
             with student.expect_navigation():
                 student.get_by_role("button", name="Enroll", exact=True).click()
             student.goto(f"{base}/lesson/{lid}")
-            student.wait_for_function("document.querySelector('track')?.readyState === 2")
+            expect(student.locator("track")).to_have_js_property("readyState", 2)
             student.locator("details:has(.speech-text) summary").click()
-            assert "minutes" in student.locator(".speech-text").inner_text().lower()
+            student.locator("[data-reader] input").fill("minutes")
+            assert "minutes" in student.locator("[data-cues] div:visible").first.inner_text().lower()
+            student.locator("[data-reader] select").select_option("1.5")
+            assert student.locator("video").evaluate("el=>el.playbackRate") == 1.5
+            student.locator("[data-reader] input").fill("")
+            student.locator("[data-cues] button").last.click()
+            assert student.locator("video").evaluate("el=>el.currentTime") > 0
+            with student.expect_download() as result:
+                student.locator("[data-reader] .row button").click()
+            assert "minutes" in result.value.path().read_text().lower()
             assert student.evaluate("document.documentElement.scrollWidth <= innerWidth")
             print("Video, caption track and transcript passed at 390px")
             browser.close()
