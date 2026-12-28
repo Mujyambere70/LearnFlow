@@ -39,6 +39,10 @@
 <label><input type="checkbox" name="remove_attachment">{{t('Remove attachment')}}</label>{% endif %}
 {{input('attachment','Attachment (PDF, PNG, JPEG)',type='file',required=false)}}
 {{input('question','Quiz question',l.question,required=false)}}{{input('answer','Correct answer',l.answer,required=false)}}
+<details><summary>Multiple choice and final exam</summary>
+<label>One row per question. Use the format shown below. Include a short answer question above.
+<textarea name="choices" rows="5" maxlength="16000" dir="auto" placeholder="Question | Correct option | Alternative | Alternative">{{l.choices or ''}}</textarea></label>
+<small>Begin with !final on its own line to require all regular lessons and 80% on these questions. Regular quizzes require every answer.</small></details>
 <label>{{t('Practice')}}<select name="lab"><option value="">{{t('None')}}</option>{% if l.lab and ((l.lab.startswith('deck:') and l.lab[5:] not in decks|map(attribute='id')|list) or (not l.lab.startswith('deck:') and not l.lab.startswith('code:'))) %}<option selected translate="no">{{l.lab}}</option>{% endif %}{% for k,p in problems.items() %}<option value="code:{{k}}" {% if l.lab=='code:'+k %}selected{% endif %}>{{p.title}}</option>{% endfor %}{% for d in decks %}<option value="deck:{{d.id}}" {% if l.lab=='deck:'+d.id %}selected{% endif %}>{{t('Flashcards')}} · {{d.title}}</option>{% endfor %}</select></label>
 {{input('deadline','Deadline',l.deadline or '', 'date', false)}}<small>PyJudge · {{t('Client-reported practice')}}</small>{{save('Save lesson')}}</form></details>
 {% endmacro %}

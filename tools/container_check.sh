@@ -15,6 +15,13 @@ def read(path):
 assert json.loads(read("/healthz")) == {"ok": True, "version":"1.5.1"}
 assert b"password" in read("/login")
 assert read("/static/vendor/opencv.wasm").startswith(b"\x00asm")
+from python_track import CLIP_NAMES
+from pathlib import Path
+assert len(CLIP_NAMES) == 45
+for slug in CLIP_NAMES:
+    stem = Path("/app/static/lessons", slug)
+    assert stem.with_suffix(".mp4").stat().st_size > 48000
+    assert stem.with_suffix(".vtt").read_text().startswith("WEBVTT")
 print("LearnFlow 1.5.1 container OK")
 ' 2>/dev/null; then exit 0; fi
     sleep 1

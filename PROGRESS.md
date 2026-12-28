@@ -132,3 +132,9 @@ The four focused tests, local load sample and Chromium 152 registration check pa
 - Added /connections, single-use /auth/finish requests, revocation of stale sessions, recent activity and learner password changes. Added a multilingual link from both staff and learner profiles.
 - Local commands passed. `python -m unittest discover -s tests -v` ran 195 tests. `CHROMIUM="$PWD/../qa8/chrome151/browser" python tools/connection_check.py` verified the browser flow at 390px with a simulated OAuth provider. Six integrations use mocks in unit tests. Hosted checks run both database suites and the browser exercise. Confirm hosted results against the commit in GitHub Actions.
 - No live identities were moved. Live consent, real provider callbacks and account-specific connections need verification by their account holders. An existing pair of separate profiles retains separate activity and progress.
+
+## Python course edition 1
+
+- Three new course syllabi and 45 walkthroughs, six project rubrics, 42 browser labs, 42 quizzes and three final exams.
+- Two upload batches covered 25 PDFs with four duplicate pairs. The lessons use original Python 3 examples. The source PDFs and OCR text stay outside Git.
+- Local verification commands are `python -m unittest discover -s tests -v`, `python -m pyflakes *.py tests/*.py tools/*.py` and `python -m bandit -q *.py`. The first full SQLite run passed 199 tests. Recheck after changes via release CI, including PostgreSQL, container media and Fly revision checks.

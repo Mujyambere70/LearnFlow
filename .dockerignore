@@ -12,3 +12,8 @@
 
 !/tools/speech_assets.py
 /static/speech-v1/
+
+!/tools/python_films.py
+/static/lessons/py[123]-*.mp4
+/static/lessons/py[123]-*.vtt
+!/tools/film.lock

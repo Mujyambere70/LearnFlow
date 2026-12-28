@@ -53,6 +53,8 @@
             if (action==='send') {
                 const result = await post('submit',JSON.stringify({problem,source,ticket:report.ticket,ms:data.ms,passed}));
                 $('balance').textContent = result.balance;
+                const status = $('lab-status');
+                if (status && count === tests.length) status.textContent = status.dataset.done;
                 output.textContent += '\n\n'+ui.saved+' · +'+result.xp+' XP';
             }
         } catch {

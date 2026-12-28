@@ -1,5 +1,9 @@
 import base64
+from contextlib import closing
+from db import postgres_sql
 import hmac
+import course_quiz
+import python_track
 import lesson_media
 from io import BytesIO
 from urllib.parse import urlsplit
@@ -15,6 +19,8 @@ CLIPS = {
     "median": "Mean and outliers", "chart": "Choose a chart",
     "research": "Find the research question", "change": "Describe a change",
 }
+
+ALL_CLIPS = CLIPS | python_track.CLIP_NAMES
 
 LEVELS = ("Beginner", "Intermediate", "Advanced")
 
@@ -51,6 +57,44 @@ def upload(file, kind):
 
 
 class LmsMixin:
+    def install_python_track(self):
+        """One transaction for this edition, including the immutable release receipt."""
+        with self.tx(True) as t:
+            receipt = python_track.identity("installed")
+            if t.pg:
+                t.run("SELECT pg_advisory_xact_lock(7214962)")
+            if t.one("SELECT 1 FROM audit WHERE id=?", (receipt,)):
+                return False
+            author = t.one("SELECT id FROM users WHERE email=? AND active=0 AND role='instructor'",
+                           ("catalog@learnflow.invalid",))
+            if not author:
+                raise Invalid("Missing disabled catalog instructor")
+            created = now()
+            modules, lessons, quizzes = [], [], []
+            for n, (title, summary, units) in enumerate(python_track.COURSES, 1):
+                cid = python_track.identity(str(n))
+                t.run("INSERT INTO courses VALUES(?,?,?,?,?,?,?,?,?)",
+                      (cid, author["id"], title, summary + " Includes 14 coding labs, two projects and a final exam.",
+                       LEVELS[n-1], "en", "Python, Programming, PyJudge", "published", created))
+                for i, unit in enumerate(units):
+                    mid = python_track.identity(f"{n}/{i}")
+                    modules.append((mid, cid, unit, i+1))
+                    for pos, lesson in enumerate(python_track.TRACK[n][4*i:4*i+4], 1):
+                        lid = python_track.identity(lesson["slug"])
+                        lessons.append((lid, mid, lesson["title"], pos, lesson["notes"],
+                                        "clip:"+lesson["slug"], lesson["question"], lesson["answer"], lesson["lab"]))
+                        course_quiz.parse(lesson["quiz"])
+                        quizzes.append((lid, "assessment", "text/plain", lesson["quiz"]))
+                t.log("system", "publish Python course", cid)
+            for sql, rows in [("INSERT INTO modules VALUES(?,?,?,?)", modules),
+                              ("INSERT INTO lessons VALUES(?,?,?,?,?,?,?,?,?)", lessons),
+                              ("INSERT INTO files VALUES(?,?,?,?)", quizzes)]:
+                with closing(t.conn.cursor()) as cursor:
+                    cursor.executemany(postgres_sql(sql)[0] if t.pg else sql, rows)
+            t.run("INSERT INTO audit VALUES(?,?,?,?,?)",
+                  (receipt, "system", "install catalog", python_track.EDITION, created))
+            return True
+
     @staticmethod
     def can_manage_course(user, owner):
         return bool(
@@ -220,7 +264,7 @@ class LmsMixin:
                     video = field(data, "url", 500, True)
                     clip = field(data, "clip", 40, True)
                     if clip:
-                        if clip not in CLIPS or video:
+                        if clip not in ALL_CLIPS or video:
                             raise Invalid()
                         video = "clip:" + clip
                     elif video:
@@ -269,6 +313,7 @@ class LmsMixin:
                             "INSERT INTO lessons VALUES(?,?,?,?,?,?,?,?,?)",
                             (lid, mid, *values),
                         )
+                    course_quiz.save(t, lid, question, data)
                     if not question:
                         t.run(
                             "DELETE FROM hidden_items WHERE kind='quiz' AND item=?",
@@ -312,7 +357,7 @@ class LmsMixin:
                 (uid, cid),
             )
             assets = t.all(
-                """SELECT f.lid,f.kind,CASE WHEN f.kind='transcript' AND ?=1 THEN f.content END AS text_data
+                """SELECT f.lid,f.kind,CASE WHEN f.kind IN ('transcript','assessment') AND ?=1 THEN f.content END AS text_data
                 FROM files f JOIN lessons l ON l.id=f.lid JOIN modules m ON m.id=l.mid WHERE m.cid=? AND f.kind NOT LIKE 'part:%'""",
                 (int(edit), cid),
             )
@@ -320,7 +365,9 @@ class LmsMixin:
             for asset in assets:
                 row = by_id[asset["lid"]]
                 row["has_" + asset["kind"]] = True
-                if asset["text_data"]:
+                if asset["kind"] == "assessment":
+                    row["choices"] = asset["text_data"]
+                elif asset["text_data"]:
                     row["speech_language"], row["transcript"] = lesson_media.decode(asset["text_data"])
             reviews = t.all(
                 "SELECT r.*,u.name FROM reviews r JOIN users u ON u.id=r.uid WHERE cid=?",
@@ -396,7 +443,9 @@ class LmsMixin:
                 if not f:
                     raise Missing()
                 return f
+            items, quiz = course_quiz.read(t, l, uid)
             if data is None:
+                l.pop("answer")
                 saved = t.one("SELECT content FROM files WHERE lid=? AND kind='transcript'", (lid,))
                 if saved:
                     l["speech_language"], text = lesson_media.decode(saved["content"])
@@ -421,16 +470,27 @@ class LmsMixin:
                         or c["state"] != "published"
                     ):
                         raise PermissionError()
+                    if quiz["locked"]:
+                        return dict(locked=True)
+                    if items and l["lab"].startswith("code:") and not t.one(
+                        "SELECT 1 FROM rewards WHERE uid=? AND event=?", (uid, "solve:"+l["lab"][5:])
+                    ):
+                        return dict(practice=True)
                     self.require_lab(t, uid, l["lab"])
                     if l["lab"].startswith("deck:") and not t.one(
                         "SELECT 1 FROM rewards WHERE uid=? AND event=?",
                         (uid, "pass:" + lid + ":" + l["lab"]),
                     ):
                         raise Invalid()
-                    if l["question"] and not hmac.compare_digest(
+                    written = not l["question"] or hmac.compare_digest(
                         l["answer"].casefold().encode(),
                         data.get("answer", "").strip().casefold().encode(),
-                    ):
+                    )
+                    if items:
+                        feedback = course_quiz.grade(t, uid, lid, items, quiz["final"], data, written)
+                        if feedback:
+                            return feedback
+                    elif not written:
                         raise Invalid()
                     t.run(
                         "INSERT INTO completions VALUES(?,?) ON CONFLICT DO NOTHING",
@@ -444,7 +504,7 @@ class LmsMixin:
                     progress(t, uid)
                 return cid
             return dict(
-                l=l,
+                l=l, quiz=quiz,
                 pairs=(
                     self.deck_pairs(t, l["lab"][5:])
                     if l["lab"].startswith("deck:")

@@ -7,3 +7,6 @@ instance/
 .coverage
 release-files/
 /static/speech-v1/
+
+/static/lessons/py[123]-*.mp4
+/static/lessons/py[123]-*.vtt

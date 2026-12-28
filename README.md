@@ -325,3 +325,21 @@ New uploads use 1 MiB database blocks. The player reads only blocks that interse
 Transcription works in 90-second sections after browser audio decoding. A slow or low-memory device may require shorter clips. Review the output and check the boundaries between sections. To reuse existing captions, select a video first and import a UTF-8 WebVTT, SRT or plain text file. Importing captions stops the active transcription. Check timestamps before saving. Undo restores one previous transcript. The transcript limit is 60,000 characters. Search and jump to a timestamp from an enrolled lesson. Playback speed and text export are in the Transcript section.
 
 Archives containing video blocks store the encrypted application data and an ordered series of encrypted file records. Restore needs this release or newer. Keep the downloaded JSON unchanged. A missing, reordered or invalid file record aborts the transaction. This export still does not replace a native PostgreSQL backup. GitHub Actions uses two disposable PostgreSQL databases to test native export, restore, table counts and last Owner protection. It never uses the production database for this rehearsal.
+
+## Python studio
+
+The three Python courses each contain four modules, 14 labs including two projects and a final exam. Watch the trace, open the transcript, submit all four practice cases, then complete the two question quiz. Each final requires all earlier lessons, the written answer and at least eight correct choices out of ten. Full project extensions use a self-review rubric. A certificate records course completion with server-checked questions. Browser practice and local project quality are not independently verified.
+
+Builder accepts additional lines in the form `prompt | correct | other | other`. Put `!final` on a separate first line to create an exam. The source and example tests are public educational material. These are open study checks, unsuitable for proctored grading.
+
+The production installer runs once with LEARNFLOW_PYTHON_CATALOG=python-studio-1 and the existing disabled catalog instructor. An audit receipt prevents overwriting later edits. No student enrollment changes are needed. Do not enable the flag on an empty database.
+
+The Docker build uses a separate Linux x86-64 stage for the videos. It verifies the [Piper LJ Speech model](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and uses offline neural speech synthesis, FFmpeg and Pillow. No voice runtime is needed on the web machine. For a local rebuild, use Python 3.12 with FFmpeg and DejaVu Sans installed, in a separate virtual environment outside the app. Set VOICE_DIR to an existing directory outside the repository. Run the following from the project root.
+
+```sh
+python -m pip install --only-binary=:all: --require-hashes -r tools/film.lock
+python tools/python_films.py --fetch
+python tools/python_films.py
+```
+
+The standard build keeps earlier source clips in Git. For revoicing those six Python clips, point ORIGINAL_FILMS at the original static/lessons folder and FILM_DIR at a separate output directory.

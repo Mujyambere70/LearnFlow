@@ -1,5 +1,7 @@
 """Original function exercises. Tests and expected values are public learning material."""
 
+from python_track import LABS
+
 PROBLEMS = {}
 LEVELS = ("Beginner", "Intermediate", "Challenge")
 
@@ -350,3 +352,5 @@ console_problem(
     [("Red blue red green\n", "red 2\nblue 1\ngreen 1\n"), ("\n", ""),
      ("z y x w\n", "w 1\nx 1\ny 1\n"), ("A a A\n", "a 3\n")],
 )
+
+PROBLEMS.update(LABS)

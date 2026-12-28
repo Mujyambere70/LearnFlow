@@ -474,6 +474,7 @@ class CMSMixin:
                 if kind == "quiz":
                     if t.one("SELECT 1 FROM completions WHERE lid=?", (item,)):
                         raise Invalid()
+                    t.run("DELETE FROM files WHERE lid=? AND kind='assessment'", (item,))
                     t.run(
                         "UPDATE lessons SET question='',answer='' WHERE id=?", (item,)
                     )

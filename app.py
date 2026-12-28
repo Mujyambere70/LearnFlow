@@ -50,6 +50,8 @@ def create_app(config=None):
         app.secret_key = path.read_text()
     s = app.store = Store(app.config["DATABASE_URL"] or str(root / "learnflow.db"))
     s.protect(app.secret_key)
+    if os.getenv("LEARNFLOW_PYTHON_CATALOG") == "python-studio-1":
+        s.install_python_track()
     md = MarkdownIt("commonmark", {"html": False}).disable(
         ["image", "link", "autolink"]
     )

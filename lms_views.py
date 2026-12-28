@@ -3,7 +3,8 @@ from functools import lru_cache
 from pathlib import Path
 from base64 import b64decode
 from flask import g, request, render_template, redirect, send_file
-from lms_store import LEVELS, CLIPS
+from lms_store import LEVELS, ALL_CLIPS as CLIPS
+from python_track import TRACK
 from certificates import pdf
 from lesson_media import read_video
 from flask import Response
@@ -15,6 +16,9 @@ def transcript(slug):
     if slug not in CLIPS:
         return ""
     captions = Path(__file__).parent / "static" / "lessons" / (slug + ".vtt")
+    if not captions.exists():
+        return next((" ".join(row["narration"]) for rows in TRACK.values()
+                     for row in rows if row["slug"] == slug), "")
     return " ".join(line.strip() for line in captions.read_text(encoding="utf-8").splitlines()
                     if line.strip() and line != "WEBVTT" and "-->" not in line)
 
@@ -71,19 +75,18 @@ def setup(app, s, require):
     @app.route("/lesson/<lid>", methods=["GET", "POST"])
     @require()
     def lesson(lid):
+        feedback = None
         if request.method == "POST":
             cid = s.lesson(g.user, lid, request.form)
-            return redirect(
-                request.path
-                if request.form.get("action") == "post"
-                else "/course/" + cid
-            )
+            if isinstance(cid, str):
+                return redirect(request.path if request.form.get("action") == "post" else "/course/" + cid)
+            feedback = cid
         PROBLEMS = s.problems()
         details = s.lesson(g.user, lid)
         lab = details["l"]["lab"]
         if lab.startswith("code:") and lab[5:] in PROBLEMS:
             details.update(p=PROBLEMS[lab[5:]], **s.code_profile(g.user["id"], lab[5:]))
-        return render_template("lms/lesson.html", **details)
+        return render_template("lms/lesson.html", feedback=feedback, **details)
 
     @app.get("/lesson/<lid>/<kind>")
     @require()
