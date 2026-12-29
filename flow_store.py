@@ -113,7 +113,7 @@ class FlowMixin:
         stamp = now()
         day = stamp // 86400
         with self.tx() as t:
-            entries = pending(t, uid, stamp)
+            entries, _, overdue_count = pending(t, uid, stamp)
             upcoming = [item for item in entries if not item["overdue"]]
             late = [item for item in entries if item["overdue"]]
             counts = t.all(
@@ -149,9 +149,9 @@ class FlowMixin:
         while start - streak in days:
             streak += 1
         return dict(
-            deadlines=upcoming[:8],
-            overdue=late[-3:][::-1],
-            overdue_count=len(late),
+            deadlines=upcoming,
+            overdue=late,
+            overdue_count=overdue_count,
             due=counts,
             term=term,
             streak=streak,

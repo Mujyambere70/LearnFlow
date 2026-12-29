@@ -107,12 +107,16 @@ def setup(app, s, require):
                     return go()
                 if action == "start":
                     return go(attempt=s.start_attempt(uid, data))
+                if action == "retry_missed":
+                    return go(attempt=s.retry_missed(uid, data.get("id")))
                 if action == "finish":
                     return go(attempt=s.attempt(uid, data.get("id"), data, reuse_finished=True))
                 raise Invalid()
             aid = request.args.get("attempt")
             ctx.update(
-                topics=s.topics(uid), attempt=s.attempt(uid, aid) if aid else None
+                topics=s.topics(uid) if not aid else [],
+                unfinished=s.open_practice(uid) if not aid else [],
+                attempt=s.attempt(uid, aid) if aid else None
             )
         else:
             if post:

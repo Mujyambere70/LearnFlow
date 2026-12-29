@@ -144,6 +144,7 @@ def check(folder):
             # Simulate the 45-minute boundary without storing a large fixture.
             # Real decoding and recognition were exercised above on a short upload.
             owner.goto(f"{base}/builder/{cid}#lesson-{lid}")
+            form.locator("[data-auto]").check()
             owner.evaluate("""() => {
                 const channel = new Float32Array(16000 * 2700);
                 window.OfflineAudioContext = class {
@@ -182,6 +183,31 @@ def check(folder):
             expect(status).to_contain_text("manually or retry")
             expect(field).to_have_value("Previous transcript")
             print("Failed second segment preserved the previous transcript")
+            # Test the low-memory default without allocating a large recording.
+            owner.add_init_script("Object.defineProperty(navigator,'deviceMemory',{value:1});")
+            owner.reload()
+            expect(form.locator("[data-auto]")).not_to_be_checked()
+            field.fill("Edited captions")
+            form.locator("[name=video]").set_input_files("static/lessons/variables.mp4")
+            expect(form.locator("[data-stop]")).to_be_hidden()
+            form.locator("[data-undo]").click()
+            expect(field).to_have_value("Edited captions")
+            student.unroute("**/captions")
+            body = "WEBVTT\n\n" + "\n\n".join(
+                f"00:{i//60:02}:{i%60:02}.000 --> 00:{(i+1)//60:02}:{(i+1)%60:02}.000\nSegment {i}"
+                for i in range(115))
+            student.route("**/captions", lambda route: route.fulfill(content_type="text/vtt", body=body))
+            student.reload()
+            expect(student.locator("[data-cues] button")).to_have_count(50)
+            student.locator("[data-after]").click()
+            student.locator("[data-after]").click()
+            expect(student.locator("[data-cues] button")).to_have_count(15)
+            student.locator("[data-before]").click()
+            expect(student.locator("[data-cues] div").first).to_contain_text("Segment 50")
+            student.locator("[data-reader] input").fill("Segment 114")
+            expect(student.locator("[data-cues] button")).to_have_count(1)
+            expect(student.locator("[data-cues] div").first).to_contain_text("Segment 114")
+            print("Caption paging, search, low-memory default and unsaved text recovery passed")
             browser.close()
     finally:
         server.shutdown()

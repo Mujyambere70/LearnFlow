@@ -16,6 +16,11 @@ for (const box of document.querySelectorAll('[data-studio]')) {
     const {video, transcript, speech_language: language, remove_video: remove} = form.elements;
     const status = box.querySelector('[role=status]');
     const retry = box.querySelector('[data-retry]');
+    const auto = box.querySelector('[data-auto]');
+    if (navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2)) {
+        auto.checked = false;
+        box.querySelector('[data-resource-hint]').hidden = false;
+    }
     const stop = box.querySelector('[data-stop]');
     const saved = box.querySelector('video');
     let active;
@@ -37,7 +42,7 @@ for (const box of document.querySelectorAll('[data-studio]')) {
     const undo = box.querySelector('[data-undo]');
     let previous;
     function replace(text) {
-        previous = transcript.value;
+        if (transcript.value || undo.hidden) previous = transcript.value;
         undo.hidden = false;
         transcript.value = text;
         transcript.setCustomValidity('');
@@ -200,14 +205,17 @@ for (const box of document.querySelectorAll('[data-studio]')) {
         importId++;
         finish();
         transcript.setCustomValidity('');
-        undo.hidden = true;
         video.setCustomValidity('');
+        if (transcript.value && transcript.value !== transcript.defaultValue) {
+            previous = transcript.value;
+            undo.hidden = false;
+        }
         if (!video.files.length) { transcript.value = transcript.defaultValue; return; }
         if (remove) remove.checked = false;
         form.elements.clip.value = form.elements.url.value = '';
         transcript.value = '';
         if (video.files[0].size > 64000000) video.setCustomValidity(box.dataset.limit);
-        if (box.querySelector('[data-auto]')?.checked !== false) generate();
+        if (auto.checked) generate();
     };
     if (remove) remove.onchange = () => {
         if (remove.checked) {

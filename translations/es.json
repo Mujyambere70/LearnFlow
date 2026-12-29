@@ -494,5 +494,14 @@
   "Your changes were not saved": "No se guardaron tus cambios",
   "The submission changed or the deadline passed. Copy your text before leaving this page.": "La entrega cambió o se venció el plazo. Copia tu texto antes de salir de esta página.",
   "Scheduled reminders may be delayed": "Los recordatorios pueden retrasarse",
-  "Assignments due in the next 24 hours": "Tareas que vencen en las próximas 24 horas"
+  "Assignments due in the next 24 hours": "Tareas que vencen en las próximas 24 horas",
+  "Retry missed questions": "Reintentar las preguntas falladas",
+  "Recent unfinished quizzes": "Últimos cuestionarios sin terminar",
+  "Quizzes expire after 24 hours. Only submitted answers are saved.": "Los cuestionarios caducan a las 24 horas. Solo se guardan las respuestas enviadas.",
+  "Browse history": "Ver historial",
+  "Event": "Evento",
+  "All events": "Todos los eventos",
+  "Account ID": "ID de cuenta",
+  "Reset filters": "Borrar filtros",
+  "Automatic transcription is off to save memory or data. You can turn it on or import captions.": "La transcripción automática está desactivada para ahorrar memoria o datos. Puedes activarla o importar subtítulos."
 }

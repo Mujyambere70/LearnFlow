@@ -494,5 +494,14 @@
   "Your changes were not saved": "Modifications non enregistrées",
   "The submission changed or the deadline passed. Copy your text before leaving this page.": "Le devoir a changé ou la date limite est passée. Copiez votre texte avant de quitter cette page.",
   "Scheduled reminders may be delayed": "Les rappels peuvent arriver en retard",
-  "Assignments due in the next 24 hours": "Devoirs à rendre dans les 24 heures"
+  "Assignments due in the next 24 hours": "Devoirs à rendre dans les 24 heures",
+  "Retry missed questions": "Revoir les questions manquées",
+  "Recent unfinished quizzes": "Derniers quiz inachevés",
+  "Quizzes expire after 24 hours. Only submitted answers are saved.": "Les quiz expirent après 24 heures. Seules les réponses envoyées sont enregistrées.",
+  "Browse history": "Parcourir l’historique",
+  "Event": "Événement",
+  "All events": "Tous les événements",
+  "Account ID": "ID du compte",
+  "Reset filters": "Effacer les filtres",
+  "Automatic transcription is off to save memory or data. You can turn it on or import captions.": "La transcription automatique est désactivée pour économiser la mémoire ou les données. Vous pouvez l’activer ou importer des sous-titres."
 }

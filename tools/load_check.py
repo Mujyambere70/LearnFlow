@@ -25,6 +25,15 @@ def sample(url, readers):
     seed(store, password)
     cid = next(c["id"] for c in store.catalog()[0] if c["tags"] == "Programming")
     lid = store.detail(cid, None)["lessons"][0]["id"]
+    teacher = store.current(store.authenticate("instructor@learnflow.demo", password))["id"]
+    room = store.enter(teacher, dict(action="create", title="Load rehearsal"))
+    invite = store.room_action(teacher, room, dict(action="issue"))
+    stamp = now()
+    with store.tx(True) as tx:
+        for n in range(100):
+            # Outside the reminder window so the number of sends is deterministic.
+            tx.run("INSERT INTO tasks VALUES(?,?,?,?,?)",
+                   (str(n), room, f"Task {n}", "Review", stamp + (n-50)*172800 - 900))
     clients = []
     for i in range(readers):
         email = f"reader{i}@example.org"
@@ -34,6 +43,7 @@ def sample(url, readers):
         with client.session_transaction() as session:
             session["sid"] = sid
         store.join(store.current(sid), cid, {})
+        store.enter(uid, dict(action="join", code=invite))
         clients.append(client)
         store.preferences(uid, MultiDict({"channel":"inapp"}))
         with store.tx(True) as tx:
@@ -44,11 +54,14 @@ def sample(url, readers):
         with client.session_transaction() as session:
             session["csrf"] = csrf = secrets.token_hex(32)
         for url in ("/", "/analytics", "/paths", "/notifications", "/lesson/"+lid,
+                    "/planner?page=1", "/planner?view=overdue&page=1",
                     "/study/practice", "/results", "/course/"+cid+"/results", "/code/howler") * 4:
             start = perf_counter()
             result = client.get(url)
             if result.status_code != 200:
                 raise RuntimeError(url)
+            if url.startswith("/planner") and result.text.count('class="deadline-link"') != 20:
+                raise RuntimeError("Missing deadlines")
             times.append(1000 * (perf_counter()-start))
         # Include a graded write and the redirected receipt in the same workload.
         start = perf_counter()

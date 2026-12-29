@@ -494,5 +494,14 @@
   "Your changes were not saved": "Your changes were not saved",
   "The submission changed or the deadline passed. Copy your text before leaving this page.": "The submission changed or the deadline passed. Copy your text before leaving this page.",
   "Scheduled reminders may be delayed": "Scheduled reminders may be delayed",
-  "Assignments due in the next 24 hours": "Assignments due in the next 24 hours"
+  "Assignments due in the next 24 hours": "Assignments due in the next 24 hours",
+  "Retry missed questions": "Retry missed questions",
+  "Recent unfinished quizzes": "Recent unfinished quizzes",
+  "Quizzes expire after 24 hours. Only submitted answers are saved.": "Quizzes expire after 24 hours. Only submitted answers are saved.",
+  "Browse history": "Browse history",
+  "Event": "Event",
+  "All events": "All events",
+  "Account ID": "Account ID",
+  "Reset filters": "Reset filters",
+  "Automatic transcription is off to save memory or data. You can turn it on or import captions.": "Automatic transcription is off to save memory or data. You can turn it on or import captions."
 }

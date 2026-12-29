@@ -26,6 +26,7 @@
 {% endif %}
 {{select('speech_language','Spoken language',langs,l.speech_language or c.language)}}
 <label><input type="checkbox" data-auto checked>{{t('Transcribe on upload')}}</label>
+<small data-resource-hint hidden>{{t('Automatic transcription is off to save memory or data. You can turn it on or import captions.')}}</small>
 <small>{{t('Turn this off to save memory and import captions instead.')}}</small>
 <label>{{t('Video (MP4)')}}<input type="file" name="video" accept="video/mp4,.mp4"></label>
 <small>{{t('Automatic transcription runs on this device for videos up to 45 minutes.')}} {{t('First download')}} ≈ 64 MB.</small>

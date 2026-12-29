@@ -215,6 +215,8 @@ def main(folder):
                 "/admin/problems",
                 "/admin/data",
                 "/admin/audit",
+                "/admin/audit?event=enroll",
+                "/admin?table=audit&page=1",
                 "/admin",
                 "/admin?table=users",
                 "/code/review/hello",

@@ -75,44 +75,66 @@ for (const video of document.querySelectorAll('article video')) {
         const rows = cues?.length ? Array.from(cues, cue => ({
             time: cue.startTime, title: cue.getCueAsHTML().textContent
         })) : text.textContent.split('\n').map(title => ({title}));
-        const buttons = [];
-        for (const {time, title} of rows) {
-            const row = document.createElement('div');
-            if (time !== undefined) {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'quiet';
-                button.textContent = Math.floor(time / 60) + ':' + String(Math.floor(time % 60)).padStart(2, '0');
-                button.setAttribute('aria-label', button.textContent + ' ' + title);
-                button.onclick = () => {
-                    video.currentTime = time;
-                    video.focus();
-                    video.play().catch(() => {});
-                };
-                row.append(button, ' ');
-                buttons.push(button);
+        const pages = details.querySelector('[data-pages]');
+        const before = pages.querySelector('[data-before]');
+        const after = pages.querySelector('[data-after]');
+        const pageSize = 50;
+        let matches = rows;
+        let start = 0;
+        let current;
+        const visible = new Map();
+        function highlight() {
+            current?.removeAttribute('aria-current');
+            current = visible.get(captions?.track.activeCues?.[0]?.startTime);
+            current?.setAttribute('aria-current', 'time');
+        }
+        function show() {
+            const end = Math.min(start + pageSize, matches.length);
+            const fragment = document.createDocumentFragment();
+            visible.clear();
+            for (const {time, title} of matches.slice(start, end)) {
+                const row = document.createElement('div');
+                if (time !== undefined) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'quiet';
+                    button.textContent = Math.floor(time/60) + ':' + String(Math.floor(time%60)).padStart(2, '0');
+                    button.setAttribute('aria-label', button.textContent + ' ' + title);
+                    button.onclick = () => {
+                        video.currentTime = time;
+                        video.focus();
+                        video.play().catch(() => {});
+                    };
+                    row.append(button, ' ');
+                    visible.set(time, button);
+                }
+                row.append(document.createTextNode(title));
+                fragment.append(row);
             }
-            row.append(document.createTextNode(title));
-            list.append(row);
+            list.replaceChildren(fragment);
+            list.scrollTop = 0;
+            pages.hidden = matches.length <= pageSize;
+            before.disabled = start === 0;
+            after.disabled = end === matches.length;
+            count.textContent = (matches.length ? (start+1) + '–' + end : '0') + ' / ' + matches.length;
+            highlight();
         }
-        if (cues?.length) {
-            let current;
-            captions.track.addEventListener('cuechange', () => {
-                current?.removeAttribute('aria-current');
-                const index = Array.prototype.indexOf.call(cues, captions.track.activeCues?.[0]);
-                current = buttons[index];
-                current?.setAttribute('aria-current', 'time');
-            });
-        }
+        if (cues?.length) captions.track.addEventListener('cuechange', highlight);
+        before.onclick = () => {
+            start -= pageSize;
+            show();
+            if (before.disabled) after.focus();
+        };
+        after.onclick = () => {
+            start += pageSize;
+            show();
+            if (after.disabled) before.focus();
+        };
         search.oninput = () => {
             const query = search.value.trim().toLocaleLowerCase();
-            let matches = 0;
-            rows.forEach(({title}, i) => {
-                const visible = title.toLocaleLowerCase().includes(query);
-                list.children[i].hidden = !visible;
-                if (visible) matches++;
-            });
-            count.textContent = query ? matches + ' / ' + rows.length : '';
+            matches = query ? rows.filter(row => row.title.toLocaleLowerCase().includes(query)) : rows;
+            start = 0;
+            show();
         };
         text.hidden = true;
         tools.hidden = false;

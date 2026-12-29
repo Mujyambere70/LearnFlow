@@ -23,7 +23,7 @@ class AdminMixin:
             raise Missing()
         return "SELECT * FROM " + name  # nosec B608
 
-    def dashboard(self, table=None, export=False, actor=None):
+    def dashboard(self, table=None, export=False, actor=None, page=0):
         if table and table not in TABLES:
             raise Missing()
         with self.tx(export) as t:
@@ -32,7 +32,19 @@ class AdminMixin:
             if table:
                 sql = ("SELECT lid,kind,mime,'' AS content FROM files WHERE kind NOT LIKE 'part:%'"
                        if table == "files" else self.table_sql(table))
-                rows = t.all(sql if export else sql + " LIMIT 150")
+                if table == "media_assets":
+                    sql = "SELECT slot,filename,tags,'' AS content FROM media_assets"
+                if export:
+                    rows = t.all(sql)
+                else:
+                    # These tables use the first two columns as a composite key.
+                    composite = {"identities", "files", "enrollments", "completions", "reviews",
+                                 "study_reviews", "rewards", "sync_receipts", "manager_grants",
+                                 "cms_heads", "catalog_order", "hidden_items"}
+                    order = " ORDER BY 1,2" if table in composite else " ORDER BY 1"
+                    if table == "audit":
+                        order = " ORDER BY created DESC,id DESC"
+                    rows = t.all(sql + order + " LIMIT 151 OFFSET ?", (page*150,))
             for row in rows:
                 if table in STUDY_TABLES or table in EXTRA:
                     for col in row.keys() - {
@@ -72,7 +84,7 @@ class AdminMixin:
                     w.writerow(safe_cell(v) for v in row.values())
                 return out.getvalue()
             return dict(
-                rows=rows,
+                rows=rows[:150], page=page, more=len(rows)>150,
                 table=table,
                 tables=TABLES,
                 worker=t.one("SELECT started,completed,processed FROM reminder_status WHERE id=1"),
@@ -82,11 +94,8 @@ class AdminMixin:
                 deliveries=t.all("""SELECT channel,state,count(*) total FROM outbox
                     WHERE state IN ('pending','sending','dead') GROUP BY channel,state
                     ORDER BY channel,state"""),
-                users=t.all(
-                    "SELECT id,name,email,role,active FROM users ORDER BY name"
-                ),
                 queue=t.all("SELECT * FROM courses WHERE state='pending'"),
-                events=t.all("SELECT * FROM audit ORDER BY created DESC LIMIT 100"),
+                events=t.all("SELECT * FROM audit ORDER BY created DESC,id DESC LIMIT 100"),
             )
 
     def manage(self, u, data, files):

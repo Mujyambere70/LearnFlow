@@ -224,7 +224,7 @@ Set a stable, random SECRET_KEY with at least 32 characters. Back it up separate
 
 Five consecutive failed password or authenticator attempts lock the account for 15 minutes. Sessions expire after an hour. TOTP enrollment and account changes revoke affected sessions. To enroll, copy the key shown in Profile into an authenticator and submit the current code. Use a fresh code on the next sign-in.
 
-The admin database viewer displays up to 150 rows. CSV export includes the entire selected table with sensitive fields masked. Backups are encrypted JSON envelopes. They contain account data, media, course records, private study records and audit history. Sessions and temporary rate counters are excluded. Restore requires the original secret, a current Owner present in the snapshot and matching account IDs, roles and activation states. Live credentials, grants, page rules and security history stay in place. Test a restore on a separate database first. Restore replaces application data in a transaction and clears sessions. The default Owner restore request limit is 512 MiB. Older single-token archives are limited to 128 MiB. Set RESTORE_LIMIT_MB before importing a larger file and allow enough memory for decoding.
+The admin database viewer shows 150 rows per page. Use Previous and Next to browse older entries. The Activity page shows 100 events per page and supports filters by event and account ID. CSV export includes the entire selected table with sensitive fields masked. Backups are encrypted JSON envelopes. They contain account data, media, course records, private study records and audit history. Sessions and temporary rate counters are excluded. Restore requires the original secret, a current Owner present in the snapshot and matching account IDs, roles and activation states. Live credentials, grants, page rules and security history stay in place. Test a restore on a separate database first. Restore replaces application data in a transaction and clears sessions. The default Owner restore request limit is 512 MiB. Older single-token archives are limited to 128 MiB. Set RESTORE_LIMIT_MB before importing a larger file and allow enough memory for decoding.
 
 ## Registration and lesson videos
 
@@ -368,7 +368,7 @@ Students can open **Results** in the main navigation for the latest PyJudge and 
 
 When an offline change is rejected because the original no longer exists or its format has changed, open the offline workspace. Review the saved text, use **Save a separate copy** for a note, or select **Sync** to retry. Removing a pending item requires confirmation. A conflicting note edit creates a separate copy. Sign-out still clears private local data, including pending work.
 
-In Builder, clear **Transcribe on upload** before selecting a video to import existing captions without loading the speech model. Automatic transcription remains enabled by default and still decodes the full recording in the browser.
+In Builder, clear **Transcribe on upload** before selecting a video to import existing captions without loading the speech model. Automatic transcription defaults to off when the browser reports data saving or at most 2 GB of device memory. Other browsers start with it enabled. When enabled, it still decodes the full recording in the browser.
 
 The GitHub and Fly builds render independently. Each build decodes the 55 bundled films and validates caption timing before packaging. The Owner can open **Admin > Running release > Video and caption checks** to see durations, caption counts and SHA-256 digests of the bundled files. These checks cover media integrity. They cannot establish that the narration is clear or that a translation is accurate. The report excludes privately uploaded lessons.
 
@@ -398,3 +398,11 @@ Students can open **Study planner** from the menu or dashboard. **Upcoming deadl
 In **Results > Theory quiz**, select **Needs review** or **Passed** to filter individual attempts. A failed attempt stays in history after a successful retry. **Progress** shows the pass rate for each assessment type over 7, 28 or 84 days, including retries in published courses where you are currently enrolled.
 
 If you subscribe to reminders and LearnFlow has no completed batch in the last two hours, **Reminders** displays current counts for due flashcards and unfinished assignments due within 24 hours. Opening the page checks your data directly. It sends no messages. The scheduled workflow can run late, so use **Study planner** to check upcoming work.
+
+## Larger practice banks and long transcripts
+
+In **StudyMate > Practice**, select a range of up to 20 questions. The course list follows the instructor’s quiz order and excludes final exams. Personal topic questions are sorted by question text. Open **Recent unfinished quizzes** to find up to five recent untimed quizzes. Each remains available for 24 hours if you still have access to its material. Returning to a quiz restores the questions. Submit your answers before leaving if you want a score.
+
+After a written course practice quiz, **Retry missed questions** opens a separate attempt for up to 24 hours. The original score stays in Results. The questions must still be accessible and have unambiguous answers in the current course. A retry uses the current answer key. Lesson exams and card-based completion requirements are separate from this practice tool.
+
+Long transcripts display 50 lines at a time. Search covers the full text. Clear the search to return to the first page. In Builder, you can undo a replacement to retrieve edited caption text after selecting a new video. Check the timing before saving it with the new recording.

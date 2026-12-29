@@ -31,8 +31,13 @@
 <section class="panel" id="users"><h2>{{t('Accounts')}}</h2>
 <a href="/admin/team">Manage team</a></section>
 <form method="post" enctype="multipart/form-data" id="settings" class="panel">{{action('settings')}}<h2>{{t('Settings')}}</h2>{{input('brand','Brand',site.brand)}}{{input('accent','Accent',site.accent,'color')}}{{input('logo','Logo',type='file',required=false)}}<div class="row">{% for k,name in langs.items() %}<label><input type="checkbox" value="{{k}}" name="languages" {% if k in site.languages.split(',') %}checked{% endif %}>{{name}}</label>{% endfor %}</div>{{input('current_password','Current password','','password')}}{{submit()}}</form>
-<section class="panel" id="audit"><h2>{{t('Audit log')}}</h2>{{grid(events)}}</section>
+<section class="panel" id="audit"><h2>{{t('Audit log')}}</h2>{{grid(events)}}<a href="/admin/audit">{{t('Browse history')}}</a></section>
 <section class="panel" id="database"><h2>{{t('Database')}}</h2><div class="row">{% for name in tables %}<a href="?table={{name}}#database">{{name}}</a>{% endfor %}</div>
-{% if table %}<h3>{{table}}</h3>{{grid(rows)}}<form method="post" action="/admin/export/{{table}}">{{token()}}{{submit('Export CSV')}}</form>{% endif %}</section>
+{% if table %}<h3>{{table}}</h3>{{grid(rows)}}
+<div class="row">
+{% if page %}<a href="?table={{table}}&amp;page={{page-1}}#database">{{t('Previous')}}</a>{% endif %}
+{% if rows %}<bdi>{{page*150+1}}–{{page*150+rows|length}}</bdi>{% endif %}
+{% if more %}<a href="?table={{table}}&amp;page={{page+1}}#database">{{t('Next')}}</a>{% endif %}
+</div><form method="post" action="/admin/export/{{table}}">{{token()}}{{submit('Export CSV')}}</form>{% endif %}</section>
 <section class="panel" id="backup"><h2>{{t('Backup')}}</h2><form action="/admin/backup" method="post">{{token()}}{{input('current_password','Current password','','password')}}{{submit('Download encrypted JSON')}}</form>
 <form action="/admin/restore" method="post" enctype="multipart/form-data">{{token()}}{{input('backup','Backup',type='file')}}{{input('confirm','Type RESTORE to replace all data')}}{{input('current_password','Current password','','password')}}{{submit('Restore')}}</form></section>{% endblock %}

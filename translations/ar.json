@@ -494,5 +494,14 @@
   "Your changes were not saved": "لم يتم حفظ التغييرات",
   "The submission changed or the deadline passed. Copy your text before leaving this page.": "تغير التسليم أو انتهى الموعد. انسخ النص قبل مغادرة هذه الصفحة.",
   "Scheduled reminders may be delayed": "قد تتأخر التذكيرات المجدولة",
-  "Assignments due in the next 24 hours": "واجبات موعدها خلال 24 ساعة"
+  "Assignments due in the next 24 hours": "واجبات موعدها خلال 24 ساعة",
+  "Retry missed questions": "إعادة الأسئلة غير الصحيحة",
+  "Recent unfinished quizzes": "الاختبارات الأخيرة غير المكتملة",
+  "Quizzes expire after 24 hours. Only submitted answers are saved.": "تنتهي صلاحية الاختبارات بعد 24 ساعة. يتم حفظ الإجابات المرسلة فقط.",
+  "Browse history": "تصفح السجل",
+  "Event": "الحدث",
+  "All events": "كل الأحداث",
+  "Account ID": "معرّف الحساب",
+  "Reset filters": "إعادة ضبط عوامل التصفية",
+  "Automatic transcription is off to save memory or data. You can turn it on or import captions.": "تم إيقاف النسخ التلقائي لتوفير الذاكرة أو البيانات. يمكنك تفعيله أو استيراد الترجمة."
 }

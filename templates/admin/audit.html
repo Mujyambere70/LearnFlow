@@ -1,3 +1,19 @@
 {% extends 'admin/office.html' %}
-{% block work %}<h2>Security history</h2><p>Append-only · Latest 500 entries</p>
-{% for r in events %}<details class="panel"><summary>{{date(r.created)}} · {{r.event}}</summary><p>Actor · {{r.actor}}</p><p>{{r.target}}</p></details>{% endfor %}{% endblock %}
+{% block work %}
+<h2>{{t('Audit log')}}</h2>
+<form class="row" method="get">
+<label>{{t('Event')}}<select name="event"><option value="">{{t('All events')}}</option>
+{% for item in types %}<option {% if event==item.event %}selected{% endif %} translate="no">{{item.event}}</option>{% endfor %}</select></label>
+<label>{{t('Account ID')}}<input name="actor" value="{{actor}}" maxlength="120"></label>
+<button>{{t('Search')}}</button><a href="/admin/audit">{{t('Reset filters')}}</a>
+</form>
+{% for r in events %}
+<details class="panel"><summary><bdi>{{r.created|utc}}</bdi> · <span translate="no">{{r.event}}</span></summary>
+<p>{{t('Account ID')}} · <a href="{{url_for('audit',actor=r.actor,event=event)}}"><bdi>{{r.actor}}</bdi></a></p>
+<p translate="no">{{r.target}}</p></details>
+{% else %}<p>{{t('No records')}}</p>{% endfor %}
+<div class="row">
+{% if page %}<a href="{{url_for('audit',event=event,actor=actor,page=page-1)}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="{{url_for('audit',event=event,actor=actor,page=page+1)}}">{{t('Next')}}</a>{% endif %}
+</div>
+{% endblock %}

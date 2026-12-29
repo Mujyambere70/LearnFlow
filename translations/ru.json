@@ -494,5 +494,14 @@
   "Your changes were not saved": "Изменения не сохранены",
   "The submission changed or the deadline passed. Copy your text before leaving this page.": "Работа изменилась или срок сдачи истёк. Скопируйте текст перед уходом со страницы.",
   "Scheduled reminders may be delayed": "Напоминания могут задерживаться",
-  "Assignments due in the next 24 hours": "Задания на ближайшие 24 часа"
+  "Assignments due in the next 24 hours": "Задания на ближайшие 24 часа",
+  "Retry missed questions": "Повторить вопросы с ошибками",
+  "Recent unfinished quizzes": "Недавние незавершённые тесты",
+  "Quizzes expire after 24 hours. Only submitted answers are saved.": "Тест доступен 24 часа. Сохраняются только отправленные ответы.",
+  "Browse history": "Вся история",
+  "Event": "Событие",
+  "All events": "Все события",
+  "Account ID": "ID аккаунта",
+  "Reset filters": "Сбросить фильтры",
+  "Automatic transcription is off to save memory or data. You can turn it on or import captions.": "Автоматическое распознавание отключено для экономии памяти или трафика. Можно включить его или импортировать субтитры."
 }

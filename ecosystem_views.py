@@ -77,19 +77,18 @@ def setup(app, s, require):
     @require("student")
     def study_planner():
         stamp = now()
-        with s.tx() as tx:
-            entries = pending(tx, g.user["id"], stamp)
-        if request.path.endswith(".ics"):
-            return Response(calendar(entries, origin, stamp), mimetype="text/calendar",
-                            headers={"Content-Disposition": "attachment; filename=LearnFlow.ics"})
+        download = request.path.endswith(".ics")
         overdue = request.args.get("view") == "overdue"
         page = max(0, min(request.args.get("page", 0, type=int), 1000000))
-        rows = [entry for entry in entries if entry["overdue"] == overdue]
-        if overdue:
-            rows.reverse()
-        return render_template("ecosystem/planner.html", rows=rows[page*20:page*20+20],
-                               page=page, more=len(rows)>(page+1)*20, overdue=overdue,
-                               late=sum(r["overdue"] for r in entries), total=len(entries))
+        view = "calendar" if download else "overdue" if overdue else "upcoming"
+        with s.tx() as tx:
+            rows, total, late = pending(tx, g.user["id"], stamp, view=view, page=page)
+        if download:
+            return Response(calendar(rows, origin, stamp), mimetype="text/calendar",
+                            headers={"Content-Disposition": "attachment; filename=LearnFlow.ics"})
+        count = late if overdue else total-late
+        return render_template("ecosystem/planner.html", rows=rows, page=page,
+                               more=count>(page+1)*20, overdue=overdue, late=late, total=total)
 
     @app.get("/analytics")
     @app.get("/admin/analytics")

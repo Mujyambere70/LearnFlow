@@ -16,7 +16,12 @@
 {% if link %}<a download="captions.vtt" href="{{link}}">{{t('Download captions')}}</a>{% endif %}</div>
 <p class="speech-text" lang="{{language}}" dir="auto" translate="no">{{body}}</p>
 <div data-tools hidden><label>{{t('Search transcript')}}<input type="search" dir="auto"></label>
-<small role="status"></small><div data-cues lang="{{language}}" dir="auto" translate="no"></div></div>
+<small role="status"></small>
+<div data-pages hidden>
+<button type="button" class="quiet" data-before>{{t('Previous')}}</button>
+<button type="button" class="quiet" data-after>{{t('Next')}}</button>
+</div>
+<div data-cues lang="{{language}}" dir="auto" translate="no"></div></div>
 </details>
 {% endmacro %}
 {% macro jump(target, title, action, step='') %}

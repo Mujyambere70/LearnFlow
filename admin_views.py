@@ -25,6 +25,9 @@ def deployed_revision():
 def setup(app, s, require):
     signer = URLSafeTimedSerializer(app.secret_key, salt="record-preview")
 
+    def page_number():
+        return max(0, min(request.args.get("page", 0, type=int), 1000000))
+
     def staff_id():
         return g.user["id"]
 
@@ -58,7 +61,7 @@ def setup(app, s, require):
         return panel(
             "panel", revision=deployed_revision(),
             media_checked=(Path(app.static_folder) / "lessons/media-checks.json").is_file(),
-            **s.dashboard(request.args.get("table") or None, actor=staff_id())
+            **s.dashboard(request.args.get("table") or None, actor=staff_id(), page=page_number())
         )
 
     @app.route("/admin/my-profile", methods=["GET", "POST"])
@@ -94,8 +97,16 @@ def setup(app, s, require):
             from roles import authorize
 
             authorize(t, staff_id(), path=request.path)
-            events = t.all("SELECT * FROM audit ORDER BY created DESC LIMIT 500")
-        return panel("audit", events=events)
+            page = page_number()
+            event = request.args.get("event", "").strip()[:120]
+            actor = request.args.get("actor", "").strip()[:120]
+            types = t.all("SELECT DISTINCT event FROM audit ORDER BY event")
+            events = t.all("""SELECT * FROM audit
+                            WHERE (?='' OR event=?) AND (?='' OR actor=?)
+                            ORDER BY created DESC,id DESC LIMIT 101 OFFSET ?""",
+                           (event, event, actor, actor, page*100))
+        return panel("audit", events=events[:100], page=page, more=len(events)>100,
+                     types=types, event=event, actor=actor)
 
     @app.route("/admin/cms", methods=["GET", "POST"])
     @require("owner", "manager")

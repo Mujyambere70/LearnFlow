@@ -6,6 +6,7 @@ import math
 import re
 import secrets
 from collections import Counter
+from contextlib import nullcontext
 from decimal import Decimal, ROUND_HALF_UP
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -209,8 +210,8 @@ class StudyMixin:
     def study_courses(self, uid):
         with self.tx() as t:
             return t.all(
-                """SELECT c.id,c.title, EXISTS(
-     SELECT 1 FROM modules m JOIN lessons l ON l.mid=m.id
+                """SELECT c.id,c.title, (
+     SELECT count(*) FROM modules m JOIN lessons l ON l.mid=m.id
      WHERE m.cid=c.id AND l.question<>'' AND NOT EXISTS
      (SELECT 1 FROM files f WHERE f.lid=l.id AND f.kind='assessment' AND f.content LIKE '!final%')) AS has_quiz FROM courses c LEFT JOIN enrollments e ON c.id=e.cid AND e.uid=?
      WHERE c.state='published' AND (e.uid IS NOT NULL OR (c.owner=? AND EXISTS
@@ -422,13 +423,26 @@ class StudyMixin:
 
     def topics(self, uid):
         with self.tx() as t:
-            return [
-                r["topic"]
-                for r in t.all(
-                    "SELECT DISTINCT topic FROM questions WHERE uid=? ORDER BY topic",
-                    (uid,),
-                )
-            ]
+            return t.all("""SELECT topic,count(*) total FROM questions
+                            WHERE uid=? GROUP BY topic ORDER BY topic""", (uid,))
+
+    def open_practice(self, uid):
+        # Only show active, untimed work. Recheck access again when it opens.
+        with self.tx() as t:
+            rows = t.all("""SELECT a.id,a.mode,a.started FROM attempts a
+                WHERE a.uid=? AND a.finished IS NULL AND a.started>=?
+                AND (a.mode='topic' OR a.mode LIKE 'course:%' OR a.mode LIKE 'deck:%')
+                ORDER BY a.started DESC,a.id DESC LIMIT 5""", (uid, now()-86400))
+            available = []
+            for row in rows:
+                try:
+                    quiz = self.attempt(uid, row["id"], tx=t)
+                except (Missing, PermissionError):
+                    continue
+                if quiz["questions"]:
+                    row["prompt"] = quiz["questions"][0][:80]
+                    available.append(row)
+            return available
 
     def add_question(self, uid, data):
         with self.tx(True) as t:
@@ -453,34 +467,52 @@ class StudyMixin:
                  AND payload<>'[]'""", (uid, cutoff))
 
     @staticmethod
-    def practice_items(t, uid, cid):
+    def practice_items(t, uid, cid, batch=0, prompts=None):
         if not t.one("""SELECT 1 FROM courses c WHERE c.id=? AND c.state='published'
             AND (EXISTS (SELECT 1 FROM enrollments e WHERE e.cid=c.id AND e.uid=?)
             OR (c.owner=? AND EXISTS (SELECT 1 FROM users u WHERE u.id=c.owner
             AND u.role IN ('instructor','owner'))))""", (cid, uid, uid)):
             raise PermissionError()
-        return [(r["question"], r["answer"]) for r in t.all(
-            """SELECT l.question,l.answer FROM lessons l JOIN modules m ON m.id=l.mid
+        sql = """SELECT l.question,l.answer FROM lessons l JOIN modules m ON m.id=l.mid
             LEFT JOIN catalog_order qo ON qo.kind='quiz' AND qo.item=l.id
             WHERE m.cid=? AND l.question<>'' AND NOT EXISTS
-            (SELECT 1 FROM files f WHERE f.lid=l.id AND f.kind='assessment' AND f.content LIKE '!final%')
-            ORDER BY COALESCE(qo.featured,0) DESC,COALESCE(qo.pos,10000),m.pos,l.pos,l.id LIMIT 20""",
-            (cid,))]
+            (SELECT 1 FROM files f WHERE f.lid=l.id AND f.kind='assessment' AND f.content LIKE '!final%')"""
+        if prompts is None:
+            rows = t.all(sql + """
+                ORDER BY COALESCE(qo.featured,0) DESC,COALESCE(qo.pos,10000),m.pos,m.id,l.pos,l.id
+                LIMIT 20 OFFSET ?""", (cid, batch * 20))
+        else:
+            # Only fetch the questions on this attempt. It stays valid after
+            # reordering, but removing an item or changing its key invalidates it.
+            if not 1 <= len(prompts) <= 20:
+                raise Missing()
+            rows = t.all(sql + """ AND l.question IN (?,?,?,?,?,?,?,?,?,?,
+                                                      ?,?,?,?,?,?,?,?,?,?)""",
+                         (cid, *prompts, *([None] * (20-len(prompts)))))
+        return [(r["question"], r["answer"]) for r in rows]
 
     def start_attempt(self, uid, data):
         mode = field(data, "mode")
+        batch = 0
+        if mode in ("course", "topic") and "selection" in data:
+            position, separator, name = data["selection"].partition(":")
+            if not separator or not re.fullmatch(r"[0-9]{1,7}", position):
+                raise Invalid()
+            batch = int(position)
+            data = {"cid" if mode == "course" else "topic": name}
         if mode == "course":
             cid = field(data, "cid")
             with self.tx() as t:
-                items = self.practice_items(t, uid, cid)
+                items = self.practice_items(t, uid, cid, batch)
             mode = "course:" + cid
         elif mode == "topic":
             with self.tx() as t:
                 items = [
                     (r["question"], r["answer"])
                     for r in t.all(
-                        "SELECT question,answer FROM questions WHERE uid=? AND topic=? LIMIT 20",
-                        (uid, field(data, "topic", 80)),
+                        """SELECT question,answer FROM questions WHERE uid=? AND topic=?
+                           ORDER BY question,id LIMIT 20 OFFSET ?""",
+                        (uid, field(data, "topic", 80), batch*20),
                     )
                 ]
         elif mode in TRIVIA:
@@ -500,9 +532,10 @@ class StudyMixin:
             )
         return attempt
 
-    def attempt_material(self, t, uid, mode):
+    def attempt_material(self, t, uid, mode, items):
         if mode.startswith("course:"):
-            return set(self.practice_items(t, uid, mode.split(":", 1)[1]))
+            return set(self.practice_items(t, uid, mode.split(":", 1)[1],
+                                           prompts=[q for q, _ in items]))
         if mode.startswith("deck:"):
             _, deck, lid = mode.split(":")
             self.check_deck_access(t, uid, deck, lid)
@@ -510,8 +543,39 @@ class StudyMixin:
         # Legacy course attempts lack an enrollment reference.
         raise Missing()
 
-    def attempt(self, uid, aid, data=None, *, reuse_finished=False):
-        with self.tx(data is not None) as t:
+    def retry_missed(self, uid, aid):
+        # Only written course practice may be shortened. Lesson decks must
+        # always use the complete assigned sample to earn completion credit.
+        with self.tx(True) as t:
+            row = t.one("""SELECT mode,payload,result FROM attempts
+                         WHERE uid=? AND id=? AND finished>=? AND mode LIKE 'course:%'""",
+                        (uid, aid, now()-86400))
+            if not row:
+                raise Missing()
+            old = json.loads(row["payload"])
+            correct = json.loads(row["result"])["correct"]
+            if not old or len(old) != len(correct):
+                raise Missing()
+            current = self.attempt_material(t, uid, row["mode"], old)
+            answers = {}
+            for prompt, answer in current:
+                answers.setdefault(prompt, set()).add(answer)
+            retry = []
+            for (prompt, _), passed in zip(old, correct):
+                if not passed:
+                    if len(answers.get(prompt, ())) != 1:
+                        raise Missing()
+                    retry.append((prompt, next(iter(answers[prompt]))))
+            if not retry:
+                raise Invalid()
+            new_id = key()
+            self.compact_attempts(t, uid)
+            t.run("INSERT INTO attempts(id,uid,mode,payload,started) VALUES(?,?,?,?,?)",
+                  (new_id, uid, row["mode"], json.dumps(retry), now()))
+            return new_id
+
+    def attempt(self, uid, aid, data=None, *, reuse_finished=False, tx=None):
+        with (nullcontext(tx) if tx else self.tx(data is not None)) as t:
             a = t.one(
                 "SELECT * FROM attempts WHERE uid=? AND id=?",
                 (uid, aid),
@@ -526,7 +590,7 @@ class StudyMixin:
                 raise Missing()
             if items and (mode == "course" or mode.startswith(("course:", "deck:"))):
                 try:
-                    current = self.attempt_material(t, uid, mode)
+                    current = self.attempt_material(t, uid, mode, items)
                     if a["finished"] is None:
                         if not all(tuple(pair) in current for pair in items):
                             raise Missing()
@@ -537,6 +601,12 @@ class StudyMixin:
                         raise
                     # Keep a completed score private to its learner after a source is removed.
                     items = []
+            result = json.loads(a["result"]) if a["result"] else None
+            retryable = False
+            if items and result and mode.startswith("course:") and a["finished"] >= now()-86400:
+                counts = Counter(q for q, _ in current)
+                missed = [q for (q, _), ok in zip(items, result["correct"]) if not ok]
+                retryable = bool(missed) and all(counts[q] == 1 for q in missed)
             timed = mode in TRIVIA
             typing = mode in PASSAGES
             if data is not None:
@@ -593,7 +663,8 @@ class StudyMixin:
                 typing=typing,
                 timed=timed,
                 left=max(0, 60 - elapsed),
-                result=json.loads(a["result"]) if a["result"] else None,
+                retryable=retryable,
+                result=result,
             )
 
     def grades(self, uid, data):

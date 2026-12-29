@@ -234,3 +234,11 @@ The first pass-rate test tried to change a date in the append-only audit log. Bo
 The full SQLite suite caught a change in how featured lessons in later modules were ranked. I restored their priority in both resume queries and kept final exams behind incomplete lessons. I added a course-page check alongside the dashboard test.
 
 I found long gaps between successful scheduled reminder runs. The inbox now checks the latest completed batch for subscribers. After a two-hour gap it reads current flashcard and assignment counts directly. The fallback does not start a worker or send messages. The schedule, auto-stop settings and machine size are unchanged.
+
+## Practice sets, history and smaller screens
+
+I tested a course with 42 written questions and a personal topic with 25. The first version of the privacy check searched for the number 100 anywhere on a page. That number also appeared in the layout, so I used distinct answer strings in the fixture. All three course sets opened without repeating questions. After grading the last set, the retry included just the missed prompt. Withdrawing access removed it from the list of unfinished quizzes. Both SQLite and PostgreSQL passed the focused tests.
+
+The planner now selects each requested window in the database, including the three most recent overdue entries on Today. The original calendar still includes every upcoming entry. A test walks 45 past deadlines in reverse order. The Owner database preview has stable page ordering and the audit log supports account and event filters.
+
+A Chromium check used 115 captions and found the final cue from a search on an earlier page. A simulated 1 GB memory report disabled automatic decoding. Selecting another upload and choosing Undo restored edited caption text. A real 44:59 run on the previous revision used repeated lesson audio and generated 473 captions ending at 2699 seconds. Neither run measures transcription accuracy or real low-memory phone performance.

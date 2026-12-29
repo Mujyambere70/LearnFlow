@@ -81,6 +81,17 @@ def check(folder):
             expect(p.locator("main")).to_contain_text("Passed")
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             print("Failed quiz, reopened receipt, passed retry and Results passed at 390px.")
+            p.goto(base + "/study/practice")
+            with p.expect_navigation():
+                p.locator('button[value="course"]').click()
+            p.fill('[name=answer0]', lesson["answer"])
+            with p.expect_navigation():
+                p.locator("#attempt button").click()
+            expect(p.locator("#study-result")).to_be_focused()
+            with p.expect_navigation():
+                p.get_by_role("button", name="Retry missed questions").click()
+            expect(p.locator('#attempt input[name^="answer"]')).to_have_count(1)
+            print("StudyMate kept the original score and opened the missed question.")
             p.goto(base + "/study/notes?note=" + note_id)
             p.fill("#editor", "Unsaved work")
             app.store.save_note(uid, dict(id=note_id, title="Optics", body="A later edit", revision="1"))
