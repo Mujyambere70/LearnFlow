@@ -68,3 +68,70 @@ class QuizResults(PlatformCase):
         self.assertIn("2 / 4", page)
         self.assertIn("1 / 2", page)
         self.assertNotIn("PRIVATE_", page)
+
+    def test_completed_study_result_survives_new_quizzes(self):
+        uid = self.user["id"]
+        self.s.add_question(uid, dict(topic="Algebra", question="Identity?", answer="PrivateKeyWord"))
+        aid = self.s.start_attempt(uid, dict(mode="topic", topic="Algebra"))
+        self.s.attempt(uid, aid, dict(answer0="PrivateKeyWord"))
+        with self.s.tx(True) as t:
+            self.assertNotIn("PrivateKeyWord", t.one("SELECT payload FROM attempts WHERE id=?", (aid,))["payload"])
+            t.run("UPDATE attempts SET started=?,finished=? WHERE id=?", (now()-90001, now()-90000, aid))
+        self.s.start_attempt(uid, dict(mode="general"))
+        url = "/results?tab=study"
+        page = self.c.get(url)
+        self.assertIn(aid, page.text)
+        self.assertIn("1 / 1", page.text)
+        self.assertNotIn("PrivateKeyWord", page.text)
+        self.assertEqual(page.headers["Cache-Control"], "no-store")
+        self.assertIn('id="study-result"', self.c.get("/study/practice?attempt="+aid).text)
+        self.login("admin")
+        self.assertNotIn(aid, self.c.get(url+"&uid="+uid).text)
+
+    def test_results_pagination_and_scope(self):
+        self.assertEqual(self.app.test_client().get("/results").status_code, 302)
+        self.assertEqual(self.c.get("/results?tab=invalid").status_code, 404)
+        self.post(self.path)
+        self.assertIn(self.results, self.c.get("/results").text)
+        with self.s.tx(True) as t:
+            for i in range(21):
+                t.run("INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)",
+                      (key(), self.user["id"], "howler", "PRIVATE_SOURCE", 2, 4, 33, now()+i))
+        url = "/results?tab=code"
+        first = self.c.get(url).text
+        self.assertEqual(first.count("2 / 4"), 20)
+        self.assertNotIn("PRIVATE_SOURCE", first)
+        self.assertEqual(self.c.get(url+"&page=1").text.count("2 / 4"), 1)
+        self.login("instructor")
+        self.assertNotIn("2 / 4", self.c.get(url).text)
+
+    def test_separate_theory_rate(self):
+        self.post(self.path)
+        self.post(self.lesson, answer="wrong")
+        self.post(self.lesson, answer="75")
+        owner = self.login("admin")
+        rows = self.s.analytics(owner["id"], 7, True)[1]["rows"]
+        self.assertEqual(rows[1]["value"], "No data")
+        self.assertEqual(rows[2]["value"], "50.0%")
+
+    def test_assistant_results_link_and_channel_diagnostics(self):
+        from unittest.mock import patch
+        from werkzeug.datastructures import MultiDict
+
+        reply = self.post("/api/ask", question="Where are my results?", provider="local")
+        self.assertEqual(reply.json["results"][0]["url"], "/results")
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertIn("Not configured", self.c.get("/notifications").text)
+        self.s.preferences(self.user["id"], MultiDict([("channel", "email"), ("channel", "inapp")]))
+        with self.s.tx(True) as t:
+            t.run("INSERT INTO study_reviews VALUES(?,?,?,?,?,?)",
+                  (self.user["id"], "test", now(), 1, 1, 250))
+        self.s.schedule()
+        self.s.schedule()
+        with self.s.tx() as t:
+            self.assertEqual(len(t.all("SELECT id FROM outbox WHERE uid=?", (self.user["id"],))), 2)
+        self.assertEqual(self.c.get("/admin").status_code, 403)
+        self.login("admin")
+        page = self.c.get("/admin").text
+        self.assertIn('id="delivery"', page)
+        self.assertNotIn("flashcards are due for review", page)

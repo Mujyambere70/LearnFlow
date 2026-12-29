@@ -408,5 +408,11 @@
   "Next": "Далее",
   "Submit quiz": "Отправить ответы",
   "Try questions": "Повторите вопросы",
-  "Complete the practice quiz first.": "Сначала пройдите практический тест."
+  "Complete the practice quiz first.": "Сначала пройдите практический тест.",
+  "Edit the starter code before submitting.": "Измените исходный код перед отправкой.",
+  "Too many requests. Wait a minute and retry.": "Слишком много запросов. Повторите через минуту.",
+  "Sign in again to submit.": "Войдите снова для отправки.",
+  "Save unconfirmed. Check Results before retrying.": "Сохранение не подтверждено. Проверьте результаты перед повторной отправкой.",
+  "Unanswered questions": "Вопросы без ответа",
+  "Checking your answers…": "Проверяем ответы…"
 }

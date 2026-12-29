@@ -408,5 +408,11 @@
   "Next": "下一页",
   "Submit quiz": "提交测验",
   "Try questions": "请重试以下题目",
-  "Complete the practice quiz first.": "请先完成练习测验。"
+  "Complete the practice quiz first.": "请先完成练习测验。",
+  "Edit the starter code before submitting.": "请先修改初始代码再提交。",
+  "Too many requests. Wait a minute and retry.": "请求过多，请一分钟后重试。",
+  "Sign in again to submit.": "请重新登录后提交。",
+  "Save unconfirmed. Check Results before retrying.": "保存未确认。重试前请查看结果。",
+  "Unanswered questions": "未回答的问题",
+  "Checking your answers…": "正在检查答案…"
 }

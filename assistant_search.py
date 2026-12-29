@@ -6,6 +6,7 @@ import re
 import requests
 from core_store import field
 from study_store import WORDS
+from i18n import tr
 
 RULES = [
     (
@@ -126,13 +127,13 @@ def ask(store, user, d, lang):
     ranked = []
 
     def add(kind, title, body, url):
-        words = (title + " " + body).casefold()
-        score = sum(1 + int(w in title.casefold()) for w in terms if w in words)
+        heading, content = title.casefold(), body.casefold()
+        score = sum(2 if w in heading else 1 for w in terms if w in heading or w in content)
         if score:
             start = max(
                 0,
                 min(
-                    (body.casefold().find(w) for w in terms if w in body.casefold()),
+                    (content.find(w) for w in terms if w in content),
                     default=0,
                 )
                 - 50,
@@ -142,6 +143,7 @@ def ask(store, user, d, lang):
             )
 
     with store.tx() as t:
+        courses = set()
         for r in t.all(
             """SELECT c.id,c.title,c.summary,l.id lid,l.title lesson,l.notes FROM courses c
             LEFT JOIN modules m ON m.cid=c.id LEFT JOIN lessons l ON l.mid=m.id
@@ -149,7 +151,9 @@ def ask(store, user, d, lang):
             AND (e.uid IS NOT NULL OR (c.owner=? AND ?=1)) ORDER BY c.id,l.id""",
             (uid, uid, int(user["role"] == "instructor")),
         ):
-            add("Course", r["title"], r["summary"], "/course/" + r["id"])
+            if r["id"] not in courses:
+                courses.add(r["id"])
+                add("Course", r["title"], r["summary"], "/course/" + r["id"])
             if r["lid"]:
                 add("Lesson", r["lesson"], r["notes"], "/lesson/" + r["lid"])
         for r in t.all("SELECT id,title,body FROM notes WHERE uid=?", (uid,)):
@@ -171,6 +175,11 @@ def ask(store, user, d, lang):
         dict(kind=k, title=redact(title), text=body, url=url)
         for _, k, title, body, url in sorted(set(ranked), reverse=True)[:8]
     ]
+    if terms.intersection({"result", "results", "score", "scores", "результаты", "баллы",
+                           "résultats", "resultados", "النتائج", "成绩", "测验结果"}):
+        results.insert(0, dict(kind="LearnFlow", title=tr("Results", lang),
+                               text=tr("Quiz results", lang) + " · PyJudge · StudyMate", url="/results"))
+        results = results[:8]
     provider = d.get("provider")
     answer = None
     if (

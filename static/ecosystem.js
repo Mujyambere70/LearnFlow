@@ -8,9 +8,11 @@
         const results = document.querySelector('#answers'), payload = new FormData(form);
         form.elements.consent.checked = false;
         form.querySelector('button').disabled = true;
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),25000);
         results.textContent = 'Searching…';
         try {
-            const response = await fetch(form.action,{method:'POST',body:payload,redirect:'error'});
+            const response = await fetch(form.action,{method:'POST',body:payload,redirect:'error',signal:controller.signal});
             if(!response.ok) throw Error();
             const r = await response.json();
             results.textContent = r.answer ? r.provider+' · '+r.answer :
@@ -26,7 +28,7 @@
                 results.append(box);
             }
         } catch { results.textContent='Search unavailable. Try again shortly.'; }
-        finally {form.querySelector('button').disabled=false;}
+        finally {clearTimeout(timer); form.querySelector('button').disabled=false;}
     };
     if(script.study==='yes'){
         let active=Date.now();
@@ -40,7 +42,8 @@
     }
     const settings=document.querySelector('#channels');
     if(settings) settings.onsubmit=async e=>{
-        if(!settings.querySelector('[value=push]').checked)return;
+        const push=settings.querySelector('[value=push]');
+        if(!push?.checked || push.defaultChecked)return;
         e.preventDefault();
         try {
             if(!settings.dataset.vapid || await Notification.requestPermission()!=='granted') throw Error();

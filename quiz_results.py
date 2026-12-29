@@ -4,6 +4,7 @@ import json
 import re
 
 from roles import authorize
+from db import Missing
 
 
 def unpack(row):
@@ -23,6 +24,41 @@ def unpack(row):
 
 
 class QuizResultsMixin:
+    def personal_results(self, uid, tab, page):
+        with self.tx() as t:
+            if tab == "courses":
+                rows = t.all("""SELECT c.id,c.title FROM courses c JOIN enrollments e ON c.id=e.cid
+                    WHERE e.uid=? AND c.state='published'
+                    ORDER BY e.started DESC,c.id LIMIT 21 OFFSET ?""", (uid, page * 20))
+            elif tab == "code":
+                rows = t.all("""SELECT problem,passed score,total,elapsed,created FROM code_submissions
+                    WHERE uid=? ORDER BY created DESC,id DESC LIMIT 21 OFFSET ?""", (uid, page * 20))
+            elif tab == "study":
+                rows = t.all("""SELECT id,mode,result,finished created FROM attempts
+                    WHERE uid=? AND finished IS NOT NULL
+                    ORDER BY finished DESC,id DESC LIMIT 21 OFFSET ?""", (uid, page * 20))
+            else:
+                raise Missing()
+        problems = self.problems() if tab == "code" else {}
+        for row in rows[:20]:
+            if tab == "courses":
+                continue
+            row["date"] = datetime.fromtimestamp(row["created"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+            if tab == "code":
+                problem = problems.get(row["problem"])
+                row["title"] = problem["title"] if problem else row["problem"]
+                row["available"] = bool(problem)
+            else:
+                data = json.loads(row.pop("result"))
+                if "wpm" in data:
+                    row.update(label="Typing speed", wpm=data["wpm"], accuracy=data["accuracy"])
+                else:
+                    label = {"course": "Course quiz", "topic": "Topic", "deck": "Flashcards"}.get(
+                        row["mode"].split(":")[0], "Trivia")
+                    row.update(label=label, score=data["score"], total=len(data["correct"]),
+                               expired=data.get("expired", False))
+        return dict(tab=tab, rows=rows[:20], more=len(rows)>20, page=page)
+
     def quiz_results(self, user, cid, lid="", page=0, receipt="", learner=""):
         uid = user["id"]
         owner = user["role"] == "owner"

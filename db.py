@@ -77,6 +77,8 @@ CREATE TABLE IF NOT EXISTS rewards (
 CREATE INDEX IF NOT EXISTS rewards_day ON rewards(day,uid);
 CREATE INDEX IF NOT EXISTS notes_owner ON notes(uid,updated);
 CREATE INDEX IF NOT EXISTS essays_owner ON essays(uid,created);
+CREATE INDEX IF NOT EXISTS results_by_user ON attempts(uid,finished,id);
+CREATE INDEX IF NOT EXISTS practice_by_user ON code_submissions(uid,created,id);
 CREATE INDEX IF NOT EXISTS attempts_owner ON attempts(uid,started);
 CREATE INDEX IF NOT EXISTS semesters_owner ON semesters(uid,created);
 CREATE INDEX IF NOT EXISTS course_state ON courses(state,created);

@@ -22,14 +22,29 @@
     async function post(action,body) {
         const headers = {'X-CSRF-Token':ui.token};
         if (typeof body==='string') headers['Content-Type']='application/json';
-        const r = await fetch('/api/code/'+action,{method:'POST',headers,body});
-        if (!r.ok) throw Error();
-        return r.json();
+        const controller = new AbortController();
+        const timer = setTimeout(()=>controller.abort(),30000);
+        try {
+            const r = await fetch('/api/code/'+action,{method:'POST',headers,body,signal:controller.signal});
+            if (r.redirected || !r.ok) throw Error(String(r.redirected ? 401 : r.status));
+            return await r.json();
+        } finally {
+            clearTimeout(timer);
+        }
     }
     async function check(action) {
         const summary = $('practice-result');
+        const score = $('practice-score'), message = $('practice-message');
+        const show = () => {
+            summary.focus({preventScroll:true});
+            summary.scrollIntoView({block:'center',behavior:'instant'});
+        };
         summary.hidden = false;
-        summary.textContent = ui.busy;
+        summary.dataset.state = 'busy';
+        score.textContent = ui.busy;
+        message.textContent = '';
+        show();
+        let saving = false;
         const source = editor.value, problem = ui.slug;
         buttons.forEach(b => b.disabled=true);
         editor.readOnly = true;
@@ -39,14 +54,24 @@
             $('feedback').textContent = [ui.complexity+' · '+(report.complexity??'–'),
                 ...report.issues.map(([label,line,name])=>[line,label,name].join(' '))].join('\n');
             output.textContent = report.valid ? ui.ready || '✓' : ui.failed;
-            if (action==='review' || !report.valid) return;
+            if (action==='review' || !report.valid) {
+                score.textContent = output.textContent;
+                message.textContent = $('feedback').textContent.split('\n').slice(0,2).join(' · ');
+                return;
+            }
+            if (action==='send' && report.starter) {
+                score.textContent = output.textContent = summary.dataset.starter;
+                return;
+            }
+            score.textContent = ui.loading;
             output.textContent = ui.loading;
             const data = await window.runPractice(source,ui,output);
             if (data.type==='timeout') {output.textContent=ui.timeout;return;}
             if (data.type!=='done') {output.textContent=ui.failed+'\n'+String(data.message).slice(-600);return;}
             const passed = data.results.map(row=>row[0]);
             const count = passed.filter(Boolean).length;
-            summary.textContent = (count === tests.length ? ui.ok : ui.no) + ' · ' + count + ' / ' + tests.length;
+            summary.dataset.state = count === tests.length ? 'passed' : 'retry';
+            score.textContent = (count === tests.length ? ui.ok : ui.no) + ' · ' + count + ' / ' + tests.length;
             output.textContent = [count+' / '+tests.length+' · '+data.ms+' ms',
                 ...data.results.map(([ok,actual,expected],i)=>{
                     const input = JSON.stringify(tests[i][0][0]);
@@ -54,9 +79,16 @@
                     return '#'+(i+1)+' '+(ok?ui.ok:ui.no)+' · '+call+'\n'+
                         ui.expected+': '+expected+'\n'+ui.actual+': '+actual;
                 })].join('\n\n');
+            const missed = passed.indexOf(false);
+            if (missed >= 0) {
+                const [,actual,expected] = data.results[missed];
+                message.textContent = ('#'+(missed+1)+' · '+ui.expected+': '+expected+' · '+ui.actual+': '+actual).slice(0,180);
+            }
             if (action==='send') {
+                saving = true;
                 const result = await post('submit',JSON.stringify({problem,source,ticket:report.ticket,ms:data.ms,passed}));
-                summary.textContent += ' · ' + ui.saved + ' · +' + result.xp + ' XP';
+                saving = false;
+                score.textContent += ' · ' + ui.saved + ' · +' + result.xp + ' XP';
                 $('balance').textContent = result.balance;
                 const status = $('lab-status');
                 if (status && count === tests.length) {
@@ -66,11 +98,18 @@
                 }
                 output.textContent += '\n\n'+ui.saved+' · +'+result.xp+' XP';
             }
-        } catch {
-            summary.textContent = ui.failed;
-            output.textContent += '\n'+ui.failed;
+        } catch (error) {
+            const reason = error.message === '429' ? summary.dataset.limit :
+                error.message === '401' ? summary.dataset.login : saving ? summary.dataset.unsaved : ui.failed;
+            if (saving) message.textContent = reason;
+            else score.textContent = reason;
+            output.textContent += '\n'+reason;
+            summary.dataset.state = 'retry';
         } finally {
-            if (summary.textContent === ui.busy) summary.textContent = output.textContent.split('\n')[0];
+            if (score.textContent === ui.loading || score.textContent === ui.busy)
+                score.textContent = output.textContent.slice(0,200);
+            if (summary.dataset.state === 'busy') summary.dataset.state = 'ready';
+            if (document.activeElement === summary || document.activeElement === document.body) show();
             buttons.forEach(b=>b.disabled=false);
             editor.readOnly=false;
         }

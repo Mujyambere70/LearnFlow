@@ -12,7 +12,7 @@
 {% if request.args.get('sent') %}<p role="status">{{t('Enter your chat ID and code below within five minutes.')}}</p>{% endif %}</form>{% endif %}
 <form class="panel" id="channels" data-vapid="{{vapid}}" method="post">{{action('preferences')}}
 <h2>{{t('Delivery settings')}}</h2><p>Receive due reviews and cohort deadlines. Owners also receive a weekly summary. External channels require server configuration.</p>
-{% for channel in channels if (channel!='telegram' or telegram_ready) and (channel!='email' or not user.email.endswith('@sso.invalid')) %}<label><input type="checkbox" name="channel" value="{{channel}}" {% if channel in enabled %}checked{% endif %}> {{channel|replace('inapp','In-app')|title}}</label>{% endfor %}
+{% for channel in channels if (channel!='telegram' or telegram_ready or channel in enabled) and (channel!='email' or not user.email.endswith('@sso.invalid')) %}<label><input type="checkbox" name="channel" value="{{channel}}" {% if channel in enabled %}checked{% elif channel not in configured %}disabled{% endif %}> {{channel|replace('inapp','In-app')|title}}{% if channel not in configured %} · Not configured{% endif %}</label>{% endfor %}
 {% if telegram_ready %}{{input('chat','Telegram private chat ID · leave blank to keep existing','','text',false)}}
 {{ input('chat_code','Telegram verification code','','text',false,'inputmode="numeric" autocomplete="one-time-code"') }}{% endif %}
 <input type="hidden" name="subscription"><p id="push-info" role="status"></p>

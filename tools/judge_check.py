@@ -52,9 +52,29 @@ def main(folder):
             print(output[:120], flush=True)
             return output
 
-        assert "4 / 4" in run("return text.upper()", "send")
+        p.set_viewport_size({"width": 390, "height": 844})
+        p.evaluate("window.scrollBy(0,document.querySelector('#send').getBoundingClientRect().bottom-innerHeight+4)")
+        p.click("#send")
+        p.wait_for_selector("#run:enabled")
+        assert "Edit the starter code" in p.inner_text("#practice-result")
+        p.fill("#source", "def solve(text):\n    return text.upper()")
+        p.evaluate("window.scrollBy(0,document.querySelector('#send').getBoundingClientRect().bottom-innerHeight+4)")
+        p.click("#send")
+        p.wait_for_selector("#run:enabled", timeout=60000)
+        assert "4 / 4" in p.inner_text("#practice-result")
+        assert "Saved" in p.inner_text("#practice-result")
+        assert p.locator("#practice-result").evaluate("""el => {
+            const rect=el.getBoundingClientRect();
+            return rect.top >= 0 && rect.bottom <= innerHeight && document.activeElement===el;
+        }""")
         assert p.inner_text("#balance") == "16"
         assert "Failed" in run("return text")
+        assert "Expected" in p.inner_text("#practice-message")
+        p.route("**/api/code/submit", lambda route: route.fulfill(status=429))
+        run("return text.upper()", "send")
+        assert "4 / 4" in p.inner_text("#practice-score")
+        assert "Too many requests" in p.inner_text("#practice-message")
+        p.unroute("**/api/code/submit")
         assert "Stopped after five seconds" in run("while True: pass")
         assert "4 / 4" in run("return text.upper()")
         assert "4 / 4" in run(

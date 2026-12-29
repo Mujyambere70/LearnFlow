@@ -77,6 +77,14 @@ def setup(app, s, require):
             details["result"] = rows[0] if rows else None
         return render_template("lms/course.html", **details)
 
+    @app.get("/results")
+    @require()
+    def my_results():
+        tab = request.args.get("tab", "courses" if g.user["role"] == "student" else "study")
+        page = max(0, min(request.args.get("page", 0, type=int), 1000000))
+        data = s.personal_results(g.user["id"], tab, page)
+        return render_template("lms/personal_results.html", **data)
+
     @app.get("/course/<cid>/results")
     @require("student", "owner")
     def course_results(cid):

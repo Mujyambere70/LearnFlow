@@ -131,6 +131,10 @@ def main(folder):
                 "/verify/" + code,
             ],
             "student": [
+                "/results",
+                "/results?tab=study",
+                "/results?tab=code",
+                course + "/results",
                 "/paths",
                 "/cohorts",
                 "/cohorts/" + rid,

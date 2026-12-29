@@ -4,9 +4,14 @@
 {% if items %}<div class="scroll" tabindex="0" role="region" aria-label="{{t('Records')}}"><table><thead><tr>{% for k in items[0] %}<th>{{k}}</th>{% endfor %}</tr></thead><tbody>
 {% for r in items %}<tr>{% for v in r.values() %}<td translate="no">{{v|string|truncate(160)}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{t('No records')}}</p>{% endif %}
 {% endmacro %}
-{% block work %}<nav class="row">{% for k,v in [('queue','Approval queue'),('users','Accounts'),('settings','Settings'),('audit','Audit log'),('database','Database'),('backup','Backup')] %}<a href="#{{k}}">{{t(v)}}</a>{% endfor %}</nav>
+{% block work %}<nav class="row">{% for k,v in [('queue','Approval queue'),('users','Accounts'),('delivery','Reminders'),('settings','Settings'),('audit','Audit log'),('database','Database'),('backup','Backup')] %}<a href="#{{k}}">{{t(v)}}</a>{% endfor %}</nav>
 <section class="panel" id="queue"><h2>{{t('Approval queue')}}</h2>
 {% for item in queue %}<form class="row" method="post">{{token()}}<input type="hidden" name="id" value="{{item.id}}"><a href="/course/{{item.id}}" translate="no">{{item.title}}</a>{{input('current_password','Current password','','password')}}<button name="action" value="approve">{{t('Approve')}}</button><button name="action" value="reject" class="outline">{{t('Reject')}}</button></form>{% else %}{{t('No records')}}{% endfor %}</section>
+<section class="panel" id="delivery"><h2>{{t('Reminders')}}</h2>
+<p>Configuration checks only. Delivery depends on the scheduled worker and provider.</p>
+{% for channel in channels %}<p>{{channel}} · {{'Configured' if channel in configured else 'Not configured'}}</p>{% endfor %}
+<h3>Pending, sending and failed deliveries</h3>{{grid(deliveries)}}
+</section>
 <section class="panel" id="users"><h2>{{t('Accounts')}}</h2>
 <a href="/admin/team">Manage team</a></section>
 <form method="post" enctype="multipart/form-data" id="settings" class="panel">{{action('settings')}}<h2>{{t('Settings')}}</h2>{{input('brand','Brand',site.brand)}}{{input('accent','Accent',site.accent,'color')}}{{input('logo','Logo',type='file',required=false)}}<div class="row">{% for k,name in langs.items() %}<label><input type="checkbox" value="{{k}}" name="languages" {% if k in site.languages.split(',') %}checked{% endif %}>{{name}}</label>{% endfor %}</div>{{input('current_password','Current password','','password')}}{{submit()}}</form>

@@ -343,3 +343,11 @@ python tools/python_films.py
 ```
 
 The standard build keeps earlier source clips in Git. For revoicing those six Python clips, point ORIGINAL_FILMS at the original static/lessons folder and FILM_DIR at a separate output directory.
+
+## Finding a submission
+
+Open /results from Today or My progress. Course quiz results use the course's enrollment and access checks. PyJudge shows personal practice submissions and elapsed time. StudyMate lists completed quizzes, flashcards and typing tests. The practice result card moves into view after Submit, including on narrow screens. A failed save can leave the browser test count visible. Check Results before repeating a request when a save is unconfirmed.
+
+StudyMate removes the answer key when a new attempt is graded. Starting a new exercise clears prompts from completed attempts older than one day and removes unfinished attempts older than one day. Scores survive this cleanup. Previously deleted records cannot be recovered from this page.
+
+The Owner overview shows reminder queue counts and whether required channel settings are present. A configured channel still needs working credentials and a reachable provider. The scheduled job checks for due work hourly, so a retry may be delivered later than its earliest eligible time.

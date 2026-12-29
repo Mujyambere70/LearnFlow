@@ -5,7 +5,7 @@ from db import Invalid
 from assistant_search import ask
 from certificates import pdf
 from portfolio import resume
-from reminders import CHANNELS
+from reminders import CHANNELS, configured_channels
 
 
 def setup(app, s, require):
@@ -154,6 +154,7 @@ def setup(app, s, require):
         return render_template(
             "ecosystem/notifications.html",
             channels=CHANNELS,
+            configured=configured_channels(),
             telegram_ready=bool(os.getenv("TELEGRAM_BOT_TOKEN")),
             vapid=os.getenv("VAPID_PUBLIC_KEY", ""),
             **s.alerts(uid)

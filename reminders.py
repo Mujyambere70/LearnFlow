@@ -18,6 +18,19 @@ DELAYS = (60, 300, 1800, 7200)
 CHANNELS = ("inapp", "email", "telegram", "push")
 
 
+def configured_channels():
+    configured = {"inapp"}
+    if os.getenv("MAIL_FROM") and (os.getenv("BREVO_API_KEY") or all(
+        os.getenv(k) for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD")
+    )):
+        configured.add("email")
+    if os.getenv("TELEGRAM_BOT_TOKEN"):
+        configured.add("telegram")
+    if all(os.getenv(k) for k in ("VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT")):
+        configured.add("push")
+    return configured
+
+
 def push_payload(raw):
     try:
         data = json.loads(raw)
@@ -162,51 +175,40 @@ class Reminders:
         stamp = now() if stamp is None else stamp
         day = stamp // 86400
         with self.tx(True) as t:
-            users = t.all(
-                """SELECT DISTINCT u.id,u.role FROM users u JOIN preferences p ON p.uid=u.id WHERE u.active=1"""
-            )
-            roles = {u["id"]: u["role"] for u in users}
-
-            def enqueue(uid, event, body):
-                t.run(
-                    """INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
-                    SELECT ? || channel,uid,channel,?,?,'pending',0,?,? FROM preferences WHERE uid=?
-                    ON CONFLICT DO NOTHING""",
-                    (key(), event, body, stamp, stamp, uid),
-                )
-
-            for r in t.all(
-                "SELECT uid,count(*) n FROM study_reviews WHERE due<=? GROUP BY uid",
-                (stamp,),
-            ):
-                if r["uid"] in roles:
-                    enqueue(
-                        r["uid"],
-                        "cards:" + str(day),
-                        f"{r['n']} flashcards are due for review.",
-                    )
-            for r in t.all(
-                """SELECT a.id,m.uid,a.due FROM tasks a JOIN members m ON m.room=a.room
-                 WHERE m.blocked=0 AND a.due>? AND a.due<=?""",
-                (stamp, stamp + 86400),
-            ):
-                if r["uid"] in roles:
-                    enqueue(
-                        r["uid"],
-                        "task:" + r["id"],
-                        "A cohort assignment is due within 24 hours. Open Cohorts for details.",
-                    )
+            # One insert per event family, independent of the number of recipients.
+            # A random batch prefix keeps external message IDs free of account IDs.
+            t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                SELECT ? || CAST(row_number() OVER () AS TEXT), p.uid,p.channel,?,
+                       CAST(r.n AS TEXT) || ' flashcards are due for review.','pending',0,?,?
+                FROM (SELECT uid,count(*) n FROM study_reviews WHERE due<=? GROUP BY uid) r
+                JOIN preferences p ON p.uid=r.uid JOIN users u ON u.id=p.uid
+                WHERE u.active=1 ON CONFLICT DO NOTHING""",
+                (key(), "cards:" + str(day), stamp, stamp, stamp))
+            t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                SELECT ? || CAST(row_number() OVER () AS TEXT),p.uid,p.channel,'task:' || a.id,
+                       'A cohort assignment is due within 24 hours. Open Cohorts for details.',
+                       'pending',0,?,?
+                FROM tasks a JOIN members m ON m.room=a.room JOIN preferences p ON p.uid=m.uid
+                JOIN users u ON u.id=p.uid
+                WHERE u.active=1 AND m.blocked=0 AND a.due>? AND a.due<=?
+                ON CONFLICT DO NOTHING""", (key(), stamp, stamp, stamp, stamp + 86400))
             week = monday(stamp)
-            if "owner" in roles.values():
+            event = "owner:" + str(week)
+            if t.one("""SELECT 1 FROM preferences p JOIN users u ON u.id=p.uid
+                    WHERE u.active=1 AND u.role='owner' AND NOT EXISTS
+                    (SELECT 1 FROM outbox o WHERE o.uid=p.uid AND o.channel=p.channel AND o.event=?)""",
+                     (event,)):
                 summary = admin_metrics(t, week * 86400 - 1, 7)
                 body = "Weekly Owner summary · " + ", ".join(
                     r["label"] + " " + r["value"]
                     for c in summary[:2]
                     for r in c["rows"]
                 )
-                for uid, role in roles.items():
-                    if role == "owner":
-                        enqueue(uid, "owner:" + str(week), body)
+                t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                    SELECT ? || CAST(row_number() OVER () AS TEXT),p.uid,p.channel,?,?,
+                           'pending',0,?,? FROM preferences p JOIN users u ON u.id=p.uid
+                    WHERE u.active=1 AND u.role='owner' ON CONFLICT DO NOTHING""",
+                    (key(), event, body, stamp, stamp))
 
     def claim(self, stamp):
         with self.tx(True) as t:

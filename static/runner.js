@@ -4,10 +4,16 @@
         const root = '/static/vendor/pyodide/';
         const scripts = [], files = {};
         await Promise.all(['pyodide.js','pyodide.asm.js','pyjudge_worker.js','pyodide.asm.wasm','pyodide-lock.json','python_stdlib.zip'].map(async (name,i)=>{
-            const r = await fetch(i===2 ? '/static/pyjudge_worker.js' : root+name,{credentials:'omit'});
-            if (!r.ok) throw Error();
-            if (i<3) scripts[i] = (await r.text())+'\n;\n';
-            else files[name] = await r.arrayBuffer();
+            const controller = new AbortController();
+            const timer = setTimeout(()=>controller.abort(),60000);
+            try {
+                const r = await fetch(i===2 ? '/static/pyjudge_worker.js' : root+name,{credentials:'omit',signal:controller.signal});
+                if (!r.ok) throw Error();
+                if (i<3) scripts[i] = (await r.text())+'\n;\n';
+                else files[name] = await r.arrayBuffer();
+            } finally {
+                clearTimeout(timer);
+            }
         }));
         return {scripts,files};
     }

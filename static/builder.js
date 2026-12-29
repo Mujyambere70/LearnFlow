@@ -113,15 +113,24 @@ for (const box of document.querySelectorAll('[data-studio]')) {
                 if (localUrl) URL.revokeObjectURL(localUrl);
             }
             const source = file || await fetch(saved.src, {signal:job.abort.signal});
+            if (!file && (!source.ok || Number(source.headers.get('Content-Length')) > 64000000))
+                return finish(box.dataset.limit);
             const data = await source.arrayBuffer();
+            if (data.byteLength > 64000000) return finish(box.dataset.limit);
             if (active !== job) return;
             const audio = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(data);
             if (active !== job) return;
             if (audio.duration > 2700) return finish(box.dataset.limit);
             const samples = new Float32Array(audio.length);
-            for (let i=0; i<audio.numberOfChannels; i++) {
-                const channel = audio.getChannelData(i);
-                for (let j=0; j<samples.length; j++) samples[j] += channel[j] / audio.numberOfChannels;
+            // Give the browser a chance to paint and process Cancel on long recordings.
+            const channels = Array.from({length:audio.numberOfChannels}, (_,i)=>audio.getChannelData(i));
+            const step = 16000 * 30;
+            for (let start=0; start<samples.length; start+=step) {
+                if (start) await new Promise(resolve=>setTimeout(resolve,0));
+                if (active !== job) return;
+                const end = Math.min(start+step, samples.length);
+                for (const channel of channels)
+                    for (let j=start; j<end; j++) samples[j] += channel[j] / channels.length;
             }
             const worker = job.worker = new Worker('/static/transcribe_worker.js', {type:'module'});
             let output = '';

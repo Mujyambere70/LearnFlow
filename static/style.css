@@ -787,3 +787,10 @@ dialog .row {
 [data-cues] button { padding:.25rem .6rem; font-variant-numeric:tabular-nums; }
 [data-cues] button[aria-current] { outline:2px solid currentColor; }
 [data-reader] [hidden] { display:none; }
+
+#quiz-count { margin-block: 12px; font-weight: 600 }
+#quiz-count a { display: inline-block; padding: 6px; min-width: 28px }
+:is(#quiz-result, #study-result, .quiz-feedback):focus {
+    outline: 3px solid var(--green);
+    outline-offset: 3px;
+}

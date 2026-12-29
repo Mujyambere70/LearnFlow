@@ -58,6 +58,11 @@ def admin_metrics(t, stamp, days):
         WHERE u.active=1 AND u.role='student' AND q.stamp BETWEEN ? AND ?""",
         (start, stamp),
     )
+    theory = t.one(
+        """SELECT count(*) n,COALESCE(sum(CASE WHEN a.target LIKE '% pass=1' THEN 1 ELSE 0 END),0) done
+           FROM audit a JOIN users u ON a.actor=u.id
+           WHERE u.active=1 AND u.role='student' AND a.event IN ('lesson quiz','final exam')
+           AND a.created BETWEEN ? AND ?""", (start, stamp))
     active = {
         r["day"]: r["n"]
         for r in t.all(
@@ -79,10 +84,11 @@ def admin_metrics(t, stamp, days):
         ),
         chart(
             "Completion rates",
-            f"Lifetime certificates / enrollments ({counts['done']}/{counts['n']}). Perfect, on-time quizzes / submitted non-typing attempts in the period ({quizzes['done']}/{quizzes['n']}).",
+            f"Lifetime certificates / enrollments ({counts['done']}/{counts['n']}). Perfect, on-time StudyMate quizzes / non-typing attempts ({quizzes['done']}/{quizzes['n']}). Passed theory quizzes and finals / graded attempts ({theory['done']}/{theory['n']}). Both include retries in the selected period.",
             [
                 ("Courses", pct(counts["done"], counts["n"])),
-                ("Quizzes", pct(quizzes["done"], quizzes["n"])),
+                ("StudyMate", pct(quizzes["done"], quizzes["n"])),
+                ("Theory quiz", pct(theory["done"], theory["n"])),
             ],
             "%",
         ),

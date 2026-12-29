@@ -408,5 +408,11 @@
   "Next": "Siguiente",
   "Submit quiz": "Enviar respuestas",
   "Try questions": "Repite las preguntas",
-  "Complete the practice quiz first.": "Completa primero la práctica."
+  "Complete the practice quiz first.": "Completa primero la práctica.",
+  "Edit the starter code before submitting.": "Modifica el código inicial antes de enviarlo.",
+  "Too many requests. Wait a minute and retry.": "Demasiadas solicitudes. Inténtalo en un minuto.",
+  "Sign in again to submit.": "Inicia sesión de nuevo para enviar.",
+  "Save unconfirmed. Check Results before retrying.": "Guardado sin confirmar. Revisa los resultados antes de reintentar.",
+  "Unanswered questions": "Preguntas sin responder",
+  "Checking your answers…": "Comprobando respuestas…"
 }

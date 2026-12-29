@@ -22,3 +22,43 @@ document.addEventListener('keydown', event => {
         openSearch();
     }
 });
+
+// Result pages can finish laying out after native fragment navigation.
+(() => {
+    const result = document.querySelector('#quiz-result, .quiz-feedback, #study-result');
+    if (result && (!location.hash || ['#assessment','#quiz-result','#study-result'].includes(location.hash))) {
+        result.tabIndex = -1;
+        result.focus({preventScroll:true});
+        result.scrollIntoView({block:'center'});
+    }
+    const form = document.getElementById('theory-form');
+    const count = document.getElementById('quiz-count');
+    if (form && count) {
+        const fields = [...form.querySelectorAll('[required]')];
+        function update() {
+            const missing = fields.filter(f => !f.value.trim());
+            count.replaceChildren(document.createTextNode((fields.length-missing.length)+' / '+fields.length));
+            if (!missing.length) return;
+            count.append(' · '+count.dataset.missing+' ');
+            for (const field of missing) {
+                const link = document.createElement('a');
+                link.href = '#'+field.id;
+                link.textContent = field.tagName === 'SELECT' ? field.id.slice(6) :
+                    field.parentElement.querySelector('span').textContent.slice(0,40);
+                count.append(link,' ');
+            }
+        }
+        form.addEventListener('input',update);
+        form.addEventListener('invalid',update,true);
+        window.addEventListener('pageshow',update);
+    }
+    for (const quiz of document.querySelectorAll('#theory-form, #attempt')) {
+        const button = quiz.querySelector('button');
+        quiz.addEventListener('submit', event => {
+            if (button.disabled) {event.preventDefault();return;}
+            button.disabled=true;
+            if (count) count.textContent=count.dataset.saving;
+        });
+        window.addEventListener('pageshow',()=>{button.disabled=false;});
+    }
+})();

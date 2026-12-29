@@ -19,7 +19,17 @@
 <div class="editor" dir="ltr"><pre id="lines" aria-hidden="true"></pre><textarea translate="no" id="source" wrap="off" spellcheck="false" maxlength="8000" autocapitalize="off" autocomplete="off" aria-describedby="keys">{{latest.source if latest else p.starter}}</textarea></div>
 <small id="keys">{{t('Tab indents. Escape then Tab leaves the editor.')}}</small>
 <div class="row actions"><button id="review" class="quiet">{{t('Review code')}}</button><button id="run">{{t('Run tests')}}</button>{% if user.role=='student' %}<button id="send">{{t('Submit')}}</button>{% endif %}</div>
-<p id="practice-result" role="status" hidden></p>
+<section id="practice-result" tabindex="-1" aria-labelledby="practice-heading" hidden
+ data-starter="{{t('Edit the starter code before submitting.')}}" data-limit="{{t('Too many requests. Wait a minute and retry.')}}"
+ data-login="{{t('Sign in again to submit.')}}" data-unsaved="{{t('Save unconfirmed. Check Results before retrying.')}}">
+<h3 id="practice-heading">{{t('Results')}}</h3>
+<strong id="practice-score" role="status"></strong>
+<p id="practice-message"></p>
+<div class="row"><a href="#console">{{t('Test output')}}</a>
+<a href="#source">{{t('Review code')}}</a>
+{% if user.role=='student' %}<a href="/results?tab=code">{{t('Last result')}}</a>{% endif %}
+{% if has_quiz %}<a href="#assessment">{{t('Theory quiz')}} ↓</a>{% endif %}</div>
+</section>
 <div id="feedback" aria-live="polite"></div><h3>{{t('Test output')}}</h3>
-<pre id="console" dir="ltr" role="status" translate="no">{{t('Ready')}}</pre>
+<pre id="console" tabindex="-1" dir="ltr" translate="no">{{t('Ready')}}</pre>
 </section></div>

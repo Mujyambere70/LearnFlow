@@ -23,5 +23,12 @@
     background: var(--hero);
     padding: 12px;
     border-radius: 12px;
-    font-weight: 700;
+    border-inline-start: 5px solid var(--green);
+    overflow-wrap: anywhere;
 }
+#practice-result h3 { margin: 0 0 6px }
+#practice-result[data-state="retry"] { border-color: #cd7729 }
+#practice-result .row { margin-top: 10px; gap: 14px }
+#practice-result p:empty { display: none }
+#practice-result a { padding-block: 6px }
+#practice-result:focus { outline: 2px solid var(--green); outline-offset: 3px }

@@ -51,6 +51,7 @@ class FlowMixin:
 
             items = secrets.SystemRandom().sample(pairs, min(len(pairs), 20))
             aid = key()
+            self.compact_attempts(t, uid)
             mode = "deck:" + deck + ":" + lid
             t.run(
                 "INSERT INTO attempts(id,uid,mode,payload,started) VALUES(?,?,?,?,?)",

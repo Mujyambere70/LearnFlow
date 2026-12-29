@@ -431,6 +431,14 @@ class StudyMixin:
                 ),
             )
 
+    @staticmethod
+    def compact_attempts(t, uid):
+        cutoff = now() - 86400
+        t.run("DELETE FROM attempts WHERE uid=? AND finished IS NULL AND started<?", (uid, cutoff))
+        # Keep aggregate scores, without retaining old questions or answer keys.
+        t.run("""UPDATE attempts SET payload='[]' WHERE uid=? AND finished<?
+                 AND payload<>'[]'""", (uid, cutoff))
+
     def start_attempt(self, uid, data):
         mode = field(data, "mode")
         if mode == "course":
@@ -458,9 +466,7 @@ class StudyMixin:
             raise Invalid()
         attempt = key()
         with self.tx(True) as t:
-            t.run(
-                "DELETE FROM attempts WHERE uid=? AND started<?", (uid, now() - 86400)
-            )
+            self.compact_attempts(t, uid)
             t.run(
                 "INSERT INTO attempts(id,uid,mode,payload,started) VALUES(?,?,?,?,?)",
                 (attempt, uid, mode, json.dumps(items[:20]), now()),
@@ -501,8 +507,9 @@ class StudyMixin:
                         correct=correct,
                     )
                 if not t.run(
-                    "UPDATE attempts SET result=?,finished=? WHERE uid=? AND id=? AND finished IS NULL",
-                    (json.dumps(result), now(), uid, aid),
+                    """UPDATE attempts SET result=?,finished=?,payload=?
+                       WHERE uid=? AND id=? AND finished IS NULL""",
+                    (json.dumps(result), now(), json.dumps([(q, "") for q, _ in items]), uid, aid),
                 ).rowcount:
                     raise Invalid()
                 if mode.startswith("deck:") and all(result["correct"]):
@@ -533,7 +540,7 @@ class StudyMixin:
                 id=aid,
                 questions=[x[0] for x in items],
                 preview=(
-                    items if mode.startswith("deck:") and mode.endswith(":") else []
+                    items if not a["finished"] and mode.startswith("deck:") and mode.endswith(":") else []
                 ),
                 mode=mode,
                 typing=typing,

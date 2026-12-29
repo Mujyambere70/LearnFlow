@@ -408,5 +408,11 @@
   "Next": "التالي",
   "Submit quiz": "إرسال الإجابات",
   "Try questions": "أعد محاولة الأسئلة",
-  "Complete the practice quiz first.": "أكمل الاختبار العملي أولاً."
+  "Complete the practice quiz first.": "أكمل الاختبار العملي أولاً.",
+  "Edit the starter code before submitting.": "عدّل الكود الأولي قبل الإرسال.",
+  "Too many requests. Wait a minute and retry.": "طلبات كثيرة. أعد المحاولة بعد دقيقة.",
+  "Sign in again to submit.": "سجّل الدخول مجدداً للإرسال.",
+  "Save unconfirmed. Check Results before retrying.": "لم يتم تأكيد الحفظ. تحقق من النتائج قبل إعادة المحاولة.",
+  "Unanswered questions": "أسئلة بلا إجابة",
+  "Checking your answers…": "جارٍ التحقق من إجاباتك…"
 }

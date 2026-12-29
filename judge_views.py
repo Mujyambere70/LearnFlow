@@ -71,6 +71,7 @@ def setup(app, s, require):
         report["issues"] = [
             [tr(label, g.lang), line, name] for label, line, name in report["issues"]
         ]
+        report["starter"] = report["valid"] and source.strip() == p["starter"].strip()
         if report["valid"]:
             report["ticket"] = signer.dumps(
                 [

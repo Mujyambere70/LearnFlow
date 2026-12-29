@@ -9,6 +9,7 @@ from core_store import field
 from roles import authorize, team_change
 from cms_store import ensure_ready, image_data
 from records import safe_cell
+from reminders import CHANNELS, configured_channels
 from enterprise_schema import EXTRA
 from i18n import LANGS
 
@@ -74,6 +75,11 @@ class AdminMixin:
                 rows=rows,
                 table=table,
                 tables=TABLES,
+                channels=CHANNELS,
+                configured=configured_channels(),
+                deliveries=t.all("""SELECT channel,state,count(*) total FROM outbox
+                    WHERE state IN ('pending','sending','dead') GROUP BY channel,state
+                    ORDER BY channel,state"""),
                 users=t.all(
                     "SELECT id,name,email,role,active FROM users ORDER BY name"
                 ),

@@ -408,5 +408,11 @@
   "Next": "Next",
   "Submit quiz": "Submit quiz",
   "Try questions": "Try questions",
-  "Complete the practice quiz first.": "Complete the practice quiz first."
+  "Complete the practice quiz first.": "Complete the practice quiz first.",
+  "Edit the starter code before submitting.": "Edit the starter code before submitting.",
+  "Too many requests. Wait a minute and retry.": "Too many requests. Wait a minute and retry.",
+  "Sign in again to submit.": "Sign in again to submit.",
+  "Save unconfirmed. Check Results before retrying.": "Save unconfirmed. Check Results before retrying.",
+  "Unanswered questions": "Unanswered questions",
+  "Checking your answers…": "Checking your answers…"
 }

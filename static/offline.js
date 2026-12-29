@@ -37,8 +37,14 @@
     }
     function openProblem() {
         problem=data.problems.find(p=>p.slug===$('problems').value);
+        $('run').disabled = $('source').disabled = !problem;
+        if (!problem) {
+            $('task').textContent=t('No records');
+            $('source').value=$('result').textContent='';
+            return;
+        }
         $('task').textContent=problem.task;
-        $('source').value=cache.draft(problem.slug)||problem.starter;
+        $('source').value=cache.draft(problem.slug)??problem.starter;
         $('result').textContent='';
     }
     function render() {
@@ -85,15 +91,16 @@
     $('remove').onclick=()=>{if (!cache.keys().length||confirm(t('Pending changes')+' · '+t('Remove')+'?')){cache.clear();location.reload();}};
     function enqueue(change) {
         try {cache.add(change);status('Saved');}
-        catch {status('Check failed. Try again.');return;}
+        catch {status('Check failed. Try again.');return false;}
         if(navigator.onLine) sync();
+        return true;
     }
     $('save').onclick=()=>{
         if(!$('title').value.trim()||!$('body').value.trim()) return status('Try again');
         const change={kind:'note',id:note?.id||crypto.randomUUID().replaceAll('-',''),
             title:$('title').value,body:$('body').value,revision:String(note?.revision||0)};
         if (!note || note.newNote) change.newNote='yes';
-        enqueue(change);
+        if (!enqueue(change)) return;
         listNotes();
         $('notes').value=change.id;
         note=change;
@@ -103,11 +110,16 @@
         enqueue({kind:'card',id:card.id,card:card.id,deck:card.deck,grade:e.target.value,due:String(card.due)});
         showCard();
     };
-    $('source').oninput=()=>cache.saveDraft(problem.slug,$('source').value);
+    $('source').oninput=()=>{
+        try {cache.saveDraft(problem.slug,$('source').value);}
+        catch {status('Check failed. Try again.');}
+    };
     $('run').onclick=async()=>{
         const source=$('source').value, out=$('result'), p=problem;
         $('run').disabled=$('problems').disabled=true;
         out.textContent='…';
+        out.focus();
+        out.scrollIntoView({block:'center'});
         try {
             const r=await window.runPractice(source,{mode:p.mode,tests:p.testJSON,busy:'…'},out,$('workspace').dataset.frame);
             if(r.type==='timeout'){out.textContent=t('Stopped after five seconds');return;}
@@ -115,10 +127,15 @@
             const passed=r.results.map(row=>row[0]);
             out.textContent=passed.filter(Boolean).length+' / '+passed.length+' · '+r.ms+' ms\n'+
                 r.results.map(([ok,actual,expected],i)=>(i+1)+(ok?' ✓ ':' ✗ ')+actual+' → '+expected).join('\n');
-            if(source.trim() && source.trim()!==p.starter.trim())
-                enqueue({kind:'code',problem:p.slug,source,revision:p.revision,passed,ms:r.ms});
+            if(source.trim() && source.trim()!==p.starter.trim()) {
+                const queued=enqueue({kind:'code',problem:p.slug,source,revision:p.revision,passed,ms:r.ms});
+                out.textContent += '\n'+t(queued?'Pending changes':'Check failed. Try again.');
+            }
         } catch {out.textContent=t('Check failed. Try again.');}
-        finally {$('run').disabled=$('problems').disabled=false;}
+        finally {
+            $('run').disabled=$('problems').disabled=false;
+            if(document.activeElement===out) out.scrollIntoView({block:'start'});
+        }
     };
     window.addEventListener('flow-sync',()=>sync(false));
     window.addEventListener('storage',e=>{if((!e.key || e.key.startsWith('lf4:snapshot')) && !cache.read())location.reload();});

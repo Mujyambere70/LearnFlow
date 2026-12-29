@@ -102,11 +102,13 @@
 <a href="/course/{{c.id}}/results?lesson={{l.id}}">{{t('Quiz results')}}</a>
 </div>{% endif %}
 {% if quiz.locked %}<a href="/course/{{c.id}}#resume">{{t('Complete earlier lessons to unlock this exam')}}</a>
-{% else %}<form method="post" action="#assessment">{{action('finish')}}
-{% if l.question %}<label><span translate="no">{{l.question}}</span><input name="answer" required maxlength="250" value="{{request.form.get('answer','')}}"></label>{% endif %}
+{% else %}<form method="post" action="#assessment" id="theory-form">{{action('finish')}}
+{% if l.question %}<label><span translate="no">{{l.question}}</span><input id="written-answer" name="answer" required maxlength="250" value="{{request.form.get('answer','')}}"></label>{% endif %}
 {% for prompt, choices in quiz.options %}{% set field='choice' ~ loop.index %}
 {% if loop.first %}<div class="quiz-choices">{% endif %}
 <label translate="no">{{loop.index}}. {{prompt}}{% if feedback and loop.index in feedback.missed %} <strong>· {{t('Try again')}}</strong>{% endif %}
 <select id="{{field}}" name="{{field}}" required><option value="">…</option>
 {% for choice in choices %}<option value="{{choice}}" {% if request.form.get(field)==choice %}selected{% endif %}>{{choice}}</option>{% endfor %}</select></label>
-{% endfor %}{% if quiz.options %}</div>{% endif %}{{submit('Submit quiz' if has_quiz else 'Complete lesson')}}</form>{% endif %}</section>{% endif %}{% endblock %}
+{% endfor %}{% if quiz.options %}</div>{% endif %}{% if has_quiz %}
+<div id="quiz-count" role="status" data-missing="{{t('Unanswered questions')}}" data-saving="{{t('Checking your answers…')}}"></div>
+{% endif %}{{submit('Submit quiz' if has_quiz else 'Complete lesson')}}</form>{% endif %}</section>{% endif %}{% endblock %}
