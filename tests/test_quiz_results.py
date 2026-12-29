@@ -27,13 +27,21 @@ class QuizResults(PlatformCase):
             self.assertIn("Passed", html)
         self.assertEqual(len(self.s.quiz_results(self.user, self.cid)["results"]), 2)
         self.assertNotIn("quiz-result", self.app.test_client().get(receipt).text)
-        self.assertIn("Try again", self.c.get(self.results).text)
-        self.assertNotIn("Try again", self.c.get(self.results+"?lesson="+self.second["id"]).text)
+        # The assistant dialog has independent retry guidance outside main.
+        history = self.c.get(self.results).text.split("</main>")[0]
+        self.assertIn('<strong class="badge">Try again</strong>', history)
+        filtered = self.c.get(self.results+"?lesson="+self.second["id"])
+        self.assertEqual(filtered.status_code, 200)
+        results = filtered.text.split("</main>")[0]
+        self.assertIn("No records", results)
+        self.assertNotIn("Try again", results)
+        self.assertNotIn("1 / 1", results)
 
     def test_owner_and_isolation(self):
         self.assertEqual(self.c.get(self.results).status_code, 403)
         self.post(self.path)
-        self.assertIn("Try again", self.post(self.lesson, answer="wrong").text)
+        feedback = self.post(self.lesson, answer="wrong").text.split("</main>")[0]
+        self.assertIn("Quiz results · Try again", feedback)
         receipt = self.post(self.lesson, answer="75").location
         self.assertIn("Written answer", self.c.get(receipt).text)
         with self.s.tx(True) as t:
