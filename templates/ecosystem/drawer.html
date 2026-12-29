@@ -7,4 +7,6 @@
 <p>{{t('External services may charge fees. Never enter secrets. Notes, card text and lesson bodies stay in LearnFlow.')}}</p>
 <label><input name="consent" type="checkbox" value="yes">{{t('Send this question and up to three matched course or FAQ titles to the selected provider for this request.')}}</label></details>
 <button>{{t('Ask')}}</button></form>
-<div role="status" id="answers"></div></dialog>
+<div role="status" id="answers" data-wait="{{t('Searching…')}}" data-local="{{t('Local results')}}"
+ data-fallback="{{t('Local results only. No external answer.')}}" data-none="{{t('No matching items')}}"
+ data-error="{{t('Search unavailable. Try again shortly.')}}"></div></dialog>

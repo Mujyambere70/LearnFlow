@@ -84,6 +84,39 @@ def check(folder):
             assert "minutes" in result.value.path().read_text().lower()
             assert student.evaluate("document.documentElement.scrollWidth <= innerWidth")
             print("Video, caption track and transcript passed at 390px")
+            # A missing track must leave the plain transcript searchable and downloadable.
+            student.route("**/captions", lambda route: route.abort())
+            student.reload()
+            student.locator("[data-reader] summary").click()
+            student.locator("[data-reader] input").fill("minutes")
+            expect(student.locator("[data-cues] div:visible").first).to_contain_text("minutes", ignore_case=True)
+            expect(student.locator("[data-cues] button")).to_have_count(0)
+            # Simulate the 45-minute boundary without storing a large fixture.
+            # Real decoding and recognition were exercised above on a short upload.
+            owner.goto(f"{base}/builder/{cid}#lesson-{lid}")
+            owner.evaluate("""() => {
+                const channel = new Float32Array(16000 * 2700);
+                window.OfflineAudioContext = class {
+                    async decodeAudioData(){
+                        return {sampleRate:16000,length:channel.length,duration:2700,
+                                numberOfChannels:1,getChannelData:()=>channel};
+                    }
+                };
+                window.sections = [];
+                window.Worker = class {
+                    postMessage({samples,offset,end}) {
+                        window.sections.push([samples.byteLength,offset,end]);
+                        setTimeout(()=>this.onmessage({data:{offset,end,
+                          chunks:[{timestamp:[0,1],text:'sample'}]}}),0);
+                    }
+                    terminate() {}
+                };
+            }""")
+            form.locator("[name=video]").set_input_files("static/lessons/variables.mp4")
+            expect(form.locator("[name=transcript]")).to_have_value(
+                "\n".join(f"{i} {i+1} sample" for i in range(0, 2700, 60)), timeout=30000)
+            assert owner.evaluate("sections") == [[3840000,i,i+60] for i in range(0,2700,60)]
+            print("Simulated 45-minute handoff passed with 45 bounded transfers")
             browser.close()
     finally:
         server.shutdown()

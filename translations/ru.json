@@ -414,5 +414,20 @@
   "Sign in again to submit.": "Войдите снова для отправки.",
   "Save unconfirmed. Check Results before retrying.": "Сохранение не подтверждено. Проверьте результаты перед повторной отправкой.",
   "Unanswered questions": "Вопросы без ответа",
-  "Checking your answers…": "Проверяем ответы…"
+  "Checking your answers…": "Проверяем ответы…",
+  "New": "Новое",
+  "Delivery stopped": "Доставка остановлена",
+  "Choose reminders for flashcards and cohort deadlines.": "Выберите напоминания о карточках и сроках заданий группы.",
+  "In-app": "В приложении",
+  "Not configured": "Не настроено",
+  "Push unavailable. Check browser permissions.": "Уведомления недоступны. Проверьте разрешения браузера.",
+  "Move push notifications to this browser": "Перенести уведомления в этот браузер",
+  "Clear all channels and save to unsubscribe.": "Чтобы отписаться, снимите все флажки и сохраните настройки.",
+  "Searching…": "Поиск…",
+  "Local results": "Результаты локального поиска",
+  "Local results only. No external answer.": "Только локальные результаты. Внешнего ответа нет.",
+  "No matching items": "Совпадений нет",
+  "Search unavailable. Try again shortly.": "Поиск недоступен. Повторите попытку позже.",
+  "Web Push": "Уведомления браузера",
+  "Telegram private chat ID · leave blank to keep existing": "ID личного чата Telegram · оставьте пустым, чтобы сохранить текущий"
 }

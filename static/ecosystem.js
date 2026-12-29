@@ -10,14 +10,14 @@
         form.querySelector('button').disabled = true;
         const controller=new AbortController();
         const timer=setTimeout(()=>controller.abort(),25000);
-        results.textContent = 'Searching…';
+        results.textContent = results.dataset.wait;
         try {
             const response = await fetch(form.action,{method:'POST',body:payload,redirect:'error',signal:controller.signal});
             if(!response.ok) throw Error();
             const r = await response.json();
             results.textContent = r.answer ? r.provider+' · '+r.answer :
-                payload.get('provider')==='local' ? 'Local results' : 'Local results · No external answer';
-            if(!r.results.length) results.append(document.createTextNode(' · No matching items'));
+                payload.get('provider')==='local' ? results.dataset.local : results.dataset.fallback;
+            if(!r.results.length) results.append(document.createTextNode(' · '+results.dataset.none));
             for(const hit of r.results){
                 const box = document.createElement('article'), link = document.createElement('a'), text = document.createElement('p');
                 box.className='milestone';
@@ -27,7 +27,7 @@
                 box.append(link,text);
                 results.append(box);
             }
-        } catch { results.textContent='Search unavailable. Try again shortly.'; }
+        } catch { results.textContent=results.dataset.error; }
         finally {clearTimeout(timer); form.querySelector('button').disabled=false;}
     };
     if(script.study==='yes'){
@@ -43,16 +43,21 @@
     const settings=document.querySelector('#channels');
     if(settings) settings.onsubmit=async e=>{
         const push=settings.querySelector('[value=push]');
-        if(!push?.checked || push.defaultChecked)return;
+        if(!push?.checked || (push.defaultChecked && !settings.elements.replace_push?.checked))return;
         e.preventDefault();
         try {
             if(!settings.dataset.vapid || await Notification.requestPermission()!=='granted') throw Error();
             await navigator.serviceWorker.register('/sw.js');
-            const reg=await navigator.serviceWorker.ready;
+            const reg=await Promise.race([navigator.serviceWorker.ready,
+                new Promise((_,reject)=>setTimeout(reject,30000))]);
             const subscription=await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({
                 userVisibleOnly:true,applicationServerKey:settings.dataset.vapid});
             settings.elements.subscription.value=JSON.stringify(subscription);
             settings.submit();
-        }catch{document.querySelector('#push-info').textContent='Push is unavailable. Clear Push to save other channels.';}
+        }catch{
+            const info=document.querySelector('#push-info');
+            info.textContent=info.dataset.error;
+            info.scrollIntoView({block:'center'});
+        }
     };
 })();

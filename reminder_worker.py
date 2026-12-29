@@ -4,13 +4,22 @@ import logging
 import sys
 import time
 from app import create_app
+from db import key, now
 
 
 def cycle(app):
+    run_id = key()
+    with app.store.tx(True) as t:
+        t.run("""INSERT INTO reminder_status(id,run_id,started) VALUES(1,?,?)
+            ON CONFLICT(id) DO UPDATE SET run_id=excluded.run_id,started=excluded.started""",
+            (run_id, now()))
     app.store.schedule()
-    for _ in range(250):
-        if not app.store.deliver_one(app.config["ORIGIN"]):
-            break
+    processed = 0
+    while processed < 250 and app.store.deliver_one(app.config["ORIGIN"]):
+        processed += 1
+    with app.store.tx(True) as t:
+        t.run("""UPDATE reminder_status SET completed=?,processed=?
+                 WHERE id=1 AND run_id=?""", (now(), processed, run_id))
 
 
 if __name__ == "__main__":

@@ -49,11 +49,13 @@ for (const box of document.querySelectorAll('[data-studio]')) {
     };
     importer.onchange = async () => {
         const file = importer.files[0];
+        const selected = video.files[0];
         importer.value = '';
         if (!file) return;
         try {
             if (file.size > 240000 || (!video.files.length && !saved)) throw Error();
             const source = (await file.text()).replace(/\r/g, '').trim();
+            if (selected !== video.files[0] || remove?.checked) return;
             const text = /\.txt$/i.test(file.name) ? source : convertCaptions(source);
             if (!text || text.length > transcript.maxLength || !validTimes(text)) throw Error();
             finish(box.dataset.ready);
@@ -121,18 +123,23 @@ for (const box of document.querySelectorAll('[data-studio]')) {
             const audio = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(data);
             if (active !== job) return;
             if (audio.duration > 2700) return finish(box.dataset.limit);
-            const samples = new Float32Array(audio.length);
-            // Give the browser a chance to paint and process Cancel on long recordings.
-            const channels = Array.from({length:audio.numberOfChannels}, (_,i)=>audio.getChannelData(i));
-            const step = 16000 * 30;
-            for (let start=0; start<samples.length; start+=step) {
-                if (start) await new Promise(resolve=>setTimeout(resolve,0));
-                if (active !== job) return;
-                const end = Math.min(start+step, samples.length);
-                for (const channel of channels)
-                    for (let j=start; j<end; j++) samples[j] += channel[j] / channels.length;
-            }
+            // Transfer one minute at a time. Never allocate a second full recording.
             const worker = job.worker = new Worker('/static/transcribe_worker.js', {type:'module'});
+            const rate = audio.sampleRate;
+            let position = 0;
+            function sendNext() {
+                if (active !== job) return;
+                const start = position;
+                position = Math.min(start + rate * 60, audio.length);
+                const samples = new Float32Array(position - start);
+                for (let i=0; i<audio.numberOfChannels; i++) {
+                    const channel = audio.getChannelData(i);
+                    for (let j=0; j<samples.length; j++)
+                        samples[j] += channel[start+j] / audio.numberOfChannels;
+                }
+                worker.postMessage({samples, language:language.value, offset:start/rate,
+                    end:position/rate}, [samples.buffer]);
+            }
             let output = '';
             worker.onerror = fail;
             worker.onmessage = ({data}) => {
@@ -148,10 +155,11 @@ for (const box of document.querySelectorAll('[data-studio]')) {
                     else transcript.value = next;
                     output = next;
                 }
-                status.textContent = box.dataset.running + ' ' + data.progress + '%';
-                if (data.done) finish(output ? box.dataset.ready : box.dataset.failed);
+                status.textContent = box.dataset.running + ' ' + Math.floor(position * 100 / audio.length) + '%';
+                if (position === audio.length) finish(output ? box.dataset.ready : box.dataset.failed);
+                else sendNext();
             };
-            worker.postMessage({samples, language:language.value}, [samples.buffer]);
+            sendNext();
         } catch { fail(); }
     }
     form.addEventListener('submit', event => {

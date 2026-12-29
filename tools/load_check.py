@@ -23,6 +23,8 @@ def sample(url, readers):
     store = app.store
     password = secrets.token_urlsafe(24)
     seed(store, password)
+    cid = next(c["id"] for c in store.catalog()[0] if c["tags"] == "Programming")
+    lid = store.detail(cid, None)["lessons"][0]["id"]
     clients = []
     for i in range(readers):
         email = f"reader{i}@example.org"
@@ -31,6 +33,7 @@ def sample(url, readers):
         sid = store.authenticate(email, password)
         with client.session_transaction() as session:
             session["sid"] = sid
+        store.join(store.current(sid), cid, {})
         clients.append(client)
         store.preferences(uid, MultiDict({"channel":"inapp"}))
         with store.tx(True) as tx:
@@ -38,12 +41,22 @@ def sample(url, readers):
 
     def browse(client):
         times = []
-        for url in ("/", "/analytics", "/paths", "/notifications") * 5:
+        with client.session_transaction() as session:
+            session["csrf"] = csrf = secrets.token_hex(32)
+        for url in ("/", "/analytics", "/paths", "/notifications", "/lesson/"+lid,
+                    "/study/practice", "/results", "/course/"+cid+"/results", "/code/howler") * 4:
             start = perf_counter()
             result = client.get(url)
             if result.status_code != 200:
                 raise RuntimeError(url)
             times.append(1000 * (perf_counter()-start))
+        # Include a graded write and the redirected receipt in the same workload.
+        start = perf_counter()
+        response = client.post("/lesson/"+lid, data=dict(action="finish",answer="75",csrf=csrf),
+                               follow_redirects=True)
+        if response.status_code != 200 or 'id="quiz-result"' not in response.text:
+            raise RuntimeError("Missing receipt")
+        times.append(1000 * (perf_counter()-start))
         return times
 
     start = perf_counter()
@@ -55,9 +68,12 @@ def sample(url, readers):
         while store.deliver_one("https://example.org"):
             delays.append(1000*(perf_counter()-queued))
         times = sorted(t for task in tasks for t in task.result())
+    with store.tx() as tx:
+        if tx.one("SELECT count(*) n FROM completions WHERE lid=?", (lid,))["n"] != readers:
+            raise RuntimeError("Missing or repeated completion")
     if len(delays) != len(clients):
         raise RuntimeError("Unexpected reminder count")
-    print(f"{len(clients)} students, {len(times)} requests, {perf_counter()-start:.2f} s")
+    print(f"{len(clients)} students, {len(times)} timed operations, {perf_counter()-start:.2f} s")
     print(f"Median {median(times):.1f} ms, p95 {times[len(times)*95//100-1]:.1f} ms")
     print(f"Last of {len(delays)} in-app reminders delivered after {max(delays):.1f} ms")
     print(f"Peak process RSS {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024:.1f} MiB on Linux")
@@ -71,7 +87,7 @@ def rehearsal(mode):
         raise RuntimeError("Expected the local test service")
     url = base.rsplit("/", 1)[0] + "/"
     if mode == "seed":
-        sample(url+"lf_sample", 12)
+        sample(url+"lf_sample", 16)
         return
     with psycopg.connect(url+"lf_sample") as before, psycopg.connect(url+"lf_recovered") as after:
         tables = before.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'").fetchall()

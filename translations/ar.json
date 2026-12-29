@@ -414,5 +414,20 @@
   "Sign in again to submit.": "سجّل الدخول مجدداً للإرسال.",
   "Save unconfirmed. Check Results before retrying.": "لم يتم تأكيد الحفظ. تحقق من النتائج قبل إعادة المحاولة.",
   "Unanswered questions": "أسئلة بلا إجابة",
-  "Checking your answers…": "جارٍ التحقق من إجاباتك…"
+  "Checking your answers…": "جارٍ التحقق من إجاباتك…",
+  "New": "جديد",
+  "Delivery stopped": "توقف الإرسال",
+  "Choose reminders for flashcards and cohort deadlines.": "اختر تذكيرات البطاقات ومواعيد تسليم واجبات المجموعة.",
+  "In-app": "داخل التطبيق",
+  "Not configured": "غير مهيأ",
+  "Push unavailable. Check browser permissions.": "الإشعارات غير متاحة. تحقق من أذونات المتصفح.",
+  "Move push notifications to this browser": "نقل الإشعارات إلى هذا المتصفح",
+  "Clear all channels and save to unsubscribe.": "ألغِ اختيار كل القنوات ثم احفظ لإلغاء الاشتراك.",
+  "Searching…": "جارٍ البحث…",
+  "Local results": "النتائج المحلية",
+  "Local results only. No external answer.": "نتائج محلية فقط. لا توجد إجابة خارجية.",
+  "No matching items": "لا توجد نتائج مطابقة",
+  "Search unavailable. Try again shortly.": "البحث غير متاح. حاول بعد قليل.",
+  "Web Push": "إشعارات المتصفح",
+  "Telegram private chat ID · leave blank to keep existing": "معرّف محادثة تيليجرام الخاصة · اتركه فارغًا للاحتفاظ بالمعرّف الحالي"
 }

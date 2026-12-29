@@ -414,5 +414,20 @@
   "Sign in again to submit.": "请重新登录后提交。",
   "Save unconfirmed. Check Results before retrying.": "保存未确认。重试前请查看结果。",
   "Unanswered questions": "未回答的问题",
-  "Checking your answers…": "正在检查答案…"
+  "Checking your answers…": "正在检查答案…",
+  "New": "新消息",
+  "Delivery stopped": "发送已停止",
+  "Choose reminders for flashcards and cohort deadlines.": "选择复习卡片和小组作业截止日期的提醒方式。",
+  "In-app": "应用内",
+  "Not configured": "未配置",
+  "Push unavailable. Check browser permissions.": "无法推送通知。请检查浏览器权限。",
+  "Move push notifications to this browser": "将推送通知转移到此浏览器",
+  "Clear all channels and save to unsubscribe.": "取消勾选所有渠道并保存即可退订。",
+  "Searching…": "正在搜索…",
+  "Local results": "本地结果",
+  "Local results only. No external answer.": "仅显示本地结果。未收到外部回复。",
+  "No matching items": "没有匹配项",
+  "Search unavailable. Try again shortly.": "搜索暂不可用，请稍后重试。",
+  "Web Push": "浏览器推送",
+  "Telegram private chat ID · leave blank to keep existing": "Telegram 私聊 ID · 留空以保留原设置"
 }

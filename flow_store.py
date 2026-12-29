@@ -31,19 +31,22 @@ class FlowMixin:
             ]
         return pairs
 
+    def check_deck_access(self, t, uid, deck, lid):
+        if lid:
+            lesson = t.one(
+                """SELECT l.lab FROM lessons l JOIN modules m ON l.mid=m.id
+                JOIN courses c ON m.cid=c.id JOIN enrollments e ON c.id=e.cid
+                WHERE e.uid=? AND c.state='published' AND l.id=?""",
+                (uid, lid),
+            )
+            if not lesson or lesson["lab"] != "deck:" + deck:
+                raise PermissionError()
+        elif not self.deck_available(t, uid, deck):
+            raise Missing()
+
     def start_deck(self, uid, deck, lid=""):
         with self.tx(True) as t:
-            if lid:
-                lesson = t.one(
-                    """SELECT l.lab FROM lessons l JOIN modules m ON l.mid=m.id
-                    JOIN courses c ON m.cid=c.id JOIN enrollments e ON c.id=e.cid
-                    WHERE e.uid=? AND c.state='published' AND l.id=?""",
-                    (uid, lid),
-                )
-                if not lesson or lesson["lab"] != "deck:" + deck:
-                    raise PermissionError()
-            elif not self.deck_available(t, uid, deck):
-                raise Missing()
+            self.check_deck_access(t, uid, deck, lid)
             pairs = self.deck_pairs(t, deck)
             if not pairs:
                 raise Invalid()

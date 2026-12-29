@@ -8,7 +8,12 @@
 <section class="panel" id="queue"><h2>{{t('Approval queue')}}</h2>
 {% for item in queue %}<form class="row" method="post">{{token()}}<input type="hidden" name="id" value="{{item.id}}"><a href="/course/{{item.id}}" translate="no">{{item.title}}</a>{{input('current_password','Current password','','password')}}<button name="action" value="approve">{{t('Approve')}}</button><button name="action" value="reject" class="outline">{{t('Reject')}}</button></form>{% else %}{{t('No records')}}{% endfor %}</section>
 <section class="panel" id="delivery"><h2>{{t('Reminders')}}</h2>
-<p>Configuration checks only. Delivery depends on the scheduled worker and provider.</p>
+{% if worker %}
+<p>Last worker start · {{worker.started|utc}}</p>
+{% if worker.completed %}<p>Last completed batch · {{worker.completed|utc}} · {{worker.processed}} processed</p>{% endif %}
+{% if not worker.completed or worker.completed < stale_before %}<p role="status">No completed batch recorded in the past two hours. Check the scheduled workflow.</p>{% endif %}
+{% else %}<p>Waiting for the first scheduled check.</p>{% endif %}
+<p>Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.</p>
 {% for channel in channels %}<p>{{channel}} · {{'Configured' if channel in configured else 'Not configured'}}</p>{% endfor %}
 <h3>Pending, sending and failed deliveries</h3>{{grid(deliveries)}}
 </section>

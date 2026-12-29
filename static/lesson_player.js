@@ -19,11 +19,18 @@ for (const video of document.querySelectorAll('article video')) {
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 5000);
     };
-    function build() {
+    let fallback;
+    function build(plain = false) {
         if (!details.open || tools.hidden === false) return;
         const cues = captions?.track.cues;
-        if (captions && !cues?.length) return;
-        const rows = cues ? Array.from(cues, cue => ({
+        if (captions && !cues?.length && !plain && captions.readyState !== 3) {
+            if (captions.track.mode === 'disabled') captions.track.mode = 'hidden';
+            clearTimeout(fallback);
+            fallback = setTimeout(()=>build(true), 5000);
+            return;
+        }
+        clearTimeout(fallback);
+        const rows = cues?.length ? Array.from(cues, cue => ({
             time: cue.startTime, title: cue.getCueAsHTML().textContent
         })) : text.textContent.split('\n').map(title => ({title}));
         const buttons = [];
@@ -46,7 +53,7 @@ for (const video of document.querySelectorAll('article video')) {
             row.append(document.createTextNode(title));
             list.append(row);
         }
-        if (captions) {
+        if (cues?.length) {
             let current;
             captions.track.addEventListener('cuechange', () => {
                 current?.removeAttribute('aria-current');
@@ -67,8 +74,16 @@ for (const video of document.querySelectorAll('article video')) {
         };
         text.hidden = true;
         tools.hidden = false;
+        search.oninput();
     }
-    details.addEventListener('toggle', build);
-    captions?.addEventListener('load', build);
+    details.addEventListener('toggle', () => build());
+    captions?.addEventListener('error', () => build(true));
+    captions?.addEventListener('load', () => {
+        if (captions.track.cues?.length && !tools.hidden && !list.querySelector('button')) {
+            list.replaceChildren();
+            tools.hidden = true;
+        }
+        build();
+    });
     build();
 }

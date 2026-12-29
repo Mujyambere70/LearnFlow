@@ -100,7 +100,7 @@ def setup(app, s, require):
                 if action == "start":
                     return go(attempt=s.start_attempt(uid, data))
                 if action == "finish":
-                    return go(attempt=s.attempt(uid, data.get("id"), data))
+                    return go(attempt=s.attempt(uid, data.get("id"), data, reuse_finished=True))
                 raise Invalid()
             aid = request.args.get("attempt")
             ctx.update(

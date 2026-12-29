@@ -2,18 +2,21 @@
 {% block title %}{{t('Reminders')}}{% endblock %}
 {% block body %}<h1>{{t('Reminders')}}</h1>
 <div class="split"><section class="panel"><h2>{{t('Inbox')}}</h2>
-{% for m in messages %}<article class="milestone"><small>{{m.created|utc}} {% if not m.seen %}· New{% endif %}</small><p>{{m.body}}</p></article>{% else %}<p>{{t('No alerts yet.')}}</p>{% endfor %}
+{% for m in messages %}<article class="milestone"><small>{{m.created|utc}} {% if not m.seen %}· {{t("New")}}{% endif %}</small><p>{{m.body}}</p></article>{% else %}<p>{{t('No alerts yet.')}}</p>{% endfor %}
 {% if messages %}<form method="post">{{action('read')}}{{submit('Mark all read')}}</form>{% endif %}
-{% for m in failed %}<p>Delivery stopped · {{m.channel}} · {{m.created|utc}}</p>{% endfor %}</section>
+{% for m in failed %}<p>{{t("Delivery stopped")}} · {{m.channel}} · {{m.created|utc}}</p>{% endfor %}</section>
 <div>{% if telegram_ready %}
 <form class="panel" method="post">{{action('chat_code')}}
 <h2>Telegram</h2>{{input('chat','Telegram private chat ID')}}
 {{submit('Send verification code')}}
 {% if request.args.get('sent') %}<p role="status">{{t('Enter your chat ID and code below within five minutes.')}}</p>{% endif %}</form>{% endif %}
 <form class="panel" id="channels" data-vapid="{{vapid}}" method="post">{{action('preferences')}}
-<h2>{{t('Delivery settings')}}</h2><p>Receive due reviews and cohort deadlines. Owners also receive a weekly summary. External channels require server configuration.</p>
-{% for channel in channels if (channel!='telegram' or telegram_ready or channel in enabled) and (channel!='email' or not user.email.endswith('@sso.invalid')) %}<label><input type="checkbox" name="channel" value="{{channel}}" {% if channel in enabled %}checked{% elif channel not in configured %}disabled{% endif %}> {{channel|replace('inapp','In-app')|title}}{% if channel not in configured %} · Not configured{% endif %}</label>{% endfor %}
+<h2>{{t('Delivery settings')}}</h2>
+{% if get_flashed_messages(category_filter=['preferences']) %}<p role="status">{{t('Saved')}}</p>{% endif %}
+<p>{{t('Choose reminders for flashcards and cohort deadlines.')}}</p>
+{% for channel in channels if (channel!='telegram' or telegram_ready or channel in enabled) and (channel!='email' or not user.email.endswith('@sso.invalid')) %}<label><input type="checkbox" name="channel" value="{{channel}}" {% if channel in enabled %}checked{% elif channel not in configured %}disabled{% endif %}> {{t({'inapp':'In-app','email':'Email','telegram':'Telegram','push':'Web Push'}[channel])}}{% if channel not in configured %} · {{t("Not configured")}}{% endif %}</label>{% endfor %}
 {% if telegram_ready %}{{input('chat','Telegram private chat ID · leave blank to keep existing','','text',false)}}
 {{ input('chat_code','Telegram verification code','','text',false,'inputmode="numeric" autocomplete="one-time-code"') }}{% endif %}
-<input type="hidden" name="subscription"><p id="push-info" role="status"></p>
-<p>Email goes to your account address. Save with all channels cleared to unsubscribe. Web Push uses this browser.</p>{{submit('Save preferences')}}</form></div></div>{% endblock %}
+ {% if 'push' in configured and 'push' in enabled %}<label><input type="checkbox" name="replace_push"> {{t('Move push notifications to this browser')}}</label>{% endif %}
+<input type="hidden" name="subscription"><p id="push-info" role="status" data-error="{{t('Push unavailable. Check browser permissions.')}}"></p>
+<p>{{t('Clear all channels and save to unsubscribe.')}}</p>{{submit('Save preferences')}}</form></div></div>{% endblock %}

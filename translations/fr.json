@@ -414,5 +414,20 @@
   "Sign in again to submit.": "Reconnectez-vous pour envoyer.",
   "Save unconfirmed. Check Results before retrying.": "Enregistrement non confirmé. Consultez les résultats avant de réessayer.",
   "Unanswered questions": "Questions sans réponse",
-  "Checking your answers…": "Vérification des réponses…"
+  "Checking your answers…": "Vérification des réponses…",
+  "New": "Nouveau",
+  "Delivery stopped": "Envoi interrompu",
+  "Choose reminders for flashcards and cohort deadlines.": "Choisissez les rappels pour les cartes et les échéances du groupe.",
+  "In-app": "Dans l’application",
+  "Not configured": "Non configuré",
+  "Push unavailable. Check browser permissions.": "Notifications indisponibles. Vérifiez les autorisations du navigateur.",
+  "Move push notifications to this browser": "Recevoir les notifications dans ce navigateur à la place du précédent",
+  "Clear all channels and save to unsubscribe.": "Décochez tous les canaux et enregistrez pour vous désabonner.",
+  "Searching…": "Recherche…",
+  "Local results": "Résultats locaux",
+  "Local results only. No external answer.": "Résultats locaux uniquement. Aucune réponse externe.",
+  "No matching items": "Aucun résultat",
+  "Search unavailable. Try again shortly.": "Recherche indisponible. Réessayez dans un instant.",
+  "Web Push": "Notifications du navigateur",
+  "Telegram private chat ID · leave blank to keep existing": "Identifiant de discussion privée Telegram · laissez vide pour garder la valeur actuelle"
 }

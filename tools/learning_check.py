@@ -38,11 +38,14 @@ def check(folder):
             p.fill("[name=password]", pwd)
             with p.expect_navigation():
                 p.click("main button")
-            p.click("#ask-open")
+            p.locator("#ask-open").focus()
+            p.keyboard.press("Enter")
+            expect(p.locator("#ask-flow")).to_be_visible()
             p.fill("#ask-form [name=question]", "optics")
             p.click("#ask-form button")
             expect(p.locator("#answers")).to_contain_text("prism splits light")
-            p.click("#ask-close")
+            p.keyboard.press("Escape")
+            expect(p.locator("#ask-open")).to_be_focused()
             p.goto(base + "/portfolio")
             p.fill("input[name=headline]", "Python student")
             with p.expect_navigation():
@@ -61,6 +64,7 @@ def check(folder):
             with p.expect_navigation():
                 p.click("#channels button")
             assert p.is_checked("input[value=inapp]")
+            expect(p.locator("#channels [role=status]").first).to_have_text("Saved")
             print(
                 "Local assistant, publication and anonymous revocation, in-app preference passed at 390px."
             )

@@ -4,7 +4,7 @@ import io
 import json
 import re
 from cryptography.fernet import InvalidToken
-from db import Missing, TABLES, Invalid, BASE_TABLES, STUDY_TABLES, JUDGE_TABLES
+from db import now, Missing, TABLES, Invalid, BASE_TABLES, STUDY_TABLES, JUDGE_TABLES
 from core_store import field
 from roles import authorize, team_change
 from cms_store import ensure_ready, image_data
@@ -75,6 +75,8 @@ class AdminMixin:
                 rows=rows,
                 table=table,
                 tables=TABLES,
+                worker=t.one("SELECT started,completed,processed FROM reminder_status WHERE id=1"),
+                stale_before=now()-7200,
                 channels=CHANNELS,
                 configured=configured_channels(),
                 deliveries=t.all("""SELECT channel,state,count(*) total FROM outbox

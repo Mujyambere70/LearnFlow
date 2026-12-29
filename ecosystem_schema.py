@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS telegram_challenges(
  uid TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,
  proof TEXT NOT NULL, expires BIGINT NOT NULL);
 
+CREATE TABLE IF NOT EXISTS reminder_status(
+ id INTEGER PRIMARY KEY CHECK(id=1), run_id TEXT NOT NULL, started BIGINT NOT NULL,
+ completed BIGINT, processed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS preferences(uid TEXT REFERENCES users,channel TEXT NOT NULL,destination TEXT NOT NULL,token TEXT NOT NULL UNIQUE, PRIMARY KEY(uid,channel));
 CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,channel TEXT NOT NULL,event TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL,attempts INTEGER NOT NULL,available BIGINT NOT NULL,lease TEXT,created BIGINT NOT NULL,seen INTEGER DEFAULT 0, UNIQUE(uid,channel,event));
 CREATE INDEX IF NOT EXISTS inbox_history ON outbox(uid,channel,state,created);

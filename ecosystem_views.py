@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import os
-from flask import abort, g, render_template, request, redirect, Response
+from flask import abort, g, render_template, request, redirect, Response, flash
 from db import Invalid
 from assistant_search import ask
 from certificates import pdf
@@ -148,8 +148,12 @@ def setup(app, s, require):
                         "UPDATE outbox SET seen=1 WHERE uid=? AND channel='inapp' AND state='sent'",
                         (uid,),
                     )
+            elif request.form.get("action") == "preferences":
+                s.preferences(uid, request.form, available=configured_channels())
+                flash("Saved", "preferences")
+                return redirect("/notifications#channels", 303)
             else:
-                s.preferences(uid, request.form)
+                raise Invalid()
             return redirect("/notifications", 303)
         return render_template(
             "ecosystem/notifications.html",

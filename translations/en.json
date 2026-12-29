@@ -414,5 +414,20 @@
   "Sign in again to submit.": "Sign in again to submit.",
   "Save unconfirmed. Check Results before retrying.": "Save unconfirmed. Check Results before retrying.",
   "Unanswered questions": "Unanswered questions",
-  "Checking your answers…": "Checking your answers…"
+  "Checking your answers…": "Checking your answers…",
+  "New": "New",
+  "Delivery stopped": "Delivery stopped",
+  "Choose reminders for flashcards and cohort deadlines.": "Choose reminders for flashcards and cohort deadlines.",
+  "In-app": "In-app",
+  "Not configured": "Not configured",
+  "Push unavailable. Check browser permissions.": "Push unavailable. Check browser permissions.",
+  "Move push notifications to this browser": "Move push notifications to this browser",
+  "Clear all channels and save to unsubscribe.": "Clear all channels and save to unsubscribe.",
+  "Searching…": "Searching…",
+  "Local results": "Local results",
+  "Local results only. No external answer.": "Local results only. No external answer.",
+  "No matching items": "No matching items",
+  "Search unavailable. Try again shortly.": "Search unavailable. Try again shortly.",
+  "Web Push": "Web Push",
+  "Telegram private chat ID · leave blank to keep existing": "Telegram private chat ID · leave blank to keep existing"
 }

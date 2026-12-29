@@ -206,18 +206,21 @@ class StudyMixin:
             return t.all(
                 """SELECT c.id,c.title, EXISTS(
      SELECT 1 FROM modules m JOIN lessons l ON l.mid=m.id
-     WHERE m.cid=c.id AND l.question<>'') AS has_quiz FROM courses c LEFT JOIN enrollments e ON c.id=e.cid AND e.uid=?
-     WHERE c.state='published' AND (e.uid IS NOT NULL OR c.owner=?) ORDER BY c.title""",
+     WHERE m.cid=c.id AND l.question<>'' AND NOT EXISTS
+     (SELECT 1 FROM files f WHERE f.lid=l.id AND f.kind='assessment' AND f.content LIKE '!final%')) AS has_quiz FROM courses c LEFT JOIN enrollments e ON c.id=e.cid AND e.uid=?
+     WHERE c.state='published' AND (e.uid IS NOT NULL OR (c.owner=? AND EXISTS
+     (SELECT 1 FROM users u WHERE u.id=c.owner AND u.role IN ('instructor','owner')))) ORDER BY c.title""",
                 (uid, uid),
             )
 
     def course_material(self, uid, cid):
         with self.tx() as t:
             rows = t.all(
-                """SELECT l.title,l.notes,l.question,l.answer FROM lessons l JOIN modules m ON m.id=l.mid
+                """SELECT l.title,l.notes FROM lessons l JOIN modules m ON m.id=l.mid
    JOIN courses c ON c.id=m.cid LEFT JOIN enrollments e ON e.cid=c.id AND e.uid=?
    LEFT JOIN catalog_order qo ON qo.kind='quiz' AND qo.item=l.id
-   WHERE c.id=? AND c.state='published' AND (e.uid IS NOT NULL OR c.owner=?)
+   WHERE c.id=? AND c.state='published' AND (e.uid IS NOT NULL OR (c.owner=? AND EXISTS
+   (SELECT 1 FROM users u WHERE u.id=c.owner AND u.role IN ('instructor','owner'))))
    ORDER BY COALESCE(qo.featured,0) DESC,COALESCE(qo.pos,10000),m.pos,l.pos,l.id""",
                 (uid, cid, uid),
             )
@@ -439,14 +442,28 @@ class StudyMixin:
         t.run("""UPDATE attempts SET payload='[]' WHERE uid=? AND finished<?
                  AND payload<>'[]'""", (uid, cutoff))
 
+    @staticmethod
+    def practice_items(t, uid, cid):
+        if not t.one("""SELECT 1 FROM courses c WHERE c.id=? AND c.state='published'
+            AND (EXISTS (SELECT 1 FROM enrollments e WHERE e.cid=c.id AND e.uid=?)
+            OR (c.owner=? AND EXISTS (SELECT 1 FROM users u WHERE u.id=c.owner
+            AND u.role IN ('instructor','owner'))))""", (cid, uid, uid)):
+            raise PermissionError()
+        return [(r["question"], r["answer"]) for r in t.all(
+            """SELECT l.question,l.answer FROM lessons l JOIN modules m ON m.id=l.mid
+            LEFT JOIN catalog_order qo ON qo.kind='quiz' AND qo.item=l.id
+            WHERE m.cid=? AND l.question<>'' AND NOT EXISTS
+            (SELECT 1 FROM files f WHERE f.lid=l.id AND f.kind='assessment' AND f.content LIKE '!final%')
+            ORDER BY COALESCE(qo.featured,0) DESC,COALESCE(qo.pos,10000),m.pos,l.pos,l.id LIMIT 20""",
+            (cid,))]
+
     def start_attempt(self, uid, data):
         mode = field(data, "mode")
         if mode == "course":
-            items = [
-                (l["question"], l["answer"])
-                for l in self.course_material(uid, field(data, "cid"))
-                if l["question"]
-            ]
+            cid = field(data, "cid")
+            with self.tx() as t:
+                items = self.practice_items(t, uid, cid)
+            mode = "course:" + cid
         elif mode == "topic":
             with self.tx() as t:
                 items = [
@@ -473,7 +490,17 @@ class StudyMixin:
             )
         return attempt
 
-    def attempt(self, uid, aid, data=None):
+    def attempt_material(self, t, uid, mode):
+        if mode.startswith("course:"):
+            return set(self.practice_items(t, uid, mode.split(":", 1)[1]))
+        if mode.startswith("deck:"):
+            _, deck, lid = mode.split(":")
+            self.check_deck_access(t, uid, deck, lid)
+            return set(self.deck_pairs(t, deck))
+        # Legacy course attempts lack an enrollment reference.
+        raise Missing()
+
+    def attempt(self, uid, aid, data=None, *, reuse_finished=False):
         with self.tx(data is not None) as t:
             a = t.one(
                 "SELECT * FROM attempts WHERE uid=? AND id=?",
@@ -485,10 +512,27 @@ class StudyMixin:
             mode = a["mode"]
             items = json.loads(a["payload"])
             elapsed = now() - a["started"]
+            if a["finished"] is None and elapsed > 86400:
+                raise Missing()
+            if items and (mode == "course" or mode.startswith(("course:", "deck:"))):
+                try:
+                    current = self.attempt_material(t, uid, mode)
+                    if a["finished"] is None:
+                        if not all(tuple(pair) in current for pair in items):
+                            raise Missing()
+                    elif not {q for q, _ in items}.issubset({q for q, _ in current}):
+                        items = []
+                except (PermissionError, Missing):
+                    if a["finished"] is None:
+                        raise
+                    # Keep a completed score private to its learner after a source is removed.
+                    items = []
             timed = mode in TRIVIA
             typing = mode in PASSAGES
             if data is not None:
                 if a["finished"] is not None:
+                    if reuse_finished:
+                        return aid
                     raise Invalid()
                 if typing:
                     typed = data.get("typed", "")
@@ -515,13 +559,6 @@ class StudyMixin:
                 if mode.startswith("deck:") and all(result["correct"]):
                     _, deck, lid = mode.split(":")
                     if lid:
-                        if not t.one(
-                            """SELECT 1 FROM lessons l JOIN modules m ON m.id=l.mid
-                            JOIN courses c ON c.id=m.cid JOIN enrollments e ON e.cid=c.id
-                            WHERE l.id=? AND l.lab=? AND e.uid=? AND c.state='published'""",
-                            (lid, "deck:" + deck, uid),
-                        ):
-                            raise PermissionError()
                         self.reward(t, uid, "pass:" + lid + ":deck:" + deck, 0)
                         self.finish_practice(t, uid, "deck:" + deck, lid)
                 if not typing:

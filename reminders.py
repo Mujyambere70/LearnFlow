@@ -78,7 +78,7 @@ class Reminders:
                      ON CONFLICT(uid) DO UPDATE SET proof=excluded.proof,expires=excluded.expires""",
                   (uid, proof, now() + 300))
 
-    def preferences(self, uid, d):
+    def preferences(self, uid, d, *, available=None):
         if "telegram" in d.getlist("channel") and d.get("chat", "").strip():
             if not self.rate("tg.verify." + uid, 5):
                 raise Invalid()
@@ -91,6 +91,11 @@ class Reminders:
             selected = set(d.getlist("channel"))
             if not selected <= set(CHANNELS):
                 raise Invalid()
+            if available is not None:
+                existing = {r["channel"] for r in t.all(
+                    "SELECT channel FROM preferences WHERE uid=?", (uid,))}
+                if selected - existing - available:
+                    raise Invalid()
             for channel in CHANNELS:
                 old = t.one(
                     "SELECT destination FROM preferences WHERE uid=? AND channel=?",
@@ -102,6 +107,8 @@ class Reminders:
                         (uid, channel),
                     )
                     cancel(t, uid, channel)
+                    continue
+                if available is not None and channel not in available:
                     continue
                 destination = ""
                 if channel == "telegram":
@@ -235,15 +242,13 @@ class Reminders:
                 JOIN outbox o ON o.uid=p.uid AND o.channel=p.channel WHERE o.lease=? AND o.id=? AND u.active=1""",
                 (job["lease"], job["id"]),
             )
-            if (
-                pref
-                and job["event"].startswith("cards:")
-                and not t.one(
-                    "SELECT 1 FROM study_reviews WHERE uid=? AND due<=?",
-                    (job["uid"], stamp),
-                )
-            ):
-                pref = None
+            if pref and job["event"].startswith("cards:"):
+                due = t.one("SELECT count(*) n FROM study_reviews WHERE uid=? AND due<=?",
+                            (job["uid"], stamp))["n"]
+                if not due or stamp - job["created"] >= 86400:
+                    pref = None
+                else:
+                    job["body"] = f"{due} flashcards are due for review."
             if pref and job["event"].startswith("owner:") and pref["role"] != "owner":
                 pref = None
             if (
@@ -251,8 +256,8 @@ class Reminders:
                 and job["event"].startswith("task:")
                 and not t.one(
                     """SELECT 1 FROM tasks a JOIN members m ON m.room=a.room
-                WHERE a.id=? AND m.uid=? AND m.blocked=0 AND a.due>?""",
-                    (job["event"][5:], job["uid"], stamp),
+                WHERE a.id=? AND m.uid=? AND m.blocked=0 AND a.due>? AND a.due<=?""",
+                    (job["event"][5:], job["uid"], stamp, stamp + 86400),
                 )
             ):
                 pref = None
@@ -280,8 +285,8 @@ class Reminders:
                     state = "pending"
         with self.tx(True) as t:
             t.run(
-                """UPDATE outbox SET attempts=?,available=?,state=?,lease=NULL WHERE id=? AND lease=?""",
-                (attempt, available, state, job["id"], job["lease"]),
+                """UPDATE outbox SET attempts=?,available=?,state=?,body=?,lease=NULL WHERE id=? AND lease=?""",
+                (attempt, available, state, job["body"], job["id"], job["lease"]),
             )
         return True
 
