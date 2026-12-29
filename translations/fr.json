@@ -390,5 +390,11 @@
   "Lesson activities": "Activités de la leçon",
   "Write and submit code in PyJudge": "Écrivez et envoyez votre code dans PyJudge",
   "Answer the lesson questions": "Répondez aux questions de la leçon",
-  "Complete earlier lessons to unlock this exam": "Terminez les leçons précédentes pour accéder à cet examen"
+  "Complete earlier lessons to unlock this exam": "Terminez les leçons précédentes pour accéder à cet examen",
+  "Theory quiz": "Quiz de théorie",
+  "Your browser runs the code and reports the results.": "Le navigateur exécute le code et transmet les résultats.",
+  "Submit a passing solution, then take the theory quiz.": "Envoyez une solution qui réussit tous les tests, puis passez au quiz de théorie.",
+  "The server checks your answers.": "Le serveur corrige vos réponses.",
+  "Answer all questions correctly. You can retry.": "Répondez correctement à toutes les questions. Vous pouvez réessayer.",
+  "Score at least 80% on the choices and answer the written question correctly.": "Obtenez au moins 80 % au QCM et répondez correctement à la question écrite."
 }

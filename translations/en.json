@@ -390,5 +390,11 @@
   "Lesson activities": "Lesson activities",
   "Write and submit code in PyJudge": "Write and submit code in PyJudge",
   "Answer the lesson questions": "Answer the lesson questions",
-  "Complete earlier lessons to unlock this exam": "Complete earlier lessons to unlock this exam"
+  "Complete earlier lessons to unlock this exam": "Complete earlier lessons to unlock this exam",
+  "Theory quiz": "Theory quiz",
+  "Your browser runs the code and reports the results.": "Your browser runs the code and reports the results.",
+  "Submit a passing solution, then take the theory quiz.": "Submit a passing solution, then take the theory quiz.",
+  "The server checks your answers.": "The server checks your answers.",
+  "Answer all questions correctly. You can retry.": "Answer all questions correctly. You can retry.",
+  "Score at least 80% on the choices and answer the written question correctly.": "Score at least 80% on the choices and answer the written question correctly."
 }

@@ -45,3 +45,33 @@
     .lesson-jump { padding: 12px; gap: 10px }
     .jump-icon { width: 36px; height: 36px }
 }
+.quiz-number {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    margin-inline-end: .3em;
+    background: var(--button);
+    color: white;
+    font-size: .85rem;
+    vertical-align: .08em;
+}
+#assessment { margin-block: 24px }
+.quiz-heading { margin-block-end: 12px }
+.quiz-heading h2 { margin: 0 }
+.quiz-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    gap: 20px 24px;
+    margin-block: 20px;
+}
+.quiz-choices label {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 0;
+    padding-block-start: 14px;
+    border-block-start: 1px solid var(--line);
+}

@@ -390,5 +390,11 @@
   "Lesson activities": "أنشطة الدرس",
   "Write and submit code in PyJudge": "اكتب الحل وأرسله في PyJudge",
   "Answer the lesson questions": "أجب عن أسئلة الدرس",
-  "Complete earlier lessons to unlock this exam": "أكمل الدروس السابقة لفتح هذا الاختبار"
+  "Complete earlier lessons to unlock this exam": "أكمل الدروس السابقة لفتح هذا الاختبار",
+  "Theory quiz": "اختبار نظري",
+  "Your browser runs the code and reports the results.": "يشغّل المتصفح الكود ويرسل النتائج.",
+  "Submit a passing solution, then take the theory quiz.": "أرسل حلاً يجتاز جميع الاختبارات ثم انتقل إلى الاختبار النظري.",
+  "The server checks your answers.": "يتحقق الخادم من إجاباتك.",
+  "Answer all questions correctly. You can retry.": "أجب عن جميع الأسئلة بشكل صحيح. يمكنك إعادة المحاولة.",
+  "Score at least 80% on the choices and answer the written question correctly.": "أجب عن 80٪ على الأقل من أسئلة الاختيار وعن السؤال الكتابي بشكل صحيح."
 }

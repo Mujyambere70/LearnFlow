@@ -250,9 +250,12 @@ class PhaseFour(PlatformCase):
                         self.assertIn(f'href="#{target}"', nav)
                         self.assertEqual(page.count(f'id="{target}"'), 1)
                     if "practice" in targets:
-                        self.assertIn("Client-reported practice", nav)
+                        self.assertIn("Practice quiz", nav)
                     if "assessment" in targets:
-                        self.assertIn("Server-checked quiz", nav)
+                        self.assertIn("Theory quiz", nav)
+                    if len(targets) == 2:
+                        self.assertLess(page.index('id="practice"'), page.index('id="assessment"'))
+                        self.assertLess(nav.index('Practice quiz'), nav.index('Theory quiz'))
                 else:
                     self.assertNotIn('class="lesson-links"', page)
 

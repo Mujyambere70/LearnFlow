@@ -390,5 +390,11 @@
   "Lesson activities": "课程活动",
   "Write and submit code in PyJudge": "在 PyJudge 中编写并提交代码",
   "Answer the lesson questions": "回答本课问题",
-  "Complete earlier lessons to unlock this exam": "完成之前的课程后即可解锁考试"
+  "Complete earlier lessons to unlock this exam": "完成之前的课程后即可解锁考试",
+  "Theory quiz": "理论测验",
+  "Your browser runs the code and reports the results.": "浏览器运行代码并提交测试结果。",
+  "Submit a passing solution, then take the theory quiz.": "提交通过全部测试的代码，然后进行理论测验。",
+  "The server checks your answers.": "服务器会检查你的答案。",
+  "Answer all questions correctly. You can retry.": "请答对全部问题。你可以重试。",
+  "Score at least 80% on the choices and answer the written question correctly.": "选择题正确率须达到 80%，并答对书面问题。"
 }

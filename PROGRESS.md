@@ -150,3 +150,7 @@ The shared course and track renderer now includes the LearnFlow book mark, a vec
 ## Lesson activity links
 
 In-page links lead to the embedded practice editor and server quiz. They follow actual lesson content and enrollment, with a separate target for flashcard practice. The 390px and 1280px Chromium checks covered all six interface languages, keyboard focus, retained code and quiz text, and axe WCAG A/AA checks on a coding lesson. The checks found no overflow or axe violations. Run `python -m unittest discover -s tests -p test_phase4.py -v` for the navigation regression tests and `python -m unittest discover -s tests -v` for the full suite.
+
+## Practice quiz and Theory quiz
+
+Lessons with both activities show numbered links in reading order. Practice comes first, followed by a full-width Theory quiz with a responsive question grid. The links keep work in the current page. Scoring rules are unchanged. Chromium checks passed in all six languages at 390px and 1280px, including keyboard navigation, retained answers and automated accessibility checks. A local student completed the coding exercise and theory questions. Run `python -m unittest discover -s tests -v` for regression coverage.

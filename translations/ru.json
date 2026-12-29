@@ -390,5 +390,11 @@
   "Lesson activities": "Задания урока",
   "Write and submit code in PyJudge": "Напишите и отправьте код в PyJudge",
   "Answer the lesson questions": "Ответьте на вопросы урока",
-  "Complete earlier lessons to unlock this exam": "Завершите предыдущие уроки, чтобы открыть экзамен"
+  "Complete earlier lessons to unlock this exam": "Завершите предыдущие уроки, чтобы открыть экзамен",
+  "Theory quiz": "Тест по теории",
+  "Your browser runs the code and reports the results.": "Браузер запускает код и отправляет результаты.",
+  "Submit a passing solution, then take the theory quiz.": "Отправьте решение, прошедшее все проверки, затем пройдите тест по теории.",
+  "The server checks your answers.": "Сервер проверяет ответы.",
+  "Answer all questions correctly. You can retry.": "Ответьте правильно на все вопросы. Можно повторить попытку.",
+  "Score at least 80% on the choices and answer the written question correctly.": "Дайте не менее 80% верных ответов в тесте и правильно ответьте на письменный вопрос."
 }

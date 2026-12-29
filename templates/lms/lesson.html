@@ -16,7 +16,7 @@
 <span class="jump-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 {% if target=='practice' %}<path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>
 {% else %}<rect x="4" y="4" width="16" height="18" rx="3"/><rect x="9" y="2" width="6" height="4" rx="1" fill="var(--hero)"/><path d="m8 14 3 3 5-7"/>{% endif %}</svg></span>
-<span><strong>{% if step %}{{step}}. {% endif %}{{t(title)}}</strong>
+<span><strong>{% if step %}<span class="quiz-number">{{step}}</span> {% endif %}{{t(title)}}</strong>
 <small{% if target=='practice' %} id="practice-progress"{% endif %}>{{t(action)}}</small></span>
 <span class="jump-arrow" aria-hidden="true">↓</span>
 </a>
@@ -32,9 +32,9 @@
 {% set deck = l.lab.startswith('deck:') %}
 {% if p or has_quiz or (deck and enrolled) %}
 <nav class="lesson-links" aria-label="{{t('Lesson activities')}}">
-{% if p %}{{jump('practice','Client-reported practice','Solved' if lab_passed else 'Write and submit code in PyJudge',1 if has_quiz else '')}}{% endif %}
-{% if deck and enrolled %}{{jump('deck-quiz','Server-checked quiz','Practice quiz')}}{% endif %}
-{% if has_quiz %}{{jump('assessment','Server-checked quiz','Complete earlier lessons to unlock this exam' if quiz.locked else 'Answer the lesson questions',2 if p else '')}}{% endif %}
+{% if p %}{{jump('practice','Practice quiz','Solved' if lab_passed else 'Write and submit code in PyJudge',1 if has_quiz else '')}}{% endif %}
+{% if deck and enrolled %}{{jump('deck-quiz','Practice quiz','Flashcards',1 if has_quiz else '')}}{% endif %}
+{% if has_quiz %}{{jump('assessment','Theory quiz','Complete earlier lessons to unlock this exam' if quiz.locked else 'Answer the lesson questions',2 if p or deck else '')}}{% endif %}
 </nav>
 {% endif %}
 <div class="split"><article class="panel">
@@ -53,44 +53,47 @@
 {% if 'attachment' in media %}<a href="/lesson/{{l.id}}/attachment">{{t('Download attachment')}}</a>{% endif %}
 {% if deck %}
 <section id="deck-quiz" class="lesson-target" tabindex="-1" aria-label="{{t('Practice quiz')}}">
-<p>{{t('Flashcards')}}{% if enrolled %} · <a href="#deck-start">{{t('Server-checked quiz')}}</a>{% endif %} {% if deck_passed %}✓ {{t('Solved')}}{% endif %}</p>
+<p>{{t('Flashcards')}}{% if enrolled %} · <a href="#deck-start">{{t('Practice quiz')}}</a>{% endif %} {% if deck_passed %}✓ {{t('Solved')}}{% endif %}</p>
 <div class="deck-preview">{% for front,back in pairs %}<details><summary>{{front}}</summary><p>{{back}}</p></details>{% endfor %}</div>
 {% if enrolled %}<form method="post" id="deck-start" tabindex="-1" action="/study/practice">{{action('deck')}}<input type="hidden" name="lesson" value="{{l.id}}"><input type="hidden" name="deck" value="{{l.lab[5:]}}">{{submit('Practice quiz')}}</form>{% endif %}
 </section>
 {% elif p %}
 <div class="practice-entry">
-<a href="#practice">{{t('Client-reported practice')}} ↓</a>
+<a href="#practice">{{t('Practice quiz')}} ↓</a>
 <span id="lab-status" role="status" data-done="✓ {{t('Solved')}}">{% if lab_passed %}✓ {{t('Solved')}}{% elif enrolled %}{{t('Pass all tests before completing this lesson.')}}{% endif %}</span>
 </div>
 {% elif l.lab %}<p><a href="/code">PyJudge · <span translate="no">{{l.lab}}</span></a></p>{% endif %}
-{% if enrolled %}<section id="assessment" class="lesson-target" tabindex="-1" aria-label="{{t('Server-checked quiz') if has_quiz else t('Complete lesson')}}">
-{% if has_quiz %}<h2>{{t('Server-checked quiz')}}</h2>{% endif %}
+</article>
+<div><h2>{{t('Discussion')}}</h2>{{post()}}
+{% for p in posts if not p.parent %}<section class="panel"><strong translate="no">{{p.name}}</strong><p translate="no">{{p.body}}</p>
+{% for r in posts if r.parent==p.id %}<blockquote translate="no">{{r.name}} · {{r.body}}</blockquote>{% endfor %}
+<details><summary>{{t('Reply')}}</summary>{{post(p.id)}}</details></section>{% endfor %}</div></div>
+{% if p %}<section class="judge lesson-target" id="practice" tabindex="-1" aria-labelledby="practice-title">
+<div class="between"><h2 id="practice-title">{{t('Practice quiz')}}</h2>
+<span><span id="balance">{{balance}}</span> XP</span></div>
+<p>{{t('Your browser runs the code and reports the results.')}}{% if has_quiz %} {{t('Submit a passing solution, then take the theory quiz.')}}{% endif %}</p>
+<div class="row practice-links">
+<a href="/code/{{p.slug}}">PyJudge · <span translate="no">{{p.title}}</span></a>
+{% if has_quiz %}<a href="#assessment">{{t('Theory quiz')}} ↓</a>{% endif %}
+</div>
+{% include 'code/workspace.html' %}
+{% if has_quiz %}<a class="btn quiz-return" href="#assessment">{{t('Theory quiz')}} ↓</a>{% endif %}</section>{% endif %}
+{% if enrolled %}<section id="assessment" class="lesson-target panel" tabindex="-1" aria-label="{{t('Theory quiz') if has_quiz else t('Complete lesson')}}">
+{% if has_quiz %}<div class="between quiz-heading">
+<h2>{{t('Theory quiz')}}</h2>
+{% if p %}<a href="#practice">↑ {{t('Practice quiz')}}</a>{% elif deck %}<a href="#deck-quiz">↑ {{t('Practice quiz')}}</a>{% endif %}
+</div>{% endif %}
 {% if quiz.options %}
-<p lang="en" translate="no">{{quiz.options|length}} multiple-choice questions and one written answer.
-{% if quiz.final %}Pass with at least 80% on the choices and a correct written answer.{% else %}Answer every question correctly to pass. You can retry.{% endif %}</p>
-{% if feedback and feedback.practice %}<p role="alert">{{t('Pass all tests before completing this lesson.')}} <a href="#practice">{{t('Client-reported practice')}}</a></p>
+{% if not quiz.locked %}<p>{{t('The server checks your answers.')}} {{t('Score at least 80% on the choices and answer the written question correctly.' if quiz.final else 'Answer all questions correctly. You can retry.')}}</p>{% endif %}
+{% if feedback and feedback.practice %}<p role="alert">{{t('Pass all tests before completing this lesson.')}} <a href="#practice">{{t('Practice quiz')}}</a></p>
 {% elif feedback and not feedback.locked %}<p role="alert">Multiple choice · {{feedback.score}} / {{quiz.options|length}}. {% if not feedback.written %}Review your written answer. {% endif %}{% if feedback.missed %}Try questions {{feedback.missed|join(', ')}} again.{% endif %}</p>{% endif %}
 {% endif %}
 {% if quiz.locked %}<a href="/course/{{c.id}}#resume">{{t('Complete earlier lessons to unlock this exam')}}</a>
 {% else %}<form method="post" action="#assessment">{{action('finish')}}
 {% if l.question %}<label><span translate="no">{{l.question}}</span><input name="answer" required maxlength="250" value="{{request.form.get('answer','')}}"></label>{% endif %}
 {% for prompt, choices in quiz.options %}{% set field='choice' ~ loop.index %}
-{% if loop.first %}<h3 lang="en">Theory test</h3>{% endif %}
-<label translate="no">{{loop.index}}. {{prompt}}{% if feedback and loop.index in feedback.missed %} <strong>· Try again</strong>{% endif %}
+{% if loop.first %}<div class="quiz-choices">{% endif %}
+<label translate="no">{{loop.index}}. {{prompt}}{% if feedback and loop.index in feedback.missed %} <strong>· {{t('Try again')}}</strong>{% endif %}
 <select name="{{field}}" required><option value="">…</option>
 {% for choice in choices %}<option value="{{choice}}" {% if request.form.get(field)==choice %}selected{% endif %}>{{choice}}</option>{% endfor %}</select></label>
-{% endfor %}{{submit('Complete lesson')}}</form>{% endif %}</section>{% endif %}</article>
-<div><h2>{{t('Discussion')}}</h2>{{post()}}
-{% for p in posts if not p.parent %}<section class="panel"><strong translate="no">{{p.name}}</strong><p translate="no">{{p.body}}</p>
-{% for r in posts if r.parent==p.id %}<blockquote translate="no">{{r.name}} · {{r.body}}</blockquote>{% endfor %}
-<details><summary>{{t('Reply')}}</summary>{{post(p.id)}}</details></section>{% endfor %}</div></div>{% if p %}<section class="judge lesson-target" id="practice" tabindex="-1" aria-labelledby="practice-title">
-<div class="between"><h2 id="practice-title">{{t('Client-reported practice')}}</h2>
-<span><span id="balance">{{balance}}</span> XP</span></div>
-<p>{{t('Python practice cannot certify a course alone. Pass a server-checked quiz or lesson question too.')}}</p>
-<div class="row practice-links">
-<a href="/code/{{p.slug}}">PyJudge · <span translate="no">{{p.title}}</span></a>
-{% if has_quiz %}<a href="#assessment">{{t('Server-checked quiz')}} ↑</a>{% endif %}
-</div>
-{% include 'code/workspace.html' %}
-{% if has_quiz %}<a class="btn quiz-return" href="#assessment">{{t('Server-checked quiz')}} ↑</a>{% endif %}</section>{% endif %}
-{% endblock %}
+{% endfor %}{% if quiz.options %}</div>{% endif %}{{submit('Complete lesson')}}</form>{% endif %}</section>{% endif %}{% endblock %}
