@@ -65,8 +65,13 @@ def main(folder):
             for method, url in traffic
         )
         p.fill("main [name=title]", "Lecture")
+        with p.expect_download() as saved:
+            p.locator("#export-note").click()
+        attachment = saved.value
+        assert attachment.suggested_filename == "LearnFlow-note.txt"
+        assert attachment.path().read_bytes().decode("utf-8") == "Lecture\n\n" + text
         with p.expect_navigation():
-            p.click("main form button")
+            p.get_by_role("button", name="Save", exact=True).click()
         assert p.input_value("#editor") == text
         # Exercise the on-device guard without granting real microphone access.
         p.evaluate("""() => {
