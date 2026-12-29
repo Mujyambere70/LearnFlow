@@ -131,6 +131,12 @@ def main(folder):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.reload()
         page.wait_for_selector("#recovery:visible")
+        signed_in=ctx.new_page()
+        signed_in.goto(base+'/')
+        signed_in.once("dialog",lambda dialog:dialog.dismiss())
+        signed_in.locator('form[action="/logout"] button').click()
+        assert page.evaluate("flowCache.keys().length") == 1
+        signed_in.close()
         page.get_by_text("Save a separate copy", exact=True).click()
         wait_until("flowCache.keys().length===0 && flowCache.read().notes.length===2")
         assert any(n["body"] == "Offline only <b>safe</b>" for n in store.offline_data(uid)["notes"])

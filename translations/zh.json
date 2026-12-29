@@ -465,5 +465,14 @@
   "Saved submission": "已保存的提交",
   "You can edit this copy. Running it uses the current tests.": "可以编辑此副本。运行时将使用当前测试。",
   "Save position on this device": "在此设备保存播放位置",
-  "Resume video": "继续播放"
+  "Resume video": "继续播放",
+  "Saved result": "已保存的成绩",
+  "Missed questions on this attempt": "本次答错的题号",
+  "This quiz changed. Review the new questions. No score was recorded.": "测验已更改。请查看新问题。本次未计分。",
+  "Only the score is available for this attempt.": "本次作答仅可查看分数。",
+  "Result unavailable. Check your saved results.": "此成绩不可用。请查看已保存的成绩。",
+  "Signing out deletes unsynced changes. Cancel to sync them first.": "退出将删除未同步的更改。请取消并先同步。",
+  "Save draft on this device": "将草稿保存在此设备上",
+  "Load draft": "载入草稿",
+  "This note changed. Your edit is below. Save a copy to keep both versions.": "笔记已更改。下方是你的修改。请保存副本以保留两个版本。"
 }

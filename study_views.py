@@ -2,7 +2,7 @@
 
 from flask import g, request, render_template, redirect, url_for, abort
 from db import Invalid
-from study_store import BUILTIN, SCALES
+from study_store import BUILTIN, SCALES, NoteConflict
 
 TABS = {
     "cards": "Flashcards",
@@ -72,7 +72,15 @@ def setup(app, s, require):
             )
         elif tab == "notes":
             if post:
-                nid = s.save_note(uid, data)
+                try:
+                    nid = s.save_note(uid, data)
+                except NoteConflict:
+                    # The form below intentionally has no note ID. Saving it
+                    # creates a separate copy, even after another edit.
+                    ctx.update(s.notebook(uid, data["id"]))
+                    ctx["newer"] = ctx["note"]
+                    ctx["note"] = dict(title=data["title"], body=data["body"])
+                    return render_template("study/notes.html", **ctx), 400
                 if action == "quick":
                     from study_store import summarize
                     from db import key

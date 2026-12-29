@@ -465,5 +465,14 @@
   "Saved submission": "Réponse enregistrée",
   "You can edit this copy. Running it uses the current tests.": "Vous pouvez modifier cette copie. Les tests actuels seront utilisés.",
   "Save position on this device": "Enregistrer la position sur cet appareil",
-  "Resume video": "Reprendre la vidéo"
+  "Resume video": "Reprendre la vidéo",
+  "Saved result": "Résultat enregistré",
+  "Missed questions on this attempt": "Questions manquées lors de cet essai",
+  "This quiz changed. Review the new questions. No score was recorded.": "Le quiz a changé. Vérifiez les nouvelles questions. Aucun score enregistré.",
+  "Only the score is available for this attempt.": "Seul le score de cet essai est disponible.",
+  "Result unavailable. Check your saved results.": "Résultat indisponible. Vérifiez vos résultats enregistrés.",
+  "Signing out deletes unsynced changes. Cancel to sync them first.": "La déconnexion efface les modifications non synchronisées. Annulez pour les synchroniser.",
+  "Save draft on this device": "Enregistrer le brouillon sur cet appareil",
+  "Load draft": "Charger le brouillon",
+  "This note changed. Your edit is below. Save a copy to keep both versions.": "Cette note a changé. Votre texte est ci-dessous. Enregistrez une copie pour garder les deux versions."
 }

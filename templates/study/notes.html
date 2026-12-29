@@ -3,6 +3,11 @@
 <div class="columns"><aside class="panel"><h2>{{t('Notebook')}}</h2><a href="/study/notes">{{t('New note')}}</a>
 {% for n in notes %}<a translate="no" class="deck" href="?note={{n.id}}" {% if note.id==n.id %}aria-current="page"{% endif %}>{{n.title}}</a>{% endfor %}</aside>
 <section class="panel"><h2>{{t('Lecture notes')}}</h2>
+{% if newer %}
+<div role="alert" tabindex="-1" autofocus>{{t('This note changed. Your edit is below. Save a copy to keep both versions.')}}</div>
+<details><summary>{{t('Review')}} · <span translate="no">{{newer.title}}</span></summary>
+<p class="speech-text" translate="no" dir="auto">{{newer.body}}</p></details>
+{% endif %}
 <p>{{t('Photos and audio stay on this device. Only saved text is sent.')}}</p>
 <div class="row">{{voice()}}<button id="dictate" class="outline" type="button" data-start="{{t('Dictate')}}" data-stop="{{t('Stop')}}">{{t('Dictate')}}</button>
 <button type="button" class="quiet" id="install-voice" hidden data-ready="{{t('Language ready. Select Dictate.')}}">{{t('Install local dictation')}}</button></div>
@@ -12,5 +17,5 @@
 <p role="status" id="ocr-status" data-busy="{{t('Reading…')}}" data-error="{{t('Cannot read this image')}}" data-local="{{t('On-device dictation unavailable')}}" data-ok="{{t('Text added')}}"></p>
 <form method="post">{{token()}}<input type="hidden" name="id" value="{{note.id}}"><input type="hidden" name="revision" value="{{note.revision}}">
 {{input('title','Title',note.title,extra='translate="no"')}}<label>{{t('Notes')}}<textarea required name="body" id="editor" dir="auto" translate="no" maxlength="30000" rows="12">{{note.body}}</textarea></label>
-<div class="row">{{submit()}}<button name="action" value="quick">{{t('Summary → cards → quiz')}}</button><button name="action" value="write" class="outline">{{t('Save and open in Writing')}}</button></div></form></section></div>
+<div class="row">{% if newer %}{{submit('Save a separate copy')}}{% else %}{{submit()}}<button name="action" value="quick">{{t('Summary → cards → quiz')}}</button><button name="action" value="write" class="outline">{{t('Save and open in Writing')}}</button>{% endif %}</div></form></section></div>
 {% endblock %}

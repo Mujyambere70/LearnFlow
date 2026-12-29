@@ -15,10 +15,13 @@ def unpack(row):
         result = json.loads(row.pop("detail"))
         row.update(score=result["score"], total=len(result["correct"]), passed=all(result["correct"]))
     else:
-        match = re.fullmatch(r"\S+ (\d+)/(\d+) written=([01]) pass=([01])", row.pop("detail"))
+        match = re.fullmatch(
+            r"\S+ (\d+)/(\d+) written=([01])(?: missed=(?P<missed>[0-9,]+))? pass=([01])",
+            row.pop("detail"))
         if not match:
             return None
-        score, total, written, passed = map(int, match.groups())
+        score, total, written, passed = map(int, match.group(1, 2, 3, 5))
+        row["missed"] = (match["missed"] or "").replace(",", ", ")
         row.update(score=score, total=total, written=written, passed=passed)
     return row
 
@@ -39,25 +42,25 @@ class QuizResultsMixin:
         return dict(rows=list(filter(None, map(unpack, rows[:limit]))), more=len(rows)>limit,
                     page=page, tab="theory")
 
-    def personal_results(self, uid, tab, page):
+    def personal_results(self, uid, tab, page, limit=20):
         if tab == "theory":
-            return self.theory_history(uid, page)
+            return self.theory_history(uid, page, limit)
         with self.tx() as t:
             if tab == "courses":
                 rows = t.all("""SELECT c.id,c.title FROM courses c JOIN enrollments e ON c.id=e.cid
                     WHERE e.uid=? AND c.state='published'
-                    ORDER BY e.started DESC,c.id LIMIT 21 OFFSET ?""", (uid, page * 20))
+                    ORDER BY e.started DESC,c.id LIMIT ? OFFSET ?""", (uid, limit+1, page*limit))
             elif tab == "code":
                 rows = t.all("""SELECT id,problem,passed score,total,elapsed,created FROM code_submissions
-                    WHERE uid=? ORDER BY created DESC,id DESC LIMIT 21 OFFSET ?""", (uid, page * 20))
+                    WHERE uid=? ORDER BY created DESC,id DESC LIMIT ? OFFSET ?""", (uid, limit+1, page*limit))
             elif tab == "study":
                 rows = t.all("""SELECT id,mode,result,finished created FROM attempts
                     WHERE uid=? AND finished IS NOT NULL
-                    ORDER BY finished DESC,id DESC LIMIT 21 OFFSET ?""", (uid, page * 20))
+                    ORDER BY finished DESC,id DESC LIMIT ? OFFSET ?""", (uid, limit+1, page*limit))
             else:
                 raise Missing()
         problems = self.problems() if tab == "code" else {}
-        for row in rows[:20]:
+        for row in rows[:limit]:
             if tab == "courses":
                 continue
             row["date"] = datetime.fromtimestamp(row["created"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -74,7 +77,7 @@ class QuizResultsMixin:
                         row["mode"].split(":")[0], "Trivia")
                     row.update(label=label, score=data["score"], total=len(data["correct"]),
                                expired=data.get("expired", False))
-        return dict(tab=tab, rows=rows[:20], more=len(rows)>20, page=page)
+        return dict(tab=tab, rows=rows[:limit], more=len(rows)>limit, page=page)
 
     def quiz_results(self, user, cid, lid="", page=0, receipt="", learner=""):
         uid = user["id"]
@@ -115,7 +118,8 @@ class QuizResultsMixin:
                     FROM units l JOIN attempts d ON d.uid=l.uid AND d.mode=l.lab||':'||l.id
                     WHERE ?='' AND l.lab LIKE 'deck:%' AND d.finished IS NOT NULL
                 )
-                SELECT r.*,u.name FROM results r JOIN users u ON u.id=r.uid
+                SELECT r.*,u.name,lesson.lab FROM results r JOIN users u ON u.id=r.uid
+                JOIN lessons lesson ON lesson.id=r.lid
                 ORDER BY r.created DESC,r.id DESC,r.lid LIMIT 21 OFFSET ?
             """, (cid, int(owner), uid, lid, lid, learner,
                   "%" + learner.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%",

@@ -17,17 +17,21 @@
 <button class="quiet">{{t('Mark as read')}}</button></form>{% endif %}
 </div></article>{% else %}<p>{{t('No alerts yet.')}}</p>{% endfor %}
 <div class="row">
-{% if page %}<a href="?page={{page-1}}&amp;unread={{unread_only|int}}#inbox">{{t('Previous')}}</a>{% endif %}
-{% if more %}<a href="?page={{page+1}}&amp;unread={{unread_only|int}}#inbox">{{t('Next')}}</a>{% endif %}
+{% if page %}<a href="?page={{page-1}}&amp;unread={{unread_only|int}}&amp;history={{history}}#inbox">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?page={{page+1}}&amp;unread={{unread_only|int}}&amp;history={{history}}#inbox">{{t('Next')}}</a>{% endif %}
 </div>
-{% if deliveries %}<h2>{{t('Reminder history')}}</h2>
+{% if deliveries or history %}<h2 id="history">{{t('Reminder history')}}</h2>
 <p>{{t('Provider acceptance does not confirm receipt.')}}</p>
 {% for item in deliveries %}<article class="milestone">
 <strong>{{t({'email':'Email','telegram':'Telegram','push':'Web Push'}.get(item.channel,item.channel))}}</strong>
 · {{t({'sent':'Accepted by provider','sending':'Sending','pending':'Queued','dead':'Delivery stopped'}[item.state])}}
 <p>{{item.created|utc}} · {{t('Attempts')}} {{item.attempts}}</p>
 {% if item.state=='pending' and item.attempts %}<small>{{t('Next retry from')}} {{item.available|utc}}</small>{% endif %}
-</article>{% endfor %}{% endif %}
+</article>{% else %}<p>{{t('No records')}}</p>{% endfor %}
+<div class="row">
+{% if history %}<a href="?page={{page}}&amp;unread={{unread_only|int}}&amp;history={{history-1}}#history">{{t('Previous')}}</a>{% endif %}
+{% if more_history %}<a href="?page={{page}}&amp;unread={{unread_only|int}}&amp;history={{history+1}}#history">{{t('Next')}}</a>{% endif %}
+</div>{% endif %}
 </section>
 <div>{% if telegram_ready %}
 <form class="panel" method="post">{{action('chat_code')}}

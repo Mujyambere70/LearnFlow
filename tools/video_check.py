@@ -57,6 +57,9 @@ def check(folder):
                 "name":"notes.txt", "mimeType":"text/plain", "buffer":b"Imported words"
             })
             expect(form.locator("[name=transcript]")).to_have_value("Imported words")
+            with owner.expect_download() as download:
+                form.locator("[data-export]").click()
+            assert download.value.path().read_text() == "Imported words"
             form.locator("[name=video]").set_input_files([])
             form.locator("[data-auto]").check()
             print("Manual caption import without automatic decoding passed")
@@ -94,6 +97,9 @@ def check(folder):
                 "buffer":b"1\n00:00:00,000 --> 00:00:02,000\nCaption one\n"
             })
             expect(field).to_have_value("0 2 Caption one")
+            with owner.expect_download() as download:
+                form.locator("[data-export]").click()
+            assert download.value.path().read_text() == "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nCaption one\n"
             form.locator("[data-undo]").click()
             assert field.input_value() == text
             field.fill(text.replace("studies sessions", "study sessions"))
@@ -161,6 +167,21 @@ def check(folder):
                 "\n".join(f"{i} {i+1} sample" for i in range(0, 2700, 60)), timeout=30000)
             assert owner.evaluate("sections") == [[3840000,i,i+60] for i in range(0,2700,60)]
             print("Simulated 45-minute handoff passed with 45 bounded transfers")
+            owner.evaluate("""() => {
+                window.Worker = class {
+                    postMessage({offset,end}) {
+                        this.onmessage({data: offset ? {error:true} : {
+                            offset,end,chunks:[{timestamp:[0,1],text:'partial'}]
+                        }});
+                    }
+                    terminate() {}
+                };
+            }""")
+            field.fill("Previous transcript")
+            form.locator("[data-retry]").click()
+            expect(status).to_contain_text("manually or retry")
+            expect(field).to_have_value("Previous transcript")
+            print("Failed second segment preserved the previous transcript")
             browser.close()
     finally:
         server.shutdown()

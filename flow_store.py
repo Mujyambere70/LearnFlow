@@ -215,6 +215,12 @@ class FlowMixin:
                 "INSERT INTO sync_receipts VALUES(?,?,?) ON CONFLICT DO NOTHING",
                 (uid, op, now()),
             ).rowcount:
+                # Reconstruct the conflict response if the original reply
+                # was lost. Only the owner can see the resulting note.
+                if data.get("kind") == "note" and data.get("id") and t.one(
+                    "SELECT 1 FROM notes WHERE id=? AND uid=?", (op, uid)
+                ):
+                    return dict(saved=True, conflict=True, copy_id=op)
                 return dict(saved=True)
             if data.get("kind") == "note":
                 title, body = field(data, "title"), field(data, "body", 30000)
@@ -243,11 +249,13 @@ class FlowMixin:
                         return dict(saved=True)
                     # Preserve both versions when another device changed the note.
                     title = title[:107] + " (offline)"
-                copy_id = key()
-                t.run(
-                    "INSERT INTO notes(id,uid,title,body,updated) VALUES(?,?,?,?,?)",
+                # op is already scoped to this user by the sync endpoint.
+                copy_id = op if nid else key()
+                if not t.run(
+                    "INSERT INTO notes(id,uid,title,body,updated) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
                     (copy_id, uid, title, body, now()),
-                )
+                ).rowcount:
+                    raise Invalid()
                 return dict(saved=True, conflict=bool(nid), copy_id=copy_id)
             if data.get("kind") != "card":
                 raise Invalid()
@@ -266,12 +274,15 @@ class FlowMixin:
             )
             if old and (old["due"] > now() or str(old["due"]) != data.get("due")):
                 return dict(saved=True, stale=True)
-            t.run(
+            if not t.run(
                 """INSERT INTO study_reviews VALUES(?,?,?,?,?,?) ON CONFLICT(uid,card)
                 DO UPDATE SET due=excluded.due,repetitions=excluded.repetitions,
                 days=excluded.days,ease=excluded.ease WHERE study_reviews.due<=?""",
                 (uid, card, *schedule(old, data.get("grade")), now()),
-            )
+            ).rowcount:
+                # Another client may have finished the first review while
+                # this transaction was waiting to insert the same card.
+                return dict(saved=True, stale=True)
             t.run(
                 "INSERT INTO recall_events VALUES(?,?,?,?)",
                 (key(), uid, now(), int(data["grade"])),

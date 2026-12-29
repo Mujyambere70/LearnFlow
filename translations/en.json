@@ -465,5 +465,14 @@
   "Saved submission": "Saved submission",
   "You can edit this copy. Running it uses the current tests.": "You can edit this copy. Running it uses the current tests.",
   "Save position on this device": "Save position on this device",
-  "Resume video": "Resume video"
+  "Resume video": "Resume video",
+  "Saved result": "Saved result",
+  "Missed questions on this attempt": "Missed questions on this attempt",
+  "This quiz changed. Review the new questions. No score was recorded.": "This quiz changed. Review the new questions. No score was recorded.",
+  "Only the score is available for this attempt.": "Only the score is available for this attempt.",
+  "Result unavailable. Check your saved results.": "Result unavailable. Check your saved results.",
+  "Signing out deletes unsynced changes. Cancel to sync them first.": "Signing out deletes unsynced changes. Cancel to sync them first.",
+  "Save draft on this device": "Save draft on this device",
+  "Load draft": "Load draft",
+  "This note changed. Your edit is below. Save a copy to keep both versions.": "This note changed. Your edit is below. Save a copy to keep both versions."
 }

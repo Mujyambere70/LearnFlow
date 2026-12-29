@@ -345,6 +345,21 @@ class Ecosystem(PlatformCase):
             self.assertFalse(self.s.current(state["sid"])["unread"])
         self.assertEqual(self.post("/notifications", action="read_one", message_id="private").status_code,404)
 
+    def test_delivery_pages_respect_account_and_role(self):
+        with self.s.tx(True) as t:
+            for i in range(13):
+                uid = self.teacher if i == 12 else self.uid
+                event = "owner:123" if i == 11 else "cards:"+str(i)
+                t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                    VALUES(?,?,'email',?,'PRIVATE','sent',1,0,?)""", (str(i), uid, event, i))
+        first = self.s.alerts(self.uid)
+        self.assertTrue(first["more_history"])
+        self.assertEqual([r["created"] for r in first["deliveries"]], list(range(10,0,-1)))
+        last = self.c.get("/notifications?unread=1&history=1").text
+        self.assertIn("unread=1&amp;history=0#history", last)
+        self.assertEqual(last.count("Accepted by provider"), 1)
+        self.assertNotIn("PRIVATE",last)
+
     def test_delivery_status_has_no_destination_or_provider_error(self):
         stamp = self.queue("email")
         self.s.deliver_one("https://example.org", stamp, Mock(side_effect=RuntimeError("SECRET_ERROR")))

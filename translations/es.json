@@ -465,5 +465,14 @@
   "Saved submission": "Entrega guardada",
   "You can edit this copy. Running it uses the current tests.": "Puedes editar esta copia. Se usarán las pruebas actuales.",
   "Save position on this device": "Guardar posición en este dispositivo",
-  "Resume video": "Continuar el vídeo"
+  "Resume video": "Continuar el vídeo",
+  "Saved result": "Resultado guardado",
+  "Missed questions on this attempt": "Preguntas falladas en este intento",
+  "This quiz changed. Review the new questions. No score was recorded.": "El cuestionario cambió. Revisa las nuevas preguntas. No se registró ninguna nota.",
+  "Only the score is available for this attempt.": "Solo se conserva la puntuación de este intento.",
+  "Result unavailable. Check your saved results.": "Resultado no disponible. Consulta tus resultados guardados.",
+  "Signing out deletes unsynced changes. Cancel to sync them first.": "Al salir se borrarán los cambios sin sincronizar. Cancela para sincronizarlos primero.",
+  "Save draft on this device": "Guardar borrador en este dispositivo",
+  "Load draft": "Cargar borrador",
+  "This note changed. Your edit is below. Save a copy to keep both versions.": "La nota cambió. Tu texto está abajo. Guarda una copia para conservar ambas versiones."
 }

@@ -26,7 +26,7 @@ document.addEventListener('keydown', event => {
 // Result pages can finish laying out after native fragment navigation.
 (() => {
     const result = document.querySelector('#quiz-result, .quiz-feedback, #study-result');
-    if (result && (!location.hash || ['#assessment','#quiz-result','#study-result'].includes(location.hash))) {
+    if (result && (!location.hash || ['#assessment','#quiz-feedback','#quiz-result','#study-result'].includes(location.hash))) {
         result.tabIndex = -1;
         result.focus({preventScroll:true});
         result.scrollIntoView({block:'center'});

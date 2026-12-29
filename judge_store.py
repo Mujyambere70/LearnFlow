@@ -134,7 +134,7 @@ class JudgeMixin:
             if all(passed):
                 self.finish_practice(t, uid, "code:" + p["slug"])
             return dict(
-                xp=xp, passed=sum(passed), balance=self.code_wallet(t, uid)["balance"]
+                id=ticket[4], xp=xp, passed=sum(passed), balance=self.code_wallet(t, uid)["balance"]
             )
 
     @staticmethod

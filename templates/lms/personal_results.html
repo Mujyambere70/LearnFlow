@@ -19,7 +19,10 @@
 {% if tab=='code' %}<p>{{t('Your browser runs the code and reports the results.')}}</p>{% endif %}
 {% if recent %}
 <h2>{{t('Recent results')}}</h2>
-<div class="cards">{% for result in recent %}{{theory_card(result)}}{% endfor %}</div>
+<div class="cards">{% for result in recent %}
+{% if result.source %}<section class="panel">{{practice(result,result.source)}}</section>
+{% else %}{{theory_card(result)}}{% endif %}
+{% endfor %}</div>
 <h2>{{t('All courses')}}</h2>
 {% endif %}
 <div class="cards">
@@ -30,12 +33,7 @@
 <h2 translate="no">{{r.title}}</h2>
 <a href="/course/{{r.id}}/results">{{t('Quiz results')}}</a>
 {% else %}
-<small dir="ltr">{{r.date}}</small>
-<h2>{{r.title if tab=='code' else t(r.label)}}</h2>
-{% if r.wpm is defined %}<p>{{t('Words per minute')}} · {{r.wpm}}<br>{{t('Accuracy')}} · {{r.accuracy}}%</p>
-{% else %}<p>{{t('Time is up' if r.expired else 'Score')}} · <strong dir="ltr">{{r.score}} / {{r.total}}</strong>{% if tab=='code' %} · {{r.elapsed}} ms{% endif %}</p>{% endif %}
-{% if tab=='study' %}<a href="/study/practice?attempt={{r.id}}#study-result">{{t('Results')}}</a>
-{% elif r.available %}<a href="/code/{{r.problem}}?submission={{r.id|urlencode}}#ide">{{t('Open this submission')}}</a>{% endif %}
+{{practice(r,tab)}}
 {% endif %}
 </section>{% endif %}
 {% else %}<p>{{t('No records')}}</p>{% endfor %}
@@ -45,3 +43,13 @@
 {% if more %}<a href="?tab={{tab}}&amp;page={{page+1}}">{{t('Next')}}</a>{% endif %}
 </div>
 {% endblock %}
+{% macro practice(r,tab) %}
+<small dir="ltr">{{r.date}}</small>
+<h2>{{r.title if tab=='code' else t(r.label)}}</h2>
+{% if r.source=='code' %}<small>PyJudge · {{t('Client-reported practice')}}</small>
+{% elif r.source=='study' %}<small>StudyMate</small>{% endif %}
+{% if r.wpm is defined %}<p>{{t('Words per minute')}} · {{r.wpm}}<br>{{t('Accuracy')}} · {{r.accuracy}}%</p>
+{% else %}<p>{{t('Time is up' if r.expired else 'Score')}} · <strong dir="ltr">{{r.score}} / {{r.total}}</strong>{% if tab=='code' %} · {{r.elapsed}} ms{% endif %}</p>{% endif %}
+{% if tab=='study' %}<a href="/study/practice?attempt={{r.id}}#study-result">{{t('Results')}}</a>
+{% elif r.available %}<a href="/code/{{r.problem}}?submission={{r.id|urlencode}}#ide">{{t('Open this submission')}}</a>{% endif %}
+{% endmacro %}

@@ -364,7 +364,7 @@ For a longer caption check, install FFmpeg with libx264, the local speech assets
 
 ## Results, offline recovery and video checks
 
-Students can open **Results** for the three latest theory attempts, then **Theory quiz** for paginated lesson and exam receipts. Only current enrollments in published courses appear. The links open the saved score or return directly to the assessment.
+Students can open **Results** in the main navigation for the latest PyJudge and StudyMate scores and the three latest theory attempts, then **Theory quiz** for paginated lesson and exam receipts. Only current enrollments in published courses appear. The links open the saved score or return directly to the assessment.
 
 When an offline change is rejected because the original no longer exists or its format has changed, open the offline workspace. Review the saved text, use **Save a separate copy** for a note, or select **Sync** to retry. Removing a pending item requires confirmation. A conflicting note edit creates a separate copy. Sign-out still clears private local data, including pending work.
 
@@ -377,5 +377,14 @@ The GitHub and Fly builds render independently. Each build decodes the 55 bundle
 - From **Results > PyJudge**, select **Open this submission** to edit a particular saved answer. It uses today's tests. Opening the page never executes Python or changes XP. Tab indents a selection, Shift+Tab removes one level and Escape then Tab leaves the editor.
 - On lesson videos, **Save position on this device** stores one playback point for the lesson and account. Use **Resume video** or **Remove**. Replacing an uploaded video invalidates the position. Clearing local data or signing out removes it. This is independent of lesson completion.
 - Ask LearnFlow searches transcripts from accessible published courses locally. Transcript text is excluded from external provider context. A question about code, theory or StudyMate results can open the corresponding Results tab.
-- **Reminders** shows unread items, pages of 20 messages, and the last ten external delivery states. The retry timestamp is the earliest eligible time. The scheduled worker may run later. A service accepting a message does not establish that anyone received or opened it.
+- **Reminders** shows unread items, pages of 20 messages, and external delivery history in pages of ten. The retry timestamp is the earliest eligible time. The scheduled worker may run later. A service accepting a message does not establish that anyone received or opened it.
 - For an optional long browser check, use `bash tools/check_narration.sh` after installing local speech assets and Playwright Chromium. FFmpeg combines existing lesson audio into a 44:59 test video and repeats it as needed. This checks processing and playback, not the accuracy of every word. The fixture is temporary and never uploaded to production.
+
+
+## Reviewing and recovering work
+
+- **Theory quiz** shows missed question numbers for new attempts. A failed quiz links to its saved score. Reopen the current lesson to retry. If the questions or grading key changed after the form opened, review the new version before submitting again.
+- **PyJudge** links to the exact saved submission. **Save draft on this device** and **Load draft** share one local copy per account and problem with the offline workspace. Loading is manual in the online editor. Drafts do not award XP. Use a private browser profile. Signing out clears all local drafts, bookmarks and pending changes. Cancel the warning and open **Offline workspace** to sync pending changes first.
+- **Builder** can download edited captions before you save the lesson. Timed lines export as WebVTT. Plain text exports as TXT. If a transcription fails or you cancel it, the editor keeps the text present when transcription started.
+
+When two tabs edit one StudyMate note, the older tab keeps your unsaved text in the editor. Open **Review** to compare the newer note and use **Save a separate copy** to keep your version. If the network drops during offline conflict recovery, repeating the same operation returns the existing copy while it is still available.

@@ -465,5 +465,14 @@
   "Saved submission": "Сохранённое решение",
   "You can edit this copy. Running it uses the current tests.": "Копию можно изменить. При запуске используются текущие тесты.",
   "Save position on this device": "Сохранить позицию на устройстве",
-  "Resume video": "Продолжить просмотр"
+  "Resume video": "Продолжить просмотр",
+  "Saved result": "Сохранённый результат",
+  "Missed questions on this attempt": "Номера вопросов с ошибками в этой попытке",
+  "This quiz changed. Review the new questions. No score was recorded.": "Тест изменился. Проверьте новые вопросы. Результат не записан.",
+  "Only the score is available for this attempt.": "Для этой попытки доступен только результат.",
+  "Result unavailable. Check your saved results.": "Результат недоступен. Проверьте сохранённые результаты.",
+  "Signing out deletes unsynced changes. Cancel to sync them first.": "При выходе несохранённые изменения на устройстве будут удалены. Нажмите Отмена, чтобы сначала выполнить синхронизацию.",
+  "Save draft on this device": "Сохранить черновик на устройстве",
+  "Load draft": "Загрузить черновик",
+  "This note changed. Your edit is below. Save a copy to keep both versions.": "Заметка изменилась. Ваш текст остался в поле ниже. Сохраните копию, чтобы оставить обе версии."
 }

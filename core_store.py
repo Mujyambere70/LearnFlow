@@ -1,5 +1,6 @@
 import re
 import hashlib
+import hmac
 import base64
 import pyotp
 from cryptography.fernet import Fernet
@@ -39,6 +40,7 @@ def password_credentials(data):
 
 class CoreMixin:
     def protect(self, secret):
+        self.quiz_key = hmac.digest(secret.encode(), b"quiz-version-v1", "sha256")
         self.fernet = Fernet(
             base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest())
         )

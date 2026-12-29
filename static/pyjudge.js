@@ -20,16 +20,64 @@
                 const changed = e.shiftKey ? block.replace(/^(?: {1,4}|\t)/gm,'') :
                     block.replace(/^(?=[\s\S])/gm,'    ');
                 editor.setRangeText(changed,left,end,'select');
-                lines();
+                editor.dispatchEvent(new Event('input'));
             } else if (!e.shiftKey) {
                 e.preventDefault();
                 editor.setRangeText('    ',start,end,'end');
-                lines();
+                editor.dispatchEvent(new Event('input'));
             }
         }
         escapeTab = e.key === 'Escape';
     };
     lines();
+    // Opening a saved submission must always show the original code. Restoring
+    // a device draft is explicit, even when offline practice saved a newer one.
+    const drafts = $('draft-tools');
+    if (window.flowCache) {
+        const cache = window.flowCache;
+        const notice = drafts.querySelector('[role=status]');
+        let baseline = editor.value;
+        function refreshDraft() {
+            const draft = cache.draft(ui.slug);
+            $('draft-load').hidden = draft === null || draft === editor.value;
+            $('draft-remove').hidden = draft === null;
+        }
+        function changeDraft(source) {
+            try {
+                cache.saveDraft(ui.slug,source);
+                if (source !== null) baseline = source;
+                refreshDraft();
+                notice.textContent = source === null ? '' : ui.saved;
+            } catch { notice.textContent = drafts.dataset.error; }
+        }
+        $('draft-save').onclick = () => {
+            const prior = cache.draft(ui.slug);
+            if (prior !== null && prior !== editor.value && prior !== baseline &&
+                !confirm(drafts.dataset.discard)) return;
+            changeDraft(editor.value);
+        };
+        $('draft-load').onclick = () => {
+            const source = cache.draft(ui.slug);
+            if (editor.readOnly || source === null || source.length > editor.maxLength) return;
+            if (editor.value !== baseline && !confirm(drafts.dataset.discard)) return;
+            editor.value = baseline = source;
+            lines();
+            refreshDraft();
+            $('practice-result').hidden = true;
+            $('console').textContent = ui.ready;
+            $('feedback').textContent = '';
+            notice.textContent = '';
+            editor.focus();
+        };
+        $('draft-remove').onclick = () => {
+            if (confirm(drafts.dataset.discard)) changeDraft(null);
+        };
+        editor.addEventListener('input', () => {notice.textContent='';refreshDraft();});
+        window.addEventListener('storage', () => {notice.textContent='';refreshDraft();});
+        window.addEventListener('pageshow',refreshDraft);
+        refreshDraft();
+        drafts.hidden = false;
+    }
     async function post(action,body) {
         const headers = {'X-CSRF-Token':ui.token};
         if (typeof body==='string') headers['Content-Type']='application/json';
@@ -50,6 +98,8 @@
             summary.focus({preventScroll:true});
             summary.scrollIntoView({block:'center',behavior:'instant'});
         };
+        const receipt = $('saved-code');
+        if (receipt) receipt.hidden = true;
         summary.hidden = false;
         summary.dataset.state = 'busy';
         score.textContent = ui.busy;
@@ -99,6 +149,8 @@
                 saving = true;
                 const result = await post('submit',JSON.stringify({problem,source,ticket:report.ticket,ms:data.ms,passed}));
                 saving = false;
+                receipt.href = '/code/'+encodeURIComponent(problem)+'?submission='+encodeURIComponent(result.id)+'#ide';
+                receipt.hidden = false;
                 score.textContent += ' · ' + ui.saved + ' · +' + result.xp + ' XP';
                 $('balance').textContent = result.balance;
                 const status = $('lab-status');

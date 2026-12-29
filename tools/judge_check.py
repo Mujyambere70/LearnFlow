@@ -54,7 +54,15 @@ def main(folder):
         p.keyboard.press("Escape")
         p.keyboard.press("Tab")
         assert not p.locator("#source").evaluate("node=>document.activeElement===node")
+        p.click("#draft-save")
         p.reload()
+        assert p.input_value("#source") != original
+        p.click("#draft-load")
+        assert p.input_value("#source") == original
+        p.once("dialog", lambda dialog: dialog.accept())
+        p.click("#draft-remove")
+        p.reload()
+        assert p.locator("#draft-load").is_hidden()
 
         def run(body, button="run"):
             p.fill("#source", "def solve(text):\n    " + body)
@@ -75,6 +83,7 @@ def main(folder):
         p.wait_for_selector("#run:enabled", timeout=60000)
         assert "4 / 4" in p.inner_text("#practice-result")
         assert "Saved" in p.inner_text("#practice-result")
+        assert "/code/howler?submission=" in p.get_attribute("#saved-code", "href")
         assert p.locator("#practice-result").evaluate("""el => {
             const rect=el.getBoundingClientRect();
             return rect.top >= 0 && rect.bottom <= innerHeight && document.activeElement===el;

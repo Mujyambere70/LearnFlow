@@ -33,6 +33,7 @@
 <button type="button" data-stop hidden>{{t('Cancel')}}</button></div>
 <p role="status" aria-live="polite"></p>
 <label>{{t('Import captions')}} (.vtt, .srt, .txt)<input type="file" data-import accept=".srt,.vtt,.txt"></label>
+<button type="button" class="quiet" data-export>{{t('Download captions')}} (.vtt / .txt)</button>
 <button type="button" class="quiet" data-undo hidden>{{t('Undo transcript replacement')}}</button>
 <label>{{t('Transcript')}}<textarea dir="auto" name="transcript" rows="6" maxlength="60000">{{l.transcript or ''}}</textarea></label>
 <small>{{t('Plain text or one line per caption with start and end in seconds.')}} <code>0 4 Hello</code></small>

@@ -27,7 +27,13 @@
 <div class="row">
 {% if owner %}<a href="/lesson/{{result.lid}}">{{t('Preview')}}</a>
 <a href="/builder/{{c.id}}#lesson-{{result.lid}}">{{t('Edit lesson')}}</a>
-{% else %}<a href="/lesson/{{result.lid}}">{{t('Resume lesson')}}</a>{% endif %}
+{% elif result.kind=='code' %}
+<a href="/code/{{result.lab[5:]}}?submission={{result.id|urlencode}}#ide">{{t('Open this submission')}}</a>
+{% elif result.kind=='deck' %}
+<a href="/study/practice?attempt={{result.id}}#study-result">{{t('Results')}} · StudyMate</a>
+{% else %}
+<a href="/course/{{c.id}}?result={{result.id}}#quiz-result">{{t('Saved result')}}</a>
+<a href="/lesson/{{result.lid}}#assessment">{{t('Review' if result.passed else 'Try again')}}</a>{% endif %}
 </div></section>
 {% else %}<p>{{t('No records')}}</p>{% endfor %}
 </div>

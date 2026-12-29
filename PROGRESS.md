@@ -206,3 +206,17 @@ Run 52487538674 (#28) is a historical failure. Confirmed successful run 52489875
 - Added unread indicators, paginated inbox, mark-one controls, delivery and retry status. Hide Owner summary messages after demotion. External provider checks use mocks and do not establish real delivery.
 - Local `python -m unittest discover -s tests -v` passed 232 tests in 203.864 seconds. A separate media test initially passed the Owner ID instead of the user row. Corrected the fixture and passed `python -m unittest discover -s tests -p test_lesson_media.py -k replacement -v`. Rechecked `python -m unittest discover -s tests -p test_phase6.py -k assistant -v` after search edits. Restored the existing tool directory to PYTHONPATH after an initial missing-module error. Both `python -m pyflakes *.py tests/*.py tools/*.py` and `python -m bandit -q *.py` exited 0 with existing Bandit suppression warnings.
 - Passed `python tools/judge_check.py`, `python tools/learning_check.py`, `python tools/video_check.py` and `python tools/offline_check.py ../.qa/node_modules/axe-core/axe.min.js`. Focused axe checks covered 48 views with 18 permission denials. The optional `bash tools/check_narration.sh` test is separate from CI and was running at commit time. Real low-memory phones, human accessibility, language review and external receipt still require independent verification.
+
+## Results and interrupted work
+
+I reproduced a focus error with a 390 px Chromium window. After a wrong answer the browser moved to the assessment instead of the feedback. The form now targets the feedback directly. The browser test checks failure, the saved receipt, a successful retry, and the Results page. The first navigation assertion in the unit tests used /study, which redirects. The corrected test checks /study/cards.
+
+New receipts keep the missed choice numbers and preserve the earlier analytics format. The numbers refer to the original attempt. Older receipts contain only totals. A changed quiz form returns 409 without creating a grade. Legacy clients that omit the version continue to use the current questions.
+
+The editor now opens the exact practice submission after a save and offers manual device drafts. Pending offline changes trigger a warning on explicit sign-out. The offline workspace renders its local copy before sync completes. Reminder delivery history now has separate pages with the same account and role restrictions as before.
+
+Builder keeps a replacement transcript separate until every segment succeeds. The local export works without publishing. A full recording still needs to fit in browser memory. Physical phone testing, human caption and translation review, and delivery to real external recipients remain separate checks. The release workflow checks both databases, the production image and the live revision.
+
+## StudyMate conflict recovery
+
+I saved a newer note while the original was still open on a 390 px Chromium page. After submitting the old form, the editor kept the local text and Save a separate copy created a second note. I also tested a revision above 9,999, a repeated offline conflict request and a first flashcard review arriving twice. The recall log now changes only if the review actually changes the schedule.

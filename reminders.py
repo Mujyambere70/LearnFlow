@@ -169,7 +169,7 @@ class Reminders:
                          (uid, message_id, uid)).rowcount:
                 raise Missing()
 
-    def alerts(self, uid, page=0, unread=False):
+    def alerts(self, uid, page=0, unread=False, history=0):
         with self.tx() as t:
             # A former Owner loses access to previous private summaries too.
             rows = t.all("""SELECT o.id,o.created,o.seen,o.body,o.event
@@ -183,12 +183,12 @@ class Reminders:
                 WHERE o.uid=? AND u.active=1 AND o.channel<>'inapp'
                 AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')
                 AND o.state IN ('sent','pending','sending','dead')
-                ORDER BY o.created DESC,o.id DESC LIMIT 10""", (uid,))
+                ORDER BY o.created DESC,o.id DESC LIMIT 11 OFFSET ?""", (uid, history*10))
             return dict(
                 enabled={r["channel"] for r in t.all(
                     "SELECT channel FROM preferences WHERE uid=?", (uid,))},
                 messages=rows[:20], page=page, more=len(rows)>20, unread_only=unread,
-                deliveries=deliveries,
+                deliveries=deliveries[:10], history=history, more_history=len(deliveries)>10,
                 failed=t.all("""SELECT o.id,o.channel,o.created FROM outbox o
                     JOIN users u ON u.id=o.uid WHERE o.uid=? AND o.state='dead' AND u.active=1
                     AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')

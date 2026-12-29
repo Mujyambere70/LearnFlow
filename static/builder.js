@@ -38,7 +38,7 @@ for (const box of document.querySelectorAll('[data-studio]')) {
     let previous;
     function replace(text) {
         previous = transcript.value;
-        undo.hidden = !previous;
+        undo.hidden = false;
         transcript.value = text;
         transcript.setCustomValidity('');
     }
@@ -47,7 +47,9 @@ for (const box of document.querySelectorAll('[data-studio]')) {
         undo.hidden = true;
         transcript.setCustomValidity('');
     };
+    let importId = 0;
     importer.onchange = async () => {
+        const request = ++importId;
         const file = importer.files[0];
         const selected = video.files[0];
         importer.value = '';
@@ -55,15 +57,34 @@ for (const box of document.querySelectorAll('[data-studio]')) {
         try {
             if (file.size > 240000 || (!video.files.length && !saved)) throw Error();
             const source = (await file.text()).replace(/\r/g, '').trim();
-            if (selected !== video.files[0] || remove?.checked) return;
+            if (request !== importId || selected !== video.files[0] || remove?.checked) return;
             const text = /\.txt$/i.test(file.name) ? source : convertCaptions(source);
             if (!text || text.length > transcript.maxLength || !validTimes(text)) throw Error();
             finish(box.dataset.ready);
             if (remove) remove.checked = false;
             replace(text);
-        } catch { status.textContent = box.dataset.invalid; }
+        } catch { if (request===importId) status.textContent = box.dataset.invalid; }
     };
-    transcript.oninput = () => transcript.setCustomValidity('');
+    transcript.oninput = () => {
+        importId++;
+        transcript.setCustomValidity('');
+    };
+    box.querySelector('[data-export]').onclick = () => {
+        const text = transcript.value.trim();
+        if (!text || !validTimes(text)) {
+            status.textContent = box.dataset.invalid;
+            transcript.focus();
+            return;
+        }
+        const vtt = toWebVTT(text);
+        const link = document.createElement('a');
+        link.download = vtt ? 'captions.vtt' : 'transcript.txt';
+        link.href = URL.createObjectURL(new Blob([vtt || text], {
+            type:vtt ? 'text/vtt;charset=utf-8' : 'text/plain;charset=utf-8'
+        }));
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+    };
     function render({chunks, offset, end}) {
         let last = Math.round(offset * 1000);
         const lines = [];
@@ -77,6 +98,7 @@ for (const box of document.querySelectorAll('[data-studio]')) {
         return lines.join('\n');
     }
     async function generate() {
+        importId++;
         cancelActive?.();
         const file = video.files[0];
         if (!file && !saved) return finish(box.dataset.limit);
@@ -115,11 +137,12 @@ for (const box of document.querySelectorAll('[data-studio]')) {
                 if (localUrl) URL.revokeObjectURL(localUrl);
             }
             const source = file || await fetch(saved.src, {signal:job.abort.signal});
+            if (active !== job) return;
             if (!file && (!source.ok || Number(source.headers.get('Content-Length')) > 64000000))
                 return finish(box.dataset.limit);
             const data = await source.arrayBuffer();
-            if (data.byteLength > 64000000) return finish(box.dataset.limit);
             if (active !== job) return;
+            if (data.byteLength > 64000000) return finish(box.dataset.limit);
             const audio = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(data);
             if (active !== job) return;
             if (audio.duration > 2700) return finish(box.dataset.limit);
@@ -140,6 +163,7 @@ for (const box of document.querySelectorAll('[data-studio]')) {
                 worker.postMessage({samples, language:language.value, offset:start/rate,
                     end:position/rate}, [samples.buffer]);
             }
+            // Keep the previous transcript intact until all segments succeed.
             let output = '';
             worker.onerror = fail;
             worker.onmessage = ({data}) => {
@@ -151,13 +175,13 @@ for (const box of document.querySelectorAll('[data-studio]')) {
                 if (section) {
                     const next = output ? output + '\n' + section : section;
                     if (next.length > transcript.maxLength) return fail();
-                    if (!output) replace(next);
-                    else transcript.value = next;
                     output = next;
                 }
                 status.textContent = box.dataset.running + ' ' + Math.floor(position * 100 / audio.length) + '%';
-                if (position === audio.length) finish(output ? box.dataset.ready : box.dataset.failed);
-                else sendNext();
+                if (position < audio.length) return sendNext();
+                if (!output || !validTimes(output)) return fail();
+                replace(output);
+                finish(box.dataset.ready);
             };
             sendNext();
         } catch { fail(); }
@@ -173,6 +197,7 @@ for (const box of document.querySelectorAll('[data-studio]')) {
     stop.onclick = () => finish(box.dataset.failed);
     retry.onclick = generate;
     video.onchange = () => {
+        importId++;
         finish();
         transcript.setCustomValidity('');
         undo.hidden = true;
@@ -195,11 +220,30 @@ for (const box of document.querySelectorAll('[data-studio]')) {
     };
 }
 
+const timedLine = /^(\d{1,5}(?:\.\d{1,3})?) +(\d{1,5}(?:\.\d{1,3})?) +(.+)$/;
+function toWebVTT(text) {
+    function clock(seconds) {
+        const ms = Math.round(Number(seconds)*1000);
+        const pad = n => String(n).padStart(2,'0');
+        return pad(Math.floor(ms/3600000))+':'+pad(Math.floor(ms/60000)%60)+':'+
+            pad(Math.floor(ms/1000)%60)+'.'+String(ms%1000).padStart(3,'0');
+    }
+    const cues = [];
+    for (const line of text.split('\n')) {
+        if (!line.trim()) continue;
+        const match = line.trim().match(timedLine);
+        if (!match) return '';
+        const caption = match[3].replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+        cues.push(clock(match[1])+' --> '+clock(match[2])+'\n'+caption);
+    }
+    return 'WEBVTT\n\n'+cues.join('\n\n')+'\n';
+}
+
 function validTimes(text) {
     let last = 0, timed = 0;
     const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     for (const line of lines) {
-        const match = line.match(/^(\d{1,5}(?:\.\d{1,3})?) +(\d{1,5}(?:\.\d{1,3})?) +(.+)$/);
+        const match = line.match(timedLine);
         if (!match) continue;
         const start = Number(match[1]), end = Number(match[2]);
         if (start < last || start >= end || end > 86400) return false;

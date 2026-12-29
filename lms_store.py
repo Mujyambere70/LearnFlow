@@ -422,6 +422,12 @@ class LmsMixin:
                 raise Missing()
             cid = l["cid"]
             c = self.course(t, cid, u, lock=data is not None)
+            if data is not None and t.pg:
+                # The course lock can wait for an editor. Re-read after that wait.
+                l = t.one("""SELECT l.*,m.cid FROM lessons l JOIN modules m ON m.id=l.mid
+                             WHERE l.id=? AND m.cid=?""", (lid, cid))
+                if not l:
+                    raise Missing()
             args = (uid, cid)
             enrolled = t.one(
                 "SELECT * FROM enrollments WHERE uid=? AND cid=?",
@@ -446,6 +452,7 @@ class LmsMixin:
                     raise Missing()
                 return f
             items, quiz = course_quiz.read(t, l, uid)
+            quiz["revision"] = course_quiz.revision(self.quiz_key, uid, l, items, quiz["final"])
             if data is None:
                 l.pop("answer")
                 saved = t.one("SELECT content FROM files WHERE lid=? AND kind='transcript'", (lid,))
@@ -472,6 +479,8 @@ class LmsMixin:
                         or c["state"] != "published"
                     ):
                         raise PermissionError()
+                    if "quiz_revision" in data and data["quiz_revision"] != quiz["revision"]:
+                        return dict(changed=True)
                     if quiz["locked"]:
                         return dict(locked=True)
                     if (items or l["question"]) and l["lab"].startswith("code:") and not t.one(

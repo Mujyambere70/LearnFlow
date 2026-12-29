@@ -103,28 +103,33 @@
         $('source').value=cache.draft(problem.slug)??problem.starter;
         $('result').textContent='';
     }
-    function render() {
-        data=cache.read();
-        if (!data) { $('tools').hidden=true; $('setup').hidden=false; return; }
+    function refreshLists() {
         root.lang=data.lang;
         root.dir=data.lang==='ar'?'rtl':'ltr';
         for(const el of document.querySelectorAll('[data-label]')){
             el.dataset.key ||= el.textContent;
             el.textContent=t(el.dataset.key);
         }
-        $('setup').hidden=true;
-        $('tools').hidden=false;
         listNotes();
         select('decks',[...new Map(data.cards.map(c=>[c.deck,c.title]))]);
         select('problems',data.problems.map(p=>[p.slug,p.title]));
-        openNote(); showCard(); openProblem(); status();
+        const fresh=data.problems.find(p=>p.slug===$('problems').value);
+        if (!problem || fresh?.slug!==problem.slug || fresh?.revision!==problem.revision) openProblem();
+    }
+    function render() {
+        data=cache.read();
+        if (!data) { $('tools').hidden=true; $('setup').hidden=false; return; }
+        $('setup').hidden=true;
+        $('tools').hidden=false;
+        refreshLists();
+        openNote(); showCard(); status();
     }
     async function sync(refresh=true) {
         try {
             if(refresh) await cache.sync(refresh==='manual');
             data=cache.read();
             if (!data) { $('tools').hidden=true; $('setup').hidden=false; return; }
-            listNotes();
+            refreshLists();
             if (note?.id) {
                 const id=conflict?.id===note.id ? conflict.copy : note.id;
                 const updated=data.notes.find(n=>n.id===id);
@@ -189,6 +194,7 @@
         out.scrollIntoView({block:'center'});
         try {
             const r=await window.runPractice(source,{mode:p.mode,tests:p.testJSON,busy:'…'},out,$('workspace').dataset.frame);
+            if (p !== problem) return;
             if(r.type==='timeout'){out.textContent=t('Stopped after five seconds');return;}
             if(r.type!=='done') throw Error();
             const passed=r.results.map(row=>row[0]);
@@ -200,13 +206,15 @@
             }
         } catch {out.textContent=t('Check failed. Try again.');}
         finally {
-            $('run').disabled=$('problems').disabled=false;
+            $('run').disabled=!problem;
+            $('problems').disabled=false;
             if(document.activeElement===out) out.scrollIntoView({block:'start'});
         }
     };
     window.addEventListener('flow-sync',()=>sync(false));
     window.addEventListener('storage',e=>{if((!e.key || e.key.startsWith('lf4:snapshot')) && !cache.read())location.reload();});
     window.addEventListener('pageshow',()=>{if(data&&!cache.read())location.reload();});
-    if (data && navigator.onLine) cache.sync().catch(()=>{}).finally(render);
-    else render();
+    // Never hold the local workspace behind a slow or unreachable server.
+    render();
+    if (data && navigator.onLine) sync();
 })();

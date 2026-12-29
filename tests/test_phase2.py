@@ -296,6 +296,26 @@ class PhaseTwo(PlatformCase):
         self.assertEqual(self.c.get("/study/writing?note=" + nid).status_code, 404)
         self.assertEqual(self.post("/study/notes", **data).status_code, 400)
 
+    def test_keep_stale_edit_as_a_separate_note(self):
+        nid = self.s.save_note(self.uid, dict(title="One", body="Original"))
+        with self.s.tx(True) as t:
+            t.run("UPDATE notes SET revision=10000 WHERE id=?", (nid,))
+        other = dict(id=nid, revision="10000", title="One", body="Other tab")
+        self.assertEqual(self.post("/study/notes", **other).status_code, 303)
+        unsaved = dict(title="Two", body="My <edit>")
+        response = self.post("/study/notes", **dict(other, **unsaved), action="quick")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Other tab", response.text)
+        self.assertIn("My &lt;edit&gt;", response.text)
+        self.assertIn('name="id" value=""', response.text)
+        self.assertIn("Save a separate copy", response.text)
+        self.assertEqual(len(self.s.notebook(self.uid)["notes"]), 1)
+        self.assertEqual(self.post("/study/notes", id="", **unsaved).status_code, 303)
+        self.assertEqual({r["body"] for r in self.s.offline_data(self.uid)["notes"]},
+                         {"Other tab", "My <edit>"})
+        self.login("instructor")
+        self.assertNotIn("Other tab", self.post("/study/notes", **other).text)
+
     def test_summary_to_deck(self):
         r = self.post("/study/writing", action="summary", body=TEXT)
         self.assertIn(b"Generated cards", r.data)

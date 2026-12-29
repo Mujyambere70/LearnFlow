@@ -195,7 +195,9 @@ class PhaseFour(PlatformCase):
             revision=str(self.s.offline_data(uid)["notes"][0]["revision"]),
         )
         self.sync(**args, body="B")
-        response = self.sync(**args, body="C").json
+        operation = key()
+        response = self.sync(**args, op=operation, body="C").json
+        self.assertEqual(self.sync(**args, op=operation, body="C").json, response)
         self.assertTrue(response["conflict"])
         self.assertNotEqual(response["copy_id"], nid)
         self.assertEqual(next(n["body"] for n in self.s.offline_data(uid)["notes"]
@@ -220,6 +222,24 @@ class PhaseFour(PlatformCase):
         self.assertEqual(self.sync(**data).status_code, 200)
         self.assertTrue(self.sync(**data).json["stale"])
         self.assertEqual(self.sync(**dict(data, deck=key())).status_code, 404)
+
+    def test_simultaneous_first_review_counts_once(self):
+        uid = self.student()
+        item = self.s.offline_data(uid)["cards"][0]
+        data = dict(kind="card", card=item["id"], deck=item["deck"], due="0", grade="4")
+        self.assertTrue(self.sync(**data).json["saved"])
+        original = Tx.one
+
+        def before_insert(tx, sql, *args, **kwargs):
+            # Simulate a first read before the other device commits its insert.
+            if "SELECT * FROM study_reviews" in sql:
+                return None
+            return original(tx, sql, *args, **kwargs)
+
+        with patch.object(Tx, "one", before_insert):
+            self.assertTrue(self.sync(**data).json["stale"])
+        with self.s.tx() as t:
+            self.assertEqual(t.one("SELECT count(*) n FROM recall_events WHERE uid=?", (uid,))["n"], 1)
 
     def test_public_shell_and_compression(self):
         self.student()

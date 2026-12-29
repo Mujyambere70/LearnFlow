@@ -5,7 +5,11 @@
 {% if result %}<section class="panel" id="quiz-result" tabindex="-1" role="status">
 <h2>{{t('Quiz results')}}</h2>
 {% include 'lms/score.html' %}
-<a href="#resume">{{t('Progress')}} ↓</a></section>{% endif %}
+<div class="row"><a href="#resume">{{t('Progress')}} ↓</a>
+<a href="/lesson/{{result.lid}}#assessment">{{t('Review' if result.passed else 'Try again')}}</a>
+<a href="/results?tab=theory">{{t('Results')}}</a></div></section>
+{% elif request.args.get('result') and enrolled and user.role=='student' %}
+<p id="quiz-result" role="status">{{t('Result unavailable. Check your saved results.')}} <a href="/results">{{t('Results')}}</a></p>{% endif %}
 {% if enrolled or (user and user.role=='owner') %}<a class="btn quiet" href="/course/{{c.id}}/results">{{t('Quiz results')}}</a>{% endif %}
 <p translate="no">{{c.summary}}</p>
 {% if enrolled %}

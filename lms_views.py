@@ -89,6 +89,10 @@ def setup(app, s, require):
         data = s.personal_results(g.user["id"], tab, page)
         if tab == "courses" and not page:
             data["recent"] = s.theory_history(g.user["id"], limit=3)["rows"]
+            for source in ("code", "study"):
+                for row in s.personal_results(g.user["id"], source, 0, limit=1)["rows"]:
+                    data["recent"].append(dict(row, source=source))
+            data["recent"].sort(key=lambda row: row["created"], reverse=True)
         return render_template("lms/personal_results.html", **data)
 
     @app.get("/course/<cid>/results")
@@ -124,12 +128,16 @@ def setup(app, s, require):
             if isinstance(cid, str):
                 return redirect(request.path if request.form.get("action") == "post" else "/course/" + cid)
             feedback = cid
+            if feedback and receipt.get("id"):
+                feedback["id"] = receipt["id"]
         PROBLEMS = s.problems()
         details = s.lesson(g.user, lid)
         lab = details["l"]["lab"]
         if lab.startswith("code:") and lab[5:] in PROBLEMS:
             details.update(p=PROBLEMS[lab[5:]], **s.code_profile(g.user["id"], lab[5:]))
         status = 400 if feedback and not details["quiz"]["options"] else 200
+        if feedback and feedback.get("changed"):
+            status = 409
         return render_template("lms/lesson.html", feedback=feedback, attempt_id=key(), **details), status
 
     @app.get("/lesson/<lid>/<kind>")

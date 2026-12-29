@@ -211,3 +211,54 @@ class QuizResults(PlatformCase):
         page = self.c.get("/admin").text
         self.assertIn('id="delivery"', page)
         self.assertNotIn("flashcards are due for review", page)
+
+    def test_stale_lesson_form_does_not_grade_replacement(self):
+        self.post(self.path)
+        page = self.c.get(self.lesson).text
+        version = re.search(r'name="quiz_revision" value="([a-f0-9]{64})"', page)[1]
+        with self.s.tx(True) as t:
+            t.run("UPDATE lessons SET answer='changed' WHERE id=?", (self.lid,))
+        reply = self.post(self.lesson, quiz_revision=version, answer="75", attempt_id=key())
+        self.assertEqual(reply.status_code, 409)
+        self.assertIn("No score was recorded", reply.text)
+        self.assertNotIn('value="75"', reply.text)
+        self.assertEqual(self.s.quiz_results(self.user, self.cid)["results"], [])
+        self.assertEqual(self.s.detail(self.cid, self.user)["done"], 0)
+        updated = re.search(r'name="quiz_revision" value="([a-f0-9]{64})"', reply.text)[1]
+        passed = self.post(self.lesson, quiz_revision=updated, answer="changed", attempt_id=key())
+        self.assertIn("#quiz-result", passed.location)
+
+    def test_missed_positions_and_old_scores(self):
+        self.post(self.path)
+        with self.s.tx(True) as t:
+            t.run("INSERT INTO files VALUES(?,?,?,?)", (
+                self.lid, "assessment", "text/plain", "One|green|red|blue\nTwo|good|bad|other"))
+            t.log(self.user["id"], "lesson quiz", self.lid + " 1/2 written=1 pass=0")
+        failed = self.post(self.lesson, answer="75", choice1="red", choice2="bad", attempt_id=key())
+        receipt = re.search(r'href="([^"]+#quiz-result)">Saved result', failed.text)[1]
+        for url in [receipt, self.results, "/results?tab=theory", "/results"]:
+            main = self.c.get(url).text.split("<main")[1].split("</main>")[0]
+            self.assertIn('Missed questions on this attempt · <bdi dir="ltr">1, 2', main)
+        rows = self.s.quiz_results(self.user, self.cid)["results"]
+        self.assertCountEqual([r["missed"] for r in rows], ["", "1, 2"])
+        with self.s.tx() as t:
+            detail = t.one("SELECT target FROM audit WHERE target LIKE '% missed=%'")["target"]
+        self.assertNotIn("green", detail)
+        self.assertNotIn("red", detail)
+        self.assertIn("Result unavailable", self.c.get(self.path+"?result=missing").text)
+
+    def test_results_home_includes_recent_practice(self):
+        self.assertIn('href="/results"', self.c.get("/study/cards").text)
+        uid = self.user["id"]
+        aid = self.s.start_attempt(uid, dict(mode="academic"))
+        self.s.attempt(uid, aid, {})
+        sid = key()
+        with self.s.tx(True) as t:
+            t.run("INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)",
+                  (sid, uid, "howler", "PRIVATE_SOURCE", 3, 4, 42, now()))
+        home = self.c.get("/results").text
+        self.assertIn("submission="+sid+"#ide", home)
+        self.assertIn("attempt="+aid+"#study-result", home)
+        self.assertNotIn("PRIVATE_SOURCE", home)
+        self.login("instructor")
+        self.assertNotIn(sid, self.c.get("/results?tab=courses").text)

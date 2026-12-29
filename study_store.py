@@ -9,9 +9,14 @@ from collections import Counter
 from decimal import Decimal, ROUND_HALF_UP
 from difflib import SequenceMatcher
 from pathlib import Path
-from core_store import field, number
+from core_store import field
 from db import Invalid, Missing, key, now
 from similarity import compare
+
+
+class NoteConflict(Invalid):
+    """A newer version of the learner's own note exists."""
+
 
 WORDS = json.loads(
     Path(__file__).with_name("study_words.json").read_text(encoding="utf-8")
@@ -355,10 +360,15 @@ class StudyMixin:
         fields = (field(data, "title"), field(data, "body", 30000), now())
         with self.tx(True) as t:
             if nid:
+                revision = str(data.get("revision"))
+                if not re.fullmatch(r"[1-9][0-9]{0,8}", revision):
+                    raise Invalid()
                 if not t.run(
                     "UPDATE notes SET title=?,body=?,updated=?,revision=revision+1 WHERE id=? AND uid=? AND revision=?",
-                    (*fields, nid, uid, number(data.get("revision"))),
+                    (*fields, nid, uid, int(revision)),
                 ).rowcount:
+                    if t.one("SELECT 1 FROM notes WHERE id=? AND uid=?", (nid, uid)):
+                        raise NoteConflict()
                     raise Invalid()
             else:
                 nid = key()

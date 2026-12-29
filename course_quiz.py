@@ -1,5 +1,13 @@
 """Private assessment material. Only prompts and sorted options go to learners."""
+import hmac
+import json
 from db import Invalid
+
+
+def revision(secret, uid, lesson, items, final):
+    # Include the grading key without exposing a guessable digest in the form.
+    values = [uid, lesson["id"], lesson["lab"], lesson["question"], lesson["answer"], items, final]
+    return hmac.digest(secret, json.dumps(values).encode(), "sha256").hex()
 
 
 def parse(text):
@@ -58,8 +66,10 @@ def grade(t, uid, lid, items, final, form, written, receipt=None):
     score = len(items) - len(missed)
     complete = all(form.get("choice" + str(i)) in row[1:] for i, row in enumerate(items, 1))
     passed = written and complete and (score * 5 >= len(items) * 4 if final else not missed)
+    # Record positions only. Preserve the pass suffix for historical analytics.
+    positions = " missed=" + ",".join(map(str, missed)) if missed else ""
     event_id = t.log(uid, "final exam" if final else "lesson quiz",
-          f"{lid} {score}/{len(items)} written={int(written)} pass={int(passed)}",
+          f"{lid} {score}/{len(items)} written={int(written)}{positions} pass={int(passed)}",
           event_id=receipt.get("key") if receipt else None)
     if receipt is not None:
         receipt["id"] = event_id

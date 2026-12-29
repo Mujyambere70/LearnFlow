@@ -71,16 +71,27 @@
         clear();
     }
     document.addEventListener('submit', event => {
-        if (event.target.getAttribute('action')==='/logout') forget();
+        if (event.defaultPrevented || event.target.getAttribute('action')!=='/logout') return;
+        if (keys().length && !confirm(event.target.dataset.confirm)) {
+            event.preventDefault();
+            return;
+        }
+        forget();
     });
     async function api(path, options={}) {
-        const response = await fetch('/api/offline'+path,{cache:'no-store',redirect:'manual',...options});
-        if (response.type==='opaqueredirect' || response.status===401) {
-            if (current()) forget();
-            throw Error('Signed out');
-        }
-        if (!response.ok) throw Error(String(response.status));
-        return response.json();
+        const controller = new AbortController();
+        const timeout = setTimeout(()=>controller.abort(),30000);
+        try {
+            const response = await fetch('/api/offline'+path,{
+                cache:'no-store',redirect:'manual',signal:controller.signal,...options
+            });
+            if (response.type==='opaqueredirect' || response.status===401) {
+                if (current()) forget();
+                throw Error('Signed out');
+            }
+            if (!response.ok) throw Error(String(response.status));
+            return await response.json();
+        } finally { clearTimeout(timeout); }
     }
     async function refresh() {
         const before=generation;
@@ -114,7 +125,7 @@
                         {detail:{id:item.id, copy:reply.copy_id}}));
                 }
             } catch (error) {
-                if (['400','404','413','422'].includes(error.message) && current()
+                if (['400','403','404','413','422'].includes(error.message) && current()
                         && body===localStorage.getItem(k)) {
                     localStorage.setItem(k, JSON.stringify({...item,_blocked:true}));
                 }
@@ -124,7 +135,7 @@
                     delay=65000;
                     break;
                 }
-                if (!read()) break;
+                if (!read() || error.name==='AbortError' || error instanceof TypeError) break;
             }
         }
         if (read()) await refresh();
@@ -151,8 +162,13 @@
             if (time===null) localStorage.removeItem(marks+lesson);
             else localStorage.setItem(marks+lesson,JSON.stringify({version,time}));
         },
-        draft:slug=>read() ? localStorage.getItem('lf4:draft:'+user+':'+slug) : null,
-        saveDraft:(slug,source)=>{if(read()) localStorage.setItem('lf4:draft:'+user+':'+slug,source);},
+        draft:slug=>current() ? localStorage.getItem('lf4:draft:'+user+':'+slug) : null,
+        saveDraft:(slug,source)=>{
+            if (!current()) throw Error('Account changed');
+            const k = 'lf4:draft:'+user+':'+slug;
+            if (source===null) localStorage.removeItem(k);
+            else localStorage.setItem(k,source);
+        },
         changes:()=>keys().map(parse).filter(x=>x?.uid===user)};
     function reconnect() {
         if (waiting()) sync().then(()=>window.dispatchEvent(new Event('flow-sync'))).catch(()=>{});

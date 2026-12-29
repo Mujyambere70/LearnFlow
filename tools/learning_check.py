@@ -12,6 +12,7 @@ from werkzeug.serving import make_server
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import create_app
+from demo_data import seed
 
 
 def check(folder):
@@ -20,10 +21,16 @@ def check(folder):
         dict(DATABASE_URL=folder + "/qa.db", SECRET_KEY=secrets.token_hex(32))
     )
     pwd = secrets.token_urlsafe(18)
+    seed(app.store, pwd)
+    course = app.store.catalog(q="Programming")[0][0]["id"]
+    lesson = app.store.detail(course, None)["lessons"][0]
+    with app.store.tx(True) as t:
+        t.run("INSERT INTO files VALUES(?,?,?,?)", (lesson["id"], "assessment", "text/plain",
+              "First|option A|option B|option C"))
     uid = app.store.register(
         dict(email="student@example.org", name="A student", password=pwd)
     )
-    app.store.save_note(uid, dict(title="Optics", body="A prism splits light."))
+    note_id = app.store.save_note(uid, dict(title="Optics", body="A prism splits light."))
     server = make_server("127.0.0.1", 0, app, threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = "http://127.0.0.1:" + str(server.server_port)
@@ -46,6 +53,46 @@ def check(folder):
             expect(p.locator("#answers")).to_contain_text("prism splits light")
             p.keyboard.press("Escape")
             expect(p.locator("#ask-open")).to_be_focused()
+            p.goto(base + "/course/" + course)
+            with p.expect_navigation():
+                p.get_by_role("button", name="Enroll", exact=True).click()
+            p.goto(base + "/lesson/" + lesson["id"] + "#assessment")
+            p.fill("#written-answer", lesson["answer"])
+            p.select_option("#choice1", "option B")
+            with p.expect_navigation():
+                p.click("#theory-form button")
+            expect(p.locator(".quiz-feedback")).to_be_focused()
+            expect(p.locator(".quiz-feedback")).to_be_in_viewport()
+            with p.expect_navigation():
+                p.get_by_role("link", name="Saved result", exact=True).click()
+            expect(p.locator("#quiz-result")).to_contain_text("Missed questions")
+            with p.expect_navigation():
+                p.locator("#quiz-result").get_by_role("link", name="Try again").click()
+            p.fill("#written-answer", lesson["answer"])
+            p.select_option("#choice1", "option A")
+            with p.expect_navigation():
+                p.click("#theory-form button")
+            expect(p.locator("#quiz-result")).to_be_focused()
+            expect(p.locator("#quiz-result")).to_be_in_viewport()
+            expect(p.locator("#quiz-result")).to_contain_text("Passed")
+            with p.expect_navigation():
+                p.locator('header a[href="/results"]').click()
+            expect(p.locator("main")).to_contain_text("Missed questions")
+            expect(p.locator("main")).to_contain_text("Passed")
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            print("Failed quiz, reopened receipt, passed retry and Results passed at 390px.")
+            p.goto(base + "/study/notes?note=" + note_id)
+            p.fill("#editor", "Unsaved work")
+            app.store.save_note(uid, dict(id=note_id, title="Optics", body="A later edit", revision="1"))
+            with p.expect_navigation():
+                p.get_by_role("button", name="Save", exact=True).click()
+            expect(p.locator("#editor")).to_have_value("Unsaved work")
+            with p.expect_navigation():
+                p.get_by_role("button", name="Save a separate copy").click()
+            assert app.store.notebook(uid, note_id)["note"]["body"] == "A later edit"
+            expect(p.locator("#editor")).to_have_value("Unsaved work")
+            assert len(app.store.notebook(uid)["notes"]) == 2
+            print("Recovered a stale notebook edit as a separate copy.")
             p.goto(base + "/portfolio")
             p.fill("input[name=headline]", "Python student")
             with p.expect_navigation():

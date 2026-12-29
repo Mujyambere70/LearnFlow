@@ -465,5 +465,14 @@
   "Saved submission": "حل محفوظ",
   "You can edit this copy. Running it uses the current tests.": "يمكنك تعديل هذه النسخة. سيستخدم التشغيل الاختبارات الحالية.",
   "Save position on this device": "حفظ الموضع على هذا الجهاز",
-  "Resume video": "متابعة الفيديو"
+  "Resume video": "متابعة الفيديو",
+  "Saved result": "النتيجة المحفوظة",
+  "Missed questions on this attempt": "الأسئلة التي أخطأت فيها في هذه المحاولة",
+  "This quiz changed. Review the new questions. No score was recorded.": "تغيّر الاختبار. راجع الأسئلة الجديدة. لم تُسجّل أي درجة.",
+  "Only the score is available for this attempt.": "الدرجة فقط متاحة لهذه المحاولة.",
+  "Result unavailable. Check your saved results.": "النتيجة غير متاحة. راجع نتائجك المحفوظة.",
+  "Signing out deletes unsynced changes. Cancel to sync them first.": "سيؤدي تسجيل الخروج إلى حذف التغييرات غير المتزامنة. ألغِ العملية للمزامنة أولاً.",
+  "Save draft on this device": "حفظ المسودة على هذا الجهاز",
+  "Load draft": "تحميل المسودة",
+  "This note changed. Your edit is below. Save a copy to keep both versions.": "تغيّرت الملاحظة. تعديلاتك أدناه. احفظ نسخة للاحتفاظ بالإصدارين."
 }

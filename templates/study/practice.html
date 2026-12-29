@@ -4,7 +4,7 @@
 <section class="panel narrow" {% if attempt.result %}id="study-result" tabindex="-1"{% endif %}>
 <h2>{{t('Results' if attempt.result else 'Practice')}}</h2>
 {% if attempt.result %}<a href="/results?tab=study">{{t('Results')}} · StudyMate</a>{% endif %}
-{% if attempt.mode.startswith('deck:') %}<p>{{t('Server-checked quiz')}} · {{t('Answer with the back of each card.')}}</p>
+{% if attempt.mode.startswith('deck:') and attempt.questions %}<p>{{t('Server-checked quiz')}} · {{t('Answer with the back of each card.')}}</p>
 {% set deck,lesson=attempt.mode.split(':')[1:] %}
 {% if lesson %}<a href="/lesson/{{lesson}}">{{t('Resume lesson')}}</a>{% else %}<a href="/study/cards?deck={{deck}}">{{t('Flashcards')}}</a>{% endif %}{% endif %}
 {% if attempt.preview %}<details><summary>{{t('Summary')}} · {{t('Flashcards')}}</summary>
@@ -18,6 +18,7 @@
 {% endif %}{% else %}
 <h3>{{t('Score')}} · <bdi dir="ltr">{{r.score}} / {{r.correct|length}} ({{(100*r.score/r.correct|length)|round|int}}%)</bdi></h3>
 {% if r.expired %}<p>{{t('Time is up')}}</p>{% else %}
+{% if not attempt.questions %}<p>{{t('Only the score is available for this attempt.')}}</p>{% endif %}
 {% for q in attempt.questions %}<p>{{t('Correct') if r.correct[loop.index0] else t('Try again')}} · <span translate="no">{{t(q) if attempt.timed else q}}</span></p>{% endfor %}
 {% endif %}{% endif %}
 {% else %}
