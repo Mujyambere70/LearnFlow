@@ -11,7 +11,9 @@
 </section>
 {% endmacro %}
 {% block body %}
-<h1>{{t('Results')}}</h1>
+<div class="between"><h1>{{t('Results')}}</h1>
+{% if user.role=='student' %}<a href="/results/review">{{t('Review list')}}</a>
+<a href="/achievements">{{t('My certificates')}}</a>{% endif %}</div>
 <nav class="row" aria-label="{{t('Results')}}">
 {% for key,label in [('courses','All courses'),('theory','Theory quiz'),('code','PyJudge'),('study','StudyMate')] %}
 <a href="/results?tab={{key}}" {% if key==tab %}aria-current="page" class="btn"{% endif %}>{{t(label)}}</a>
@@ -23,6 +25,7 @@
 {% endfor %}
 </nav>
 {% endif %}
+{% if tab!='courses' %}<p><a href="/results/export.csv?tab={{tab}}{% if outcome %}&amp;outcome={{outcome}}{% endif %}" download>{{t('Download scores')}} (.csv)</a></p>{% endif %}
 {% if tab=='code' %}<p>{{t('Your browser runs the code and reports the results.')}}</p>{% endif %}
 {% if recent %}
 <h2>{{t('Recent results')}}</h2>
@@ -58,5 +61,6 @@
 {% if r.wpm is defined %}<p>{{t('Words per minute')}} · {{r.wpm}}<br>{{t('Accuracy')}} · {{r.accuracy}}%</p>
 {% else %}<p>{{t('Time is up' if r.expired else 'Score')}} · <strong dir="ltr">{{r.score}} / {{r.total}}</strong>{% if tab=='code' %} · {{r.elapsed}} ms{% endif %}</p>{% endif %}
 {% if tab=='study' %}<a href="/study/practice?attempt={{r.id}}#study-result">{{t('Results')}}</a>
-{% elif r.available %}<a href="/code/{{r.problem}}?submission={{r.id|urlencode}}#ide">{{t('Open this submission')}}</a>{% endif %}
+{% else %}<div class="row">{% if r.available %}<a href="/code/{{r.problem}}?submission={{r.id|urlencode}}#ide">{{t('Open this submission')}}</a>{% endif %}
+<a href="/results/submission/{{r.id|urlencode}}.py" download>{{t('Download code')}} (.py)</a></div>{% endif %}
 {% endmacro %}

@@ -47,6 +47,9 @@ def sample(url, readers):
         clients.append(client)
         store.preferences(uid, MultiDict({"channel":"inapp"}))
         with store.tx(True) as tx:
+            tx.run("INSERT INTO weekly_goals VALUES(?,?)", (uid, 120))
+            tx.run("INSERT INTO personal_tasks(id,uid,title,day) VALUES(?,?,?,?)",
+                   (f"private{i}", uid, f"Private revision {i}", "2099-01-01"))
             tx.run("INSERT INTO study_reviews VALUES(?,?,?,?,?,?)",(uid,"sample",now(),1,1,250))
 
     def browse(client):
@@ -105,8 +108,9 @@ def rehearsal(mode):
     with psycopg.connect(url+"lf_sample") as before, psycopg.connect(url+"lf_recovered") as after:
         tables = before.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'").fetchall()
         for (table,) in tables:
-            query = psycopg.sql.SQL("SELECT count(*) FROM {}").format(psycopg.sql.Identifier(table))
-            if before.execute(query).fetchone() != after.execute(query).fetchone():
+            query = psycopg.sql.SQL("SELECT * FROM {}").format(psycopg.sql.Identifier(table))
+            # This database only contains the small synthetic sample.
+            if sorted(before.execute(query).fetchall(), key=repr) != sorted(after.execute(query).fetchall(), key=repr):
                 raise RuntimeError("Restore mismatch in " + table)
         if after.execute("SELECT n FROM owner_guard").fetchone() != (1,):
             raise RuntimeError("Owner count mismatch")
@@ -117,7 +121,7 @@ def rehearsal(mode):
             pass
         else:
             raise RuntimeError("Restored Owner guard missing")
-        print("Native PostgreSQL restore checked", len(tables), "table counts and the last Owner guard")
+        print("Native PostgreSQL restore checked", len(tables), "tables row by row and the last Owner guard")
 
 
 if __name__ == "__main__":

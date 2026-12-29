@@ -8,6 +8,7 @@ from markdown_it import MarkdownIt
 from werkzeug.exceptions import HTTPException
 import pyotp
 import ecosystem_views
+import learning_record
 import flow_views
 import judge_views
 import study_views
@@ -87,6 +88,8 @@ def create_app(config=None):
             return
         if request.endpoint in ("assistant", "study_minute", "notifications"):
             request.max_content_length = 16000
+        if request.endpoint == "import_deck":
+            request.max_content_length = 2_100_000
         if request.endpoint == "records":
             request.max_form_memory_size = 1100000
             request.max_content_length = 1200000
@@ -348,6 +351,7 @@ def create_app(config=None):
         click.echo("Owner designated. Sign in again.")
 
     ecosystem_views.setup(app, s, require)
+    learning_record.setup(app, s, require)
     flow_views.setup(app, s, require)
     judge_views.setup(app, s, require)
     study_views.setup(app, s, require)

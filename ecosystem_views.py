@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 import os
 from flask import abort, g, render_template, request, redirect, Response, flash
-from db import Invalid, now
-from planner import pending, calendar
+from db import Invalid, now, Missing
+from planner import pending, calendar, weekly_progress, change_task, set_goal
 from assistant_search import ask
 from cohorts import SubmissionConflict
 from certificates import pdf
@@ -81,14 +81,51 @@ def setup(app, s, require):
         overdue = request.args.get("view") == "overdue"
         page = max(0, min(request.args.get("page", 0, type=int), 1000000))
         view = "calendar" if download else "overdue" if overdue else "upcoming"
+        completed = not download and request.args.get("view") == "completed"
+        uid = g.user["id"]
         with s.tx() as tx:
-            rows, total, late = pending(tx, g.user["id"], stamp, view=view, page=page)
+            rows, total, late = pending(tx, uid, stamp, view=view, page=page)
+            if not download:
+                weekly = weekly_progress(tx, uid, stamp)
+                done = tx.one("""SELECT count(*) n FROM personal_tasks
+                              WHERE uid=? AND completed IS NOT NULL""", (uid,))["n"]
+                if completed:
+                    rows = tx.all("""SELECT * FROM personal_tasks WHERE uid=? AND completed IS NOT NULL
+                                   ORDER BY completed DESC,id LIMIT 20 OFFSET ?""", (uid,page*20))
         if download:
             return Response(calendar(rows, origin, stamp), mimetype="text/calendar",
                             headers={"Content-Disposition": "attachment; filename=LearnFlow.ics"})
-        count = late if overdue else total-late
-        return render_template("ecosystem/planner.html", rows=rows, page=page,
-                               more=count>(page+1)*20, overdue=overdue, late=late, total=total)
+        count = done if completed else late if overdue else total-late
+        return render_template("ecosystem/planner.html", rows=rows, page=page, weekly=weekly,
+                               completed=completed, done=done, more=count>(page+1)*20,
+                               overdue=overdue, late=late, total=total)
+
+    @app.post("/planner/goal")
+    @require("student")
+    def goal():
+        with s.tx(True) as tx:
+            set_goal(tx, g.user["id"], request.form)
+        return redirect("/planner#weekly", 303)
+
+    @app.route("/planner/task", methods=["GET", "POST"])
+    @app.route("/planner/task/<tid>", methods=["GET", "POST"])
+    @require("student")
+    def personal_task(tid=None):
+        uid = g.user["id"]
+        stamp = now()
+        task = {}
+        with s.tx(request.method == "POST") as tx:
+            if tid:
+                task = tx.one("SELECT * FROM personal_tasks WHERE uid=? AND id=?",
+                              (uid,tid), request.method == "POST")
+                if not task:
+                    raise Missing()
+            if request.method == "POST":
+                view = change_task(tx, uid, task, request.form, stamp)
+                if view is not None:
+                    return redirect("/planner?view=" + view, 303)
+                return render_template("ecosystem/task.html", task=task, conflict=request.form), 409
+        return render_template("ecosystem/task.html", task=task)
 
     @app.get("/analytics")
     @app.get("/admin/analytics")

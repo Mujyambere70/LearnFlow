@@ -59,6 +59,15 @@ def check(folder):
             p.goto(base + "/lesson/" + lesson["id"] + "#assessment")
             p.fill("#written-answer", lesson["answer"])
             p.select_option("#choice1", "option B")
+            p.locator("[data-quiz-draft] [data-keep]").click()
+            p.reload()
+            p.locator("[data-quiz-draft] [data-load]").click()
+            expect(p.locator("#choice1")).to_have_value("option B")
+            expect(p.locator("#written-answer")).to_have_value(lesson["answer"])
+            p.once("dialog",lambda dialog:dialog.accept())
+            p.locator("[data-quiz-draft] [data-delete]").click()
+            expect(p.locator("[data-quiz-draft] [data-load]")).to_be_hidden()
+            print("Quiz draft restored the written answer and choice at 390px.")
             with p.expect_navigation():
                 p.click("#theory-form button")
             expect(p.locator(".quiz-feedback")).to_be_focused()
@@ -85,6 +94,10 @@ def check(folder):
             with p.expect_navigation():
                 p.locator('button[value="course"]').click()
             p.fill('[name=answer0]', lesson["answer"])
+            p.locator("[data-quiz-draft] [data-keep]").click()
+            p.reload()
+            p.locator("[data-quiz-draft] [data-load]").click()
+            expect(p.locator("[name=answer0]")).to_have_value(lesson["answer"])
             with p.expect_navigation():
                 p.locator("#attempt button").click()
             expect(p.locator("#study-result")).to_be_focused()

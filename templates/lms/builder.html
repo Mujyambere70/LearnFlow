@@ -55,7 +55,7 @@
 <div>{% if not c %}{% set c={} %}{% endif %}
 <form class="panel" method="post">{{action('course')}}{{input('title','Title',c.title)}}{{area('summary','Summary',c.summary)}}
 {{select('level','Difficulty',levels,c.level)}}{{select('language','Language',langs,c.language)}}{{input('tags','Category tags',c.tags)}}{{save('Save course')}}</form>
-{% if c %}<div class="between"><a href="/course/{{c.id}}">{{t('Preview')}}</a><b>{{t(c.state)}}</b>
+{% if c %}<div class="between">{% if user.role in ('owner','instructor') %}<a href="/builder/{{c.id}}/progress">{{t('Course progress')}}</a>{% endif %}<a href="/course/{{c.id}}">{{t('Preview')}}</a><b>{{t(c.state)}}</b>
 {% if lessons and c.state=='draft' %}<form method="post">{{action('submit')}}{{submit('Submit for approval')}}</form>{% endif %}</div>
 <p>{{t('Editing returns the course to draft.')}} {% if user.role in ('owner','manager') %}{{t('Use Save and publish to keep the course live.')}}{% endif %}</p>
 {% for m in modules %}<h2 translate="no">{{m.title}}</h2>

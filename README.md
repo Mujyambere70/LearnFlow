@@ -406,3 +406,23 @@ In **StudyMate > Practice**, select a range of up to 20 questions. The course li
 After a written course practice quiz, **Retry missed questions** opens a separate attempt for up to 24 hours. The original score stays in Results. The questions must still be accessible and have unambiguous answers in the current course. A retry uses the current answer key. Lesson exams and card-based completion requirements are separate from this practice tool.
 
 Long transcripts display 50 lines at a time. Search covers the full text. Clear the search to return to the first page. In Builder, you can undo a replacement to retrieve edited caption text after selecting a new video. Check the timing before saving it with the new recording.
+
+## Weekly goals and personal tasks
+
+Open **Study planner > Set weekly goal** to choose a target in minutes. The week runs from Monday to Sunday in UTC. Only distinct minutes recorded by LearnFlow count. Today shows the goal, minutes left and active study days. Removing the goal keeps the activity history.
+
+Use **Add personal task** for your own deadlines. Change the date, mark the task complete or reopen it from **Completed tasks**. If another tab changes the same task, check the latest version before saving again. Deletion requires confirmation and is permanent. Personal tasks do not trigger outgoing reminders. Upcoming task titles and links appear in your downloaded calendar. Keep that file private.
+
+The two new tables, weekly_goals and personal_tasks, are created at startup. Use a database-native backup for full recovery. Like other Phase 6 data, these tables are outside the application content export.
+
+## Quiz drafts, review and reports
+
+- On a lesson quiz or an untimed StudyMate quiz, choose **Save draft on this device** and later **Load draft**. The copy is local to this browser and account. Signing out or clearing site data removes it. A draft earns no credit and cannot extend an attempt. Save your answers before leaving and submit to receive a score.
+- **Results > Review list** groups unsuccessful attempts by unfinished lesson or unsolved PyJudge problem. Passing removes the item from the list and keeps the earlier scores in Results.
+- Use **Download scores** in Theory quiz, StudyMate or PyJudge to export all available pages in that tab. Theory filters apply to the CSV. Files omit answers and source code. PyJudge scores are client-reported practice. Download your own source separately and inspect it before running it.
+- **My certificates** includes links to issued course and path awards. Print a personal progress summary or save it as a PDF. The summary is unofficial. Use the verification links to check individual awards.
+- Open **Builder > Course progress** for lesson totals and a CSV. Owners can see every course and instructors can see their own. Only active enrolled students count. A learner with three attempts and one pass contributes three attempts, one learner who tried and one who passed. Small groups may still be identifiable from totals.
+
+## Moving study materials
+
+In Notebook, filter titles or download the current editor text, including unsaved changes. In Flashcards, download a deck as JSON and import it under a new title. Each import accepts up to 500 unique pairs and 2 MB of UTF-8 JSON. Review schedules, account details and course links stay out of the file. Check the text before sharing it.

@@ -10,6 +10,7 @@
 <a href="/results?tab=theory">{{t('Results')}}</a></div></section>
 {% elif request.args.get('result') and enrolled and user.role=='student' %}
 <p id="quiz-result" role="status">{{t('Result unavailable. Check your saved results.')}} <a href="/results">{{t('Results')}}</a></p>{% endif %}
+{% if can_manage and user.role in ('owner','instructor') %}<a class="btn quiet" href="/builder/{{c.id}}/progress">{{t('Course progress')}}</a>{% endif %}
 {% if enrolled or (user and user.role=='owner') %}<a class="btn quiet" href="/course/{{c.id}}/results">{{t('Quiz results')}}</a>{% endif %}
 <p translate="no">{{c.summary}}</p>
 {% if enrolled %}

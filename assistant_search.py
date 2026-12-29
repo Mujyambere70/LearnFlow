@@ -66,6 +66,12 @@ def shortcut(question, terms, lang, student=False):
             description, url = "Theory quiz", "/results?tab=theory"
         elif mentions("studymate typing flashcards карточки карточек frappe fichas البطاقات", "打字 闪卡"):
             description, url = "StudyMate", "/results?tab=study"
+    elif student and mentions("certificate certificates awards сертификат сертификаты сертификатов certificats certificat certificados certificado الشهادات شهادة", "证书"):
+        label, description, url = "My certificates", "Verify", "/achievements"
+    elif student and mentions("retry mistakes revision errors ошибки повторить erreurs errores أخطاء", "重试 错题"):
+        label, description, url = "Review list", "Try again", "/results/review"
+    elif student and mentions("goal goals цель цели objectif objectifs meta metas أهداف", "目标"):
+        label, description, url = "Weekly goal", "Study planner", "/planner#weekly"
     elif student and mentions("planner deadline deadlines overdue планировщик сроки дедлайн дедлайны просрочено échéances échéance agenda retard plazos pendientes atrasadas المخطط المواعيد متأخرة", "截止日期 逾期 学习计划"):
         label, description, url = "Study planner", "Upcoming deadlines", "/planner"
         if mentions("overdue просрочено atrasadas retard متأخرة", "逾期"):

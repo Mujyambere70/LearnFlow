@@ -1,6 +1,7 @@
 """One study hub, with shareable tab URLs and private records."""
 
-from flask import g, request, render_template, redirect, url_for, abort
+import json
+from flask import g, request, render_template, redirect, url_for, abort, Response
 from db import Invalid
 from study_store import BUILTIN, SCALES, NoteConflict
 
@@ -22,6 +23,47 @@ TERMS = {
 
 def setup(app, s, require):
     app.jinja_env.globals.update(study_tabs=TABS, study_terms=TERMS)
+
+    @app.get("/study/deck/<deck>.json")
+    @require()
+    def export_deck(deck):
+        data = s.deck_cards(g.user["id"], deck)
+        package = dict(format="learnflow-cards-1", title=data["selected"]["title"],
+                       cards=[[row["front"], row["back"]] for row in data["cards"]])
+        return Response(json.dumps(package, ensure_ascii=False), mimetype="application/json",
+                        headers={"Content-Disposition": 'attachment; filename="LearnFlow-cards.json"'})
+
+    @app.post("/study/deck/import")
+    @require()
+    def import_deck():
+        upload = request.files.get("deck_file")
+        if not upload:
+            raise Invalid()
+        try:
+            raw = upload.read(2_000_001)
+            if len(raw) > 2_000_000:
+                raise Invalid()
+            record = json.loads(raw.decode("utf-8-sig"))
+        except (ValueError, RecursionError):
+            raise Invalid() from None
+        if not isinstance(record, dict) or record.get("format") != "learnflow-cards-1":
+            raise Invalid()
+        pairs = record.get("cards")
+        if not isinstance(pairs, list) or not 1 <= len(pairs) <= 500:
+            raise Invalid()
+        unique = set()
+        for pair in pairs:
+            if not isinstance(pair, list) or len(pair) != 2:
+                raise Invalid()
+            for text in pair:
+                if (not isinstance(text, str) or not text.strip() or len(text) > 30000
+                        or "\0" in text or any(0xD800 <= ord(c) <= 0xDFFF for c in text)):
+                    raise Invalid()
+            unique.add(tuple(pair))
+        if len(unique) != len(pairs):
+            raise Invalid()
+        deck = s.new_deck(g.user["id"], {"title":request.form.get("title", "")}, pairs)
+        return redirect(url_for("study_tab", tab="cards", deck=deck), 303)
 
     @app.get("/study")
     @require()

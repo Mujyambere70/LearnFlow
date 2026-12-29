@@ -1,5 +1,6 @@
 <section class="daily">
-<div class="between"><h1>{{web.single.dashboard.title if web.single.dashboard else t('Today')}}</h1><a href="/results">{{t('Results')}}</a><a href="/offline">{{t('Offline workspace')}} ↗</a></div>
+<div class="between"><h1>{{web.single.dashboard.title if web.single.dashboard else t('Today')}}</h1><a href="/results">{{t('Results')}}</a><a href="/results/review">{{t('Review list')}}</a><a href="/achievements">{{t('My certificates')}}</a><a href="/offline">{{t('Offline workspace')}} ↗</a></div>
+{% if today.weekly.target %}{% set weekly=today.weekly %}{% include 'ecosystem/weekly.html' %}{% endif %}
 <div class="daily-grid">
 <section class="daily-main"><div class="between"><h2>{{t('Active courses')}}</h2><b>{{today.streak}} · {{t('Streak days')}}</b></div>
 {% for c in courses if c.started and c.resume_id %}

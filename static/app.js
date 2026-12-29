@@ -62,3 +62,66 @@ document.addEventListener('keydown', event => {
         window.addEventListener('pageshow',()=>{button.disabled=false;});
     }
 })();
+
+// Local drafts store only the learner's typed answers, never form or session tokens.
+(() => {
+    const bar = document.querySelector('[data-quiz-draft]');
+    const cache = window.flowCache;
+    const form = document.querySelector('#theory-form, #attempt');
+    if (!bar || !cache || !form) return;
+    const key = 'quiz:' + bar.dataset.quizDraft;
+    const version = form.elements.quiz_revision?.value || bar.dataset.quizDraft;
+    const fields = [...form.elements].filter(el => /^(answer|choice)\d*$/.test(el.name));
+    const keep = bar.querySelector('[data-keep]');
+    const load = bar.querySelector('[data-load]');
+    const remove = bar.querySelector('[data-delete]');
+    const status = bar.querySelector('[role=status]');
+    const values = () => fields.map(el => el.value);
+    function read() {
+        const raw = cache.draft(key);
+        let draft;
+        // Leave a damaged local copy removable even when it cannot be loaded.
+        try { draft = raw ? JSON.parse(raw) : null; } catch { draft = null; }
+        const usable = draft?.version === version && Array.isArray(draft.values) &&
+            draft.values.length === fields.length && draft.values.every((v, i) => {
+                const el = fields[i];
+                return typeof v === 'string' && (el.tagName === 'SELECT' ?
+                    [...el.options].some(option => option.value === v) : v.length <= el.maxLength);
+            });
+        remove.hidden = !raw;
+        load.hidden = !usable;
+        status.textContent = raw && !usable ? bar.dataset.changed : '';
+        return usable ? draft.values : null;
+    }
+    function safely(fn) {
+        try { fn(); } catch { status.textContent = bar.dataset.error; }
+    }
+    keep.onclick = () => safely(() => {
+        const prior = read();
+        const answers = values();
+        if (!remove.hidden && JSON.stringify(prior) !== JSON.stringify(answers) &&
+            !confirm(bar.dataset.confirm)) return;
+        cache.saveDraft(key, JSON.stringify({version, values:answers}));
+        read();
+        status.textContent = bar.dataset.saved;
+    });
+    load.onclick = () => safely(() => {
+        const answers = read();
+        if (!answers || (fields.some((el,i) => el.value && el.value !== answers[i]) &&
+            !confirm(bar.dataset.confirm))) return;
+        fields.forEach((el,i) => { el.value = answers[i]; });
+        form.dispatchEvent(new Event('input', {bubbles:true}));
+        status.textContent = bar.dataset.loaded;
+        (fields.find(el => !el.value) || fields[0])?.focus();
+    });
+    remove.onclick = () => safely(() => {
+        if (!confirm(bar.dataset.confirm)) return;
+        cache.saveDraft(key, null);
+        read();
+    });
+    form.addEventListener('input', () => { status.textContent = ''; });
+    window.addEventListener('pageshow', () => safely(read));
+    window.addEventListener('storage', () => safely(read));
+    bar.hidden = false;
+    safely(read);
+})();

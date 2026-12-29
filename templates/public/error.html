@@ -1,6 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}{{ code }}{% endblock %}
 {% block body %}<div class="panel narrow"><h1>{{code}}</h1><p>{{ t({400:'Check your entries and try again.',401:'Sign-in failed. After five attempts, wait 15 minutes.',403:'Access denied',404:'Page not found',413:'File too large',429:'Please wait before trying again.'}.get(code,'Unavailable')) }}</p>
+{% if request.endpoint=='import_deck' and user and code in (400,413) %}
+<p>{{t('Choose a LearnFlow JSON file with up to 500 cards and 2 MB. Use a new title.')}}</p>
+<p><a class="btn" href="/study/cards#import-deck">{{t('Import deck')}}</a></p>
+{% endif %}
 {% if request.endpoint=='study_tab' and request.view_args.tab=='practice' and user %}
 <p><a class="btn" href="/study/practice">{{t('Practice')}}</a> <a href="/results?tab=study">{{t('Results')}}</a></p>
 {% endif %}<a href="/">{{ t('Catalog') }}</a> · <a href="/login">{{t('Sign in')}}</a></div>{% endblock %}

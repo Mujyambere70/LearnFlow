@@ -120,6 +120,10 @@ def main(folder):
         ),
     )
     s.save_portfolio(uid, dict(action="publish"))
+    with s.tx(True) as t:
+        t.run("INSERT INTO weekly_goals VALUES(?,?)",(uid,150))
+        t.run("INSERT INTO personal_tasks(id,uid,title,day) VALUES(?,?,?,?)",
+              ("personal",uid,"Weekly review","2099-02-02"))
     link = s.portfolio(uid)["public_id"]
     quiz = s.start_deck(uid, deck)
     course = "/course/" + cid
@@ -146,6 +150,10 @@ def main(folder):
             "student": [
                 "/results",
                 "/planner",
+                "/planner/task",
+                "/planner?view=completed",
+                "/achievements",
+                "/results/review",
                 "/planner?view=overdue",
                 "/results?tab=theory&outcome=review",
                 "/results?tab=theory&outcome=passed",
@@ -192,6 +200,7 @@ def main(folder):
                 "/cohorts/" + rid,
                 "/builder",
                 "/builder/" + cid,
+                "/builder/" + cid + "/progress",
                 "/code/review/howler",
                 "/code/hello",
             ],

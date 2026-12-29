@@ -131,4 +131,6 @@
 {% for choice in choices %}<option value="{{choice}}" {% if not (feedback and feedback.changed) and request.form.get(field)==choice %}selected{% endif %}>{{choice}}</option>{% endfor %}</select></label>
 {% endfor %}{% if quiz.options %}</div>{% endif %}{% if has_quiz %}
 <div id="quiz-count" role="status" data-missing="{{t('Unanswered questions')}}" data-saving="{{t('Checking your answers…')}}"></div>
-{% endif %}{{submit('Submit quiz' if has_quiz else 'Complete lesson')}}</form>{% endif %}</section>{% endif %}{% endblock %}
+{% endif %}{{submit('Submit quiz' if has_quiz else 'Complete lesson')}}</form>
+{% if has_quiz %}{% set draft_id='lesson:' ~ l.id %}{% include 'lms/draft.html' %}{% endif %}
+{% endif %}</section>{% endif %}{% endblock %}

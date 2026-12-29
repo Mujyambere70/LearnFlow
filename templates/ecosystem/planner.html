@@ -5,16 +5,27 @@
 <h1>{{t('Study planner')}}</h1>
 {% if total>late %}<a class="btn quiet" href="/planner.ics" download>{{t('Download upcoming deadlines')}} (.ics)</a>{% endif %}
 </div>
-<p>{{t('Unfinished lessons and assignments. Dates use UTC. A downloaded calendar does not update automatically.')}}</p>
+<p>{{t('Unfinished lessons and assignments. Dates use UTC. A downloaded calendar does not update automatically.')}} {{t('Calendar files include personal task titles. Keep them private.')}}</p>
+<div class="row"><a class="btn" href="/planner/task">{{t('Add personal task')}}</a>
+<a href="/results/review">{{t('Review list')}}</a></div>
+<section class="panel" id="weekly">
+{% include 'ecosystem/weekly.html' %}
+<details><summary>{{t('Set weekly goal')}}</summary>
+<form class="row" method="post" action="/planner/goal">{{action('set')}}
+<label>{{t('Study minutes per week')}}<input type="number" min="1" max="10080" required name="minutes" value="{{weekly.target or ''}}"></label>{{submit()}}</form>
+{% if weekly.target %}<form method="post" action="/planner/goal">{{action('clear')}}{{submit('Remove goal')}}</form>{% endif %}
+</details></section>
 <nav class="row" aria-label="{{t('Study planner')}}">
-<a href="/planner" {% if not overdue %}class="btn" aria-current="page"{% endif %}>{{t('Upcoming deadlines')}} · {{total-late}}</a>
+<a href="/planner" {% if not overdue and not completed %}class="btn" aria-current="page"{% endif %}>{{t('Upcoming deadlines')}} · {{total-late}}</a>
 <a href="/planner?view=overdue" {% if overdue %}class="btn" aria-current="page"{% endif %}>{{t('Overdue')}} · {{late}}</a>
+<a href="/planner?view=completed" {% if completed %}class="btn" aria-current="page"{% endif %}>{{t('Completed tasks')}} · {{done}}</a>
 </nav>
 {% for item in rows %}
-{% if loop.changed(item.day) %}<h2><time datetime="{{item.day}}">{{item.day}}</time></h2>{% endif %}
-{% include 'ecosystem/deadline.html' %}
+{% if completed %}<a class="deadline-link" href="/planner/task/{{item.id}}"><strong translate="no" dir="auto">{{item.title}}</strong><small>{{item.completed|utc}}</small></a>
+{% else %}{% if loop.changed(item.day) %}<h2><time datetime="{{item.day}}">{{item.day}}</time></h2>{% endif %}
+{% include 'ecosystem/deadline.html' %}{% endif %}
 {% else %}<p>{{t('No records')}}</p>{% endfor %}
-{% set view='overdue' if overdue else 'upcoming' %}
+{% set view='completed' if completed else 'overdue' if overdue else 'upcoming' %}
 <div class="row">
 {% if page %}<a href="?view={{view}}&amp;page={{page-1}}">{{t('Previous')}}</a>{% endif %}
 {% if more %}<a href="?view={{view}}&amp;page={{page+1}}">{{t('Next')}}</a>{% endif %}

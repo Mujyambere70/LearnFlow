@@ -1,6 +1,6 @@
 <a class="deadline-link" href="{{item.url}}">
 <strong translate="no" dir="auto">{{item.title}}</strong>
 <span translate="no" dir="auto">{{item.parent}}</span>
-<small>{{t('Cohorts' if item.kind=='task' else 'Course')}} · <bdi dir="ltr">{{item.due|utc if item.kind=='task' else item.day}}</bdi>
+<small>{{t({'task':'Cohorts','personal':'Personal task','lesson':'Course'}[item.kind])}} · <bdi dir="ltr">{{item.due|utc if item.kind=='task' else item.day}}</bdi>
 {% if item.kind=='task' and item.overdue %} · {{t('Submissions closed')}}{% endif %}</small>
 </a>

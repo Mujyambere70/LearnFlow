@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Personal task')}}{% endblock %}
+{% block body %}
+<a href="/planner">{{t('Study planner')}}</a>
+<h1>{{t('Personal task' if task else 'Add personal task')}}</h1>
+{% if conflict %}<div class="panel" role="alert">{{t('Your changes were not saved')}}
+<p>{{t('This task changed in another tab. Review the current version below.')}}</p>
+{% if conflict.title %}<p translate="no" dir="auto">{{conflict.title}} · {{conflict.day}}</p>{% endif %}</div>{% endif %}
+<section class="panel narrow">
+<form method="post">{{action('save')}}<input type="hidden" name="revision" value="{{task.revision}}">
+{{input('title','Title',task.title,extra='maxlength="160" dir="auto"')}}{{input('day','Deadline',task.day,'date')}}{{submit()}}</form>
+{% if task %}
+<form method="post">{{action('reopen' if task.completed else 'complete')}}<input type="hidden" name="revision" value="{{task.revision}}">
+{{submit('Reopen task' if task.completed else 'Mark complete')}}</form>
+<details><summary>{{t('Delete task')}}</summary><form method="post">{{action('delete')}}
+<input type="hidden" name="revision" value="{{task.revision}}">
+<label><input type="checkbox" name="confirm" value="yes" required>{{t('Permanently delete this task')}}</label>
+{{submit('Delete task')}}</form></details>
+{% endif %}</section>
+{% endblock %}

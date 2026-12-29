@@ -7,7 +7,7 @@
 {% for row in rows %}
 {% set total=row.has_quiz if course else row.total %}
 {% for start in range(0,total,20) %}
-<option value="{{start//20}}:{{row.id if course else row.topic}}" translate="no">{{row.title if course else row.topic}} · {{start+1}}–{{[start+20,total]|min}} / {{total}}</option>
+<option value="{{start//20}}:{{row.id if course else row.topic}}" {% if course and start==0 and request.args.get('cid')==row.id %}selected{% endif %} translate="no">{{row.title if course else row.topic}} · {{start+1}}–{{[start+20,total]|min}} / {{total}}</option>
 {% endfor %}{% endfor %}
 </select></label>
 <button name="mode" value="{{mode}}">{{t('Course quiz' if course else 'Start quiz')}}</button></form>
@@ -40,7 +40,9 @@
 <label>{{t('Type the passage')}}<textarea required name="typed" maxlength="500" dir="ltr" rows="5" spellcheck="false" autocomplete="off"></textarea></label>
 {% else %}{% if attempt.timed %}<p>{{t('Seconds left')}} · <b id="timer" role="timer" data-time="{{attempt.left}}">{{attempt.left}}</b></p>{% endif %}
 {% for q in attempt.questions %}<label><span translate="no">{{t(q) if attempt.timed else q}}</span><input name="answer{{loop.index0}}" maxlength="30000"></label>{% endfor %}{% endif %}
-{{submit('Finish')}}</form>{% endif %}
+{{submit('Finish')}}</form>
+{% if not attempt.typing and not attempt.timed %}{% set draft_id='practice:' ~ attempt.id %}{% include 'lms/draft.html' %}{% endif %}
+{% endif %}
 {% if attempt.retryable %}<form method="post">{{action('retry_missed')}}
 <input type="hidden" name="id" value="{{attempt.id}}">{{submit('Retry missed questions')}}</form>{% endif %}
 <p><a href="/study/practice">{{t('Practice')}}</a></p></section>

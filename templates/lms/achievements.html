@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}{{t('My certificates')}}{% endblock %}
+{% block head %}<script defer src="/static/record.js"></script>{% endblock %}
+{% block body %}
+<div class="between no-print"><a href="/results">{{t('Results')}}</a><a href="/portfolio">{{t('My portfolio')}}</a>
+<button type="button" id="print-record" hidden>{{t('Print or save as PDF')}}</button></div>
+<h1>{{t('My certificates')}}</h1>
+<p><strong translate="no">{{user.name}}</strong> · {{date(issued)}}</p>
+<p>{{t('Personal progress summary. Use each certificate link to verify an award.')}}</p>
+<div class="cards">{% for a in awards %}
+<section class="panel"><small>{{t('Course' if a.kind=='course' else 'Learning path')}} · {{date(a.issued)}}</small>
+<h2 dir="auto" translate="no">{{a.title}}</h2><p translate="no">{{a.learner}}</p>
+<div class="row">
+<a class="btn no-print" href="{{'/paths' if a.kind=='track' else ''}}/certificate/{{a.id}}.pdf">{{t('Download certificate')}}</a>
+<a class="verify-award" data-origin="{{origin}}" href="/verify/{{'track/' if a.kind=='track' else ''}}{{a.id}}">{{t('Verify')}}</a></div>
+<small dir="ltr">{{a.id}}</small>
+</section>{% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
+<h2>{{t('Course progress')}}</h2>
+{% for c in courses %}<section class="panel"><div class="between">
+<h3><a href="/course/{{c.id}}" translate="no">{{c.title}}</a></h3>
+<strong><bdi>{{c.done}} / {{c.total}}</bdi> · {{progress(c.done,c.total)}}</strong>
+{% if c.resume_id %}<a class="no-print" href="/lesson/{{c.resume_id}}">{{t('Resume lesson')}}</a>{% endif %}
+</div></section>{% else %}<p>{{t('No records')}}</p>{% endfor %}
+{% endblock %}

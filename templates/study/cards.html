@@ -6,11 +6,18 @@
 {% for d in decks %}<a class="deck" href="?deck={{d.id}}" {% if selected.id==d.id %}aria-current="page"{% endif %}>{% if d.id in builtin %}{{t(d.title)}}{% else %}<span translate="no">{{d.title}}</span>{% endif %}</a>{% endfor %}
 <details id="new" {% if request.args.get('cid') %}open{% endif %}><summary>{{t('New deck')}}</summary>
 <form method="post">{{action('new')}}{{input('title','Title')}}{{course_picker()}}{{submit()}}</form></details>
+<details id="import-deck"><summary>{{t('Import deck')}}</summary>
+<p>{{t('Choose a LearnFlow JSON file with up to 500 cards and 2 MB. Use a new title.')}}</p>
+<form method="post" action="/study/deck/import" enctype="multipart/form-data">{{token()}}
+{{input('title','Title',extra='maxlength="80"')}}
+<label>{{t('Flashcards')}} (.json)<input type="file" accept="application/json,.json" name="deck_file" required></label>
+{{submit('Import deck')}}</form></details>
 </aside><div>
 <section class="panel">
 <div class="between"><h2>{% if selected.id in builtin %}{{t(selected.title)}}{% else %}<span translate="no">{{selected.title}}</span>{% endif %}</h2><span class="badge">{{t('Due')}} · {{due|length}} / {{cards|length}}</span></div>
 {% for c in courses if selected.cid==c.id %}<a href="/course/{{c.id}}" translate="no">{{c.title}}</a>{% endfor %}
-{% if cards %}<form method="post" action="/study/practice">{{action('deck')}}<input type="hidden" name="deck" value="{{selected.id}}">{{submit('Practice quiz')}}</form>{% endif %}
+{% if cards %}<div class="row"><a href="/study/deck/{{selected.id}}.json" download>{{t('Download deck')}} (.json)</a>
+<form method="post" action="/study/practice">{{action('deck')}}<input type="hidden" name="deck" value="{{selected.id}}">{{submit('Practice quiz')}}</form></div>{% endif %}
 {% if due %}{% set card=due[0] %}
 <div class="study-card">
 <strong translate="no" dir="auto">{{card.front}}</strong>

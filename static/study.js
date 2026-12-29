@@ -49,3 +49,34 @@ if (speechStatus) {
     });
     window.addEventListener('pagehide', () => synth?.cancel());
 }
+
+const noteSearch = document.querySelector('[data-note-search]');
+if (noteSearch) {
+    const box = noteSearch.querySelector('input');
+    const links = noteSearch.closest('aside').querySelectorAll('a.deck');
+    const count = document.getElementById('note-count');
+    noteSearch.hidden = false;
+    box.oninput = () => {
+        const term = box.value.toLocaleLowerCase().trim();
+        let matches = 0;
+        for (const link of links) {
+            link.hidden = !link.textContent.toLocaleLowerCase().includes(term);
+            if (!link.hidden) matches++;
+        }
+        count.textContent = term ? matches + ' / ' + links.length : '';
+    };
+    box.oninput();
+}
+const exportNote = document.getElementById('export-note');
+if (exportNote) {
+    exportNote.hidden = false;
+    exportNote.onclick = () => {
+        const editor = document.getElementById('editor');
+        const title = editor.form.elements.title.value;
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([title, '\n\n', editor.value], {type:'text/plain;charset=utf-8'}));
+        link.download = 'LearnFlow-note.txt';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    };
+}

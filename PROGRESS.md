@@ -242,3 +242,11 @@ I tested a course with 42 written questions and a personal topic with 25. The fi
 The planner now selects each requested window in the database, including the three most recent overdue entries on Today. The original calendar still includes every upcoming entry. A test walks 45 past deadlines in reverse order. The Owner database preview has stable page ordering and the audit log supports account and event filters.
 
 A Chromium check used 115 captions and found the final cue from a search on an earlier page. A simulated 1 GB memory report disabled automatic decoding. Selecting another upload and choosing Undo restored edited caption text. A real 44:59 run on the previous revision used repeated lesson audio and generated 473 captions ending at 2699 seconds. Neither run measures transcription accuracy or real low-memory phone performance.
+
+## From a missed quiz to a study plan
+
+I wanted to find unfinished work without paging through old scores. I failed the same lesson twice, checked that it appeared once in the review list and passed it on the third attempt. Both failures stayed in Results. The instructor export counted three attempts by one student. I also tested course withdrawal, a change of instructor and requests for another account's saved code.
+
+A 390 px browser test restored a written answer and a selected choice after reload. On a 360 px page I set a goal, added a task with a Cyrillic title, checked its calendar entry and marked it complete. I opened the printable summary, downloaded a certificate and a score file, filtered notebook titles, exported an unsaved edit and imported a downloaded deck. Invalid card pairs left no partial deck.
+
+I tested 144 views in six languages with 36 expected access denials. A separate local PostgreSQL sample ran 1,440 timed operations for 32 students. I restored the dump into a second database and compared every row across 60 tables, including goals and tasks. I added that row comparison to the automated recovery test. These measurements describe synthetic accounts on the test machine. Real mobile devices, large production classes and external delivery still need separate checks.

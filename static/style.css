@@ -808,3 +808,14 @@ dialog .row {
 .deadline-link span, .deadline-link small { font-weight: 400 }
 .deadline-link:hover, .deadline-link:focus-visible { background: var(--hero) }
 article[id^="task-"]:target { outline: 3px solid var(--green); scroll-margin-top: 1rem }
+
+@media print {
+    body:has(#print-record) :is(header,footer,.no-print,dialog,.skip) { display:none }
+    body:has(#print-record), body:has(#print-record) .panel {
+        background:white; color:black; box-shadow:none; break-inside:auto
+    }
+    body:has(#print-record) .panel { break-inside:avoid }
+    body:has(#print-record) .cards { display:block }
+    body:has(#print-record) :is(a,strong,small) { color:black }
+    body:has(#print-record) .verify-award::after { content:' ' attr(data-origin) attr(href); overflow-wrap:anywhere }
+}

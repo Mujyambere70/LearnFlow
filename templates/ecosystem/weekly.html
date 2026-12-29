@@ -1,0 +1,11 @@
+<div class="between">
+<h2><a href="/planner#weekly">{{t('Weekly goal')}}</a></h2>
+<small>{{date(weekly.start)}} – {{date(weekly.end)}} UTC</small>
+</div>
+<div class="row">
+<b>{{weekly.minutes}}{% if weekly.target %} / {{weekly.target}}{% endif %} {{t('Minutes')}} · {{weekly.days}} {{t('Study days')}}</b>
+{% if weekly.target %}
+<progress aria-label="{{t('Weekly goal')}}" value="{{[weekly.minutes,weekly.target]|min}}" max="{{weekly.target}}"></progress>
+<span>{{t('Minutes left')}} · {{weekly.left}}</span>
+{% endif %}
+</div>

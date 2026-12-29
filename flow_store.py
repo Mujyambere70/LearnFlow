@@ -3,7 +3,7 @@
 import json
 import re
 from datetime import date
-from planner import pending
+from planner import pending, weekly_progress
 from db import Invalid, Missing, key, now
 from study_store import BUILTIN, WORDS, grade_plan
 
@@ -113,6 +113,7 @@ class FlowMixin:
         stamp = now()
         day = stamp // 86400
         with self.tx() as t:
+            weekly = weekly_progress(t, uid, stamp)
             entries, _, overdue_count = pending(t, uid, stamp)
             upcoming = [item for item in entries if not item["overdue"]]
             late = [item for item in entries if item["overdue"]]
@@ -149,7 +150,7 @@ class FlowMixin:
         while start - streak in days:
             streak += 1
         return dict(
-            deadlines=upcoming,
+            weekly=weekly, deadlines=upcoming,
             overdue=late,
             overdue_count=overdue_count,
             due=counts,
