@@ -16,6 +16,13 @@
 {% for key,label in [('courses','All courses'),('theory','Theory quiz'),('code','PyJudge'),('study','StudyMate')] %}
 <a href="/results?tab={{key}}" {% if key==tab %}aria-current="page" class="btn"{% endif %}>{{t(label)}}</a>
 {% endfor %}</nav>
+{% if tab=='theory' %}
+<nav class="row" aria-label="{{t('Theory quiz')}}">
+{% for key,label in [('', 'All attempts'),('review', 'Needs review'),('passed','Passed')] %}
+<a href="?tab=theory{% if key %}&amp;outcome={{key}}{% endif %}" {% if outcome==key %}aria-current="page" class="btn quiet"{% endif %}>{{t(label)}}</a>
+{% endfor %}
+</nav>
+{% endif %}
 {% if tab=='code' %}<p>{{t('Your browser runs the code and reports the results.')}}</p>{% endif %}
 {% if recent %}
 <h2>{{t('Recent results')}}</h2>
@@ -39,8 +46,8 @@
 {% else %}<p>{{t('No records')}}</p>{% endfor %}
 </div>
 <div class="row">
-{% if page %}<a href="?tab={{tab}}&amp;page={{page-1}}">{{t('Previous')}}</a>{% endif %}
-{% if more %}<a href="?tab={{tab}}&amp;page={{page+1}}">{{t('Next')}}</a>{% endif %}
+{% if page %}<a href="?tab={{tab}}{% if outcome %}&amp;outcome={{outcome}}{% endif %}&amp;page={{page-1}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?tab={{tab}}{% if outcome %}&amp;outcome={{outcome}}{% endif %}&amp;page={{page+1}}">{{t('Next')}}</a>{% endif %}
 </div>
 {% endblock %}
 {% macro practice(r,tab) %}

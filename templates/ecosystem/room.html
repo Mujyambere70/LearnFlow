@@ -3,13 +3,29 @@
 {% block title %}{{room.title}}{% endblock %}
 {% block body %}
 <a href="/cohorts">All cohorts</a><h1>{{room.title}}</h1>
+{% if conflict %}
+<section class="panel" role="alert">
+<h2>{{t('Your changes were not saved')}}</h2>
+<p>{{t('The submission changed or the deadline passed. Copy your text before leaving this page.')}}</p>
+<label>{{t('Your work')}}<textarea readonly rows="6">{{conflict.body}}</textarea></label>
+<a href="#task-{{conflict.task}}">{{t('Review')}}</a>
+</section>
+{% endif %}
 {% if host %}<div class="row">{{control('issue','Replace invite code')}}{{control('revoke','Revoke invite')}}</div>
 {% if invite %}<p class="panel">Copy this code now. It is shown only once. <code>{{invite}}</code></p>{% endif %}
 <details class="panel"><summary>New assignment</summary><form method="post">{{action('assign')}}{{input('title','Assignment title')}}{{area('brief','Instructions')}}{{input('due','Deadline UTC','','datetime-local')}}{{submit('Assign')}}</form></details>
 {% else %}<details><summary>Leave cohort</summary>{{control('leave','Leave and withdraw shared work')}}</details>{% endif %}
 <div class="split"><div><h2>Peer review</h2>
-{% for task in tasks %}<article class="panel"><h3>{{task.title}}</h3><p>{{task.brief}}</p><p>{{task.due|utc}}</p>
-{% if task.due>stamp %}<details><summary>Submit privately</summary><form method="post">{{action('submit')}}<input name="task" type="hidden" value="{{task.id}}">{{area('body','Your work')}}<p>Replacing a submission removes earlier reviews. Share separately after saving.</p>{{submit('Save private copy')}}</form></details>{% endif %}
+{% for task in tasks %}<article class="panel" id="task-{{task.id}}" tabindex="-1"><h3>{{task.title}}</h3><p>{{task.brief}}</p><p>{{task.due|utc}}</p>
+{% set own=works|selectattr('task','equalto',task.id)|selectattr('uid','equalto',user.id)|first %}
+{% if own %}<strong class="badge">{{t('Submitted')}}</strong>{% endif %}
+{% if task.due>stamp %}<details><summary>{{t('Edit submission' if own else 'Submit privately')}}</summary>
+<form method="post">{{action('submit')}}<input name="task" type="hidden" value="{{task.id}}">
+<input name="version" type="hidden" value="{{own.id if own else ''}}">
+<label>{{t('Your work')}}<textarea name="body" rows="6" maxlength="12000" required>{{own.body if own else ''}}</textarea></label>
+{% if own %}<p>{{t('Changing your work removes earlier reviews and makes the new version private.')}}</p>{% endif %}
+{{submit('Save changes' if own else 'Save private copy')}}</form></details>
+{% else %}<p>{{t('Submissions closed')}}</p>{% endif %}
 {% for w in works if w.task==task.id %}<section class="milestone"><b>{{w.name}} · {{'Shared with members' if w.shared else 'Private'}}</b><p class="preline">{{w.body}}</p>
 {% if w.uid==user.id %}{{control('close' if w.shared else 'open','Make private' if w.shared else 'Share with cohort for review',w.id)}}
 {% elif not reviews|selectattr('work_id','equalto',w.id)|selectattr('uid','equalto',user.id)|list %}

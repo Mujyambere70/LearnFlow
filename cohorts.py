@@ -9,6 +9,10 @@ from cms_store import timestamp
 from paths import author
 
 
+class SubmissionConflict(Invalid):
+    """The student needs to recover their text before retrying."""
+
+
 def digest(code):
     return hashlib.sha256(code.encode()).hexdigest()
 
@@ -209,17 +213,21 @@ class CohortMixin:
                 )
             elif action == "submit":
                 task = field(d, "task")
-                if not t.one(
-                    "SELECT 1 FROM tasks WHERE room=? AND id=? AND due>?",
-                    (rid, task, now()),
-                ):
+                assignment = t.one("SELECT due FROM tasks WHERE room=? AND id=?", (rid, task))
+                if not assignment:
                     raise Invalid()
-                # Replacing a draft clears scores for the previous version and resets visibility.
-                t.run("DELETE FROM work WHERE uid=? AND task=?", (uid, task))
-                t.run(
-                    "INSERT INTO work VALUES(?,?,?,?,0)",
-                    (key(), task, uid, field(d, "body", 12000)),
-                )
+                body = field(d, "body", 12000).replace("\r\n", "\n")
+                previous = t.one("SELECT id,body FROM work WHERE uid=? AND task=?", (uid, task))
+                # Repeated delivery must preserve sharing and all feedback.
+                if previous and previous["body"].replace("\r\n", "\n") == body:
+                    return
+                if assignment["due"] <= now() or d.get("version", "") != (
+                    previous["id"] if previous else ""
+                ):
+                    raise SubmissionConflict()
+                if previous:
+                    t.run("DELETE FROM work WHERE id=?", (previous["id"],))
+                t.run("INSERT INTO work VALUES(?,?,?,?,0)", (key(), task, uid, body))
             elif action in ("open", "close", "moderate", "review", "hide_review"):
                 wid = field(d, "id")
                 w = t.one(

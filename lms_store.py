@@ -114,10 +114,12 @@ class LmsMixin:
             rows = t.all(
                 """WITH progress AS (
        SELECT m.cid,l.id,d.lid,
-       ROW_NUMBER() OVER (PARTITION BY m.cid ORDER BY d.lid IS NOT NULL,COALESCE(mo.featured,0) DESC,COALESCE(lo.featured,0) DESC,m.pos,m.id,l.pos,l.id) seq
+       ROW_NUMBER() OVER (PARTITION BY m.cid ORDER BY d.lid IS NOT NULL,exam.lid IS NOT NULL,
+           COALESCE(mo.featured,0) DESC,m.pos,m.id,COALESCE(lo.featured,0) DESC,l.pos,l.id) seq
        FROM modules m JOIN lessons l ON l.mid=m.id
        LEFT JOIN catalog_order mo ON mo.kind='module' AND mo.item=m.id
        LEFT JOIN catalog_order lo ON lo.kind='lesson' AND lo.item=l.id
+       LEFT JOIN files exam ON exam.lid=l.id AND exam.kind='assessment' AND exam.content LIKE '!final%'
        LEFT JOIN completions d ON d.lid=l.id AND d.uid=?
    )
    SELECT c.*,u.name,e.started,r.rating,r.reviews,
@@ -163,9 +165,13 @@ class LmsMixin:
 
             hits = []
             for lesson in matches:
-                if not (
-                    contains(lesson, ("title", "lab")) or (lab_search and lesson["lab"])
-                ):
+                deck = lesson["lab"].startswith("deck:")
+                if deck:
+                    match = needle in {"flashcards", "studymate", "карточки", "cartes",
+                                       "tarjetas", "بطاقات", "闪卡"}
+                else:
+                    match = bool(lesson["lab"]) and (lab_search or contains(lesson, ("lab",)))
+                if not (match or contains(lesson, ("title",))):
                     continue
                 lesson["can_open"] = bool(lesson["enrolled"]) or self.can_manage_course(
                     u, lesson["owner"]
@@ -355,11 +361,13 @@ class LmsMixin:
    LEFT JOIN catalog_order mo ON mo.kind='module' AND mo.item=m.id
    LEFT JOIN catalog_order lo ON lo.kind='lesson' AND lo.item=l.id
    LEFT JOIN completions d ON d.lid=l.id AND d.uid=? WHERE m.cid=?
-   ORDER BY COALESCE(mo.featured,0) DESC,COALESCE(lo.featured,0) DESC,m.pos,m.id,l.pos,l.id""",
+   ORDER BY COALESCE(mo.featured,0) DESC,m.pos,m.id,COALESCE(lo.featured,0) DESC,l.pos,l.id""",
                 (uid, cid),
             )
             assets = t.all(
-                """SELECT f.lid,f.kind,CASE WHEN f.kind IN ('transcript','assessment') AND ?=1 THEN f.content END AS text_data
+                """SELECT f.lid,f.kind,
+                CASE WHEN f.kind='assessment' AND f.content LIKE '!final%' THEN 1 ELSE 0 END AS is_final,
+                CASE WHEN f.kind IN ('transcript','assessment') AND ?=1 THEN f.content END AS text_data
                 FROM files f JOIN lessons l ON l.id=f.lid JOIN modules m ON m.id=l.mid WHERE m.cid=? AND f.kind NOT LIKE 'part:%'""",
                 (int(edit), cid),
             )
@@ -369,6 +377,7 @@ class LmsMixin:
                 row["has_" + asset["kind"]] = True
                 if asset["kind"] == "assessment":
                     row["choices"] = asset["text_data"]
+                    row["final"] = bool(asset["is_final"])
                 elif asset["text_data"]:
                     row["speech_language"], row["transcript"] = lesson_media.decode(asset["text_data"])
             reviews = t.all(
@@ -384,9 +393,8 @@ class LmsMixin:
                 can_manage=self.can_manage_course(u, c["owner"]),
                 reviews=reviews,
                 cert=cert,
-                resume=next(
-                    (x for x in rows if not x["done"]), rows[0] if rows else None
-                ),
+                resume=min((x for x in rows if not x["done"]),
+                           key=lambda x: x.get("final", False), default=None),
                 done=sum(bool(x["done"]) for x in rows),
             )
 

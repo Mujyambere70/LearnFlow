@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Study planner')}}{% endblock %}
+{% block body %}
+<div class="between">
+<h1>{{t('Study planner')}}</h1>
+{% if total>late %}<a class="btn quiet" href="/planner.ics" download>{{t('Download upcoming deadlines')}} (.ics)</a>{% endif %}
+</div>
+<p>{{t('Unfinished lessons and assignments. Dates use UTC. A downloaded calendar does not update automatically.')}}</p>
+<nav class="row" aria-label="{{t('Study planner')}}">
+<a href="/planner" {% if not overdue %}class="btn" aria-current="page"{% endif %}>{{t('Upcoming deadlines')}} · {{total-late}}</a>
+<a href="/planner?view=overdue" {% if overdue %}class="btn" aria-current="page"{% endif %}>{{t('Overdue')}} · {{late}}</a>
+</nav>
+{% for item in rows %}
+{% if loop.changed(item.day) %}<h2><time datetime="{{item.day}}">{{item.day}}</time></h2>{% endif %}
+{% include 'ecosystem/deadline.html' %}
+{% else %}<p>{{t('No records')}}</p>{% endfor %}
+{% set view='overdue' if overdue else 'upcoming' %}
+<div class="row">
+{% if page %}<a href="?view={{view}}&amp;page={{page-1}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?view={{view}}&amp;page={{page+1}}">{{t('Next')}}</a>{% endif %}
+</div>
+{% endblock %}

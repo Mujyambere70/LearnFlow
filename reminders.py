@@ -214,7 +214,9 @@ class Reminders:
                        'pending',0,?,?
                 FROM tasks a JOIN members m ON m.room=a.room JOIN preferences p ON p.uid=m.uid
                 JOIN users u ON u.id=p.uid
-                WHERE u.active=1 AND m.blocked=0 AND a.due>? AND a.due<=?
+                JOIN rooms r ON r.id=m.room
+                WHERE u.active=1 AND m.blocked=0 AND a.due>? AND a.due<=? AND r.host<>m.uid
+                AND NOT EXISTS (SELECT 1 FROM work w WHERE w.task=a.id AND w.uid=m.uid)
                 ON CONFLICT DO NOTHING""", (key(), stamp, stamp, stamp, stamp + 86400))
             week = monday(stamp)
             event = "owner:" + str(week)
@@ -273,7 +275,9 @@ class Reminders:
                 and job["event"].startswith("task:")
                 and not t.one(
                     """SELECT 1 FROM tasks a JOIN members m ON m.room=a.room
-                WHERE a.id=? AND m.uid=? AND m.blocked=0 AND a.due>? AND a.due<=?""",
+                JOIN rooms r ON r.id=m.room
+                WHERE a.id=? AND m.uid=? AND m.blocked=0 AND a.due>? AND a.due<=? AND r.host<>m.uid
+                AND NOT EXISTS (SELECT 1 FROM work w WHERE w.task=a.id AND w.uid=m.uid)""",
                     (job["event"][5:], job["uid"], stamp, stamp + 86400),
                 )
             ):

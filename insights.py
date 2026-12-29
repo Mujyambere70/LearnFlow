@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from collections import defaultdict
 from db import now, Invalid
 from roles import authorize
+from quiz_results import THEORY_SCOPE
 from cohorts import monday
 
 TOPICS = {
@@ -120,6 +121,11 @@ class InsightMixin:
                 "SELECT 1 FROM users WHERE id=? AND active=1 AND role='student'", (uid,)
             ):
                 raise PermissionError()
+            exams = t.all("""SELECT a.event,count(*) n,
+                          SUM(CASE WHEN a.target LIKE '% pass=1' THEN 1 ELSE 0 END) done
+                          """ + THEORY_SCOPE + """
+                          AND a.created BETWEEN ? AND ? GROUP BY a.event ORDER BY a.event DESC""",
+                          (uid, start, stamp))
             weeks = defaultdict(int)
             for r in t.all(
                 "SELECT minute FROM study_minutes WHERE uid=? AND minute>=?",
@@ -177,4 +183,10 @@ class InsightMixin:
                     rows,
                 )
             )
+        charts.append(chart(
+            "Quiz pass rates",
+            "Each submission counts once, including retries. Only published courses you are enrolled in appear here.",
+            [(("Final exam" if r["event"] == "final exam" else "Theory quiz") +
+              f" ({r['done']}/{r['n']})", pct(r["done"], r["n"])) for r in exams], "%"
+        ))
         return charts

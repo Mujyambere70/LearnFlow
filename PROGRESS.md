@@ -220,3 +220,11 @@ Builder keeps a replacement transcript separate until every segment succeeds. Th
 ## StudyMate conflict recovery
 
 I saved a newer note while the original was still open on a 390 px Chromium page. After submitting the old form, the editor kept the local text and Save a separate copy created a second note. I also tested a revision above 9,999, a repeated offline conflict request and a first flashcard review arriving twice. The recall log now changes only if the review actually changes the schedule.
+
+## Deadlines, cohort drafts and quiz review
+
+I placed a final exam before an unfinished lesson in a test course. The dashboard and course now resume the lesson first. The student planner includes missed deadlines and timed cohort assignments. The calendar exports only upcoming work. Tests cover UTF-8 line folding, private data, blocked members and page boundaries.
+
+I queued a reminder, saved a submission and checked that the sender was never called. I also saved identical work after a review. The existing feedback and visibility survived. A stale edit returns the typed text with HTTP 409. A deliberate replacement starts private.
+
+The first pass-rate test tried to change a date in the append-only audit log. Both databases rejected the update. The test now inserts the older receipt at its original date. The planner and attempt filters passed 84 focused browser views across six languages with 18 expected access denials before the final submission form changes. The release workflow repeats these checks with the updated form.

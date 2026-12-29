@@ -388,3 +388,11 @@ The GitHub and Fly builds render independently. Each build decodes the 55 bundle
 - **Builder** can download edited captions before you save the lesson. Timed lines export as WebVTT. Plain text exports as TXT. If a transcription fails or you cancel it, the editor keeps the text present when transcription started.
 
 When two tabs edit one StudyMate note, the older tab keeps your unsaved text in the editor. Open **Review** to compare the newer note and use **Save a separate copy** to keep your version. If the network drops during offline conflict recovery, repeating the same operation returns the existing copy while it is still available.
+
+## Study planner and attempt filters
+
+Students can open **Study planner** from the menu or dashboard. **Upcoming deadlines** and **Overdue** include unfinished lessons in published courses and assignments in joined cohorts. A saved private submission counts as submitted. Sharing it with the cohort is optional. Submitting the same text again keeps its current visibility and feedback. Changing the text replaces the submission, removes earlier reviews and makes the replacement private. If an older tab conflicts or the deadline passes while you write, copy your text from the recovery box before leaving.
+
+**Download upcoming deadlines** creates an iCalendar snapshot. Lesson dates are all-day events. Assignments use UTC, so calendar apps may display them in local time. The file contains upcoming titles and links. Keep it private. It has no automatic updates. An imported event can remain in your calendar after you finish a lesson or submit an assignment.
+
+In **Results > Theory quiz**, select **Needs review** or **Passed** to filter individual attempts. A failed attempt stays in history after a successful retry. **Progress** shows the pass rate for each assessment type over 7, 28 or 84 days, including retries in published courses where you are currently enrolled.

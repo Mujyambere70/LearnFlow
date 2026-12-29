@@ -26,25 +26,34 @@ def unpack(row):
     return row
 
 
+# The receipt starts with a lesson ID and a space. Use the same visibility
+# rules for the learner's progress report and their individual receipts.
+THEORY_SCOPE = """
+    FROM audit a JOIN lessons l ON substr(a.target,1,length(l.id)+1)=l.id||' '
+    JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
+    JOIN enrollments e ON e.cid=c.id AND e.uid=a.actor
+    WHERE a.actor=? AND a.event IN ('lesson quiz','final exam') AND c.state='published'
+"""
+
+
 class QuizResultsMixin:
-    def theory_history(self, uid, page=0, limit=20):
-        # Match the lesson ID before the first space, including legacy IDs.
+    def theory_history(self, uid, page=0, limit=20, outcome=""):
+        if outcome not in ("passed", "review"):
+            outcome = ""
+        suffix = "% pass=1" if outcome == "passed" else "% pass=0"
         with self.tx() as t:
             rows = t.all("""SELECT a.id,a.created,a.event kind,a.target detail,
                                 l.id lid,l.title,c.id cid,c.title course
-                         FROM audit a JOIN lessons l ON substr(a.target,1,length(l.id)+1)=l.id||' '
-                         JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
-                         JOIN enrollments e ON e.cid=c.id AND e.uid=a.actor
-                         WHERE a.actor=? AND a.event IN ('lesson quiz','final exam')
-                         AND c.state='published'
+                         """ + THEORY_SCOPE + """
+                         AND (?='' OR a.target LIKE ?)
                          ORDER BY a.created DESC,a.id DESC LIMIT ? OFFSET ?""",
-                         (uid, limit+1, page*limit))
+                         (uid, outcome, suffix, limit+1, page*limit))
         return dict(rows=list(filter(None, map(unpack, rows[:limit]))), more=len(rows)>limit,
-                    page=page, tab="theory")
+                    page=page, tab="theory", outcome=outcome)
 
-    def personal_results(self, uid, tab, page, limit=20):
+    def personal_results(self, uid, tab, page, limit=20, outcome=""):
         if tab == "theory":
-            return self.theory_history(uid, page, limit)
+            return self.theory_history(uid, page, limit, outcome)
         with self.tx() as t:
             if tab == "courses":
                 rows = t.all("""SELECT c.id,c.title FROM courses c JOIN enrollments e ON c.id=e.cid

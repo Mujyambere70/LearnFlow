@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 import os
 from flask import abort, g, render_template, request, redirect, Response, flash
-from db import Invalid
+from db import Invalid, now
+from planner import pending, calendar
 from assistant_search import ask
+from cohorts import SubmissionConflict
 from certificates import pdf
 from portfolio import resume
 from reminders import CHANNELS, configured_channels
@@ -52,7 +54,13 @@ def setup(app, s, require):
         uid = g.user["id"]
         code = None
         if request.method == "POST":
-            code = s.room_action(uid, rid, request.form)
+            try:
+                code = s.room_action(uid, rid, request.form)
+            except SubmissionConflict:
+                return render_template("ecosystem/room.html", invite=None,
+                                       conflict=request.form, **s.room(uid, rid)), 409
+            if request.form.get("action") == "submit":
+                return redirect(request.path + "#task-" + request.form["task"].strip(), 303)
             if not code:
                 return redirect(
                     (
@@ -63,6 +71,25 @@ def setup(app, s, require):
                     303,
                 )
         return render_template("ecosystem/room.html", invite=code, **s.room(uid, rid))
+
+    @app.get("/planner")
+    @app.get("/planner.ics")
+    @require("student")
+    def study_planner():
+        stamp = now()
+        with s.tx() as tx:
+            entries = pending(tx, g.user["id"], stamp)
+        if request.path.endswith(".ics"):
+            return Response(calendar(entries, origin, stamp), mimetype="text/calendar",
+                            headers={"Content-Disposition": "attachment; filename=LearnFlow.ics"})
+        overdue = request.args.get("view") == "overdue"
+        page = max(0, min(request.args.get("page", 0, type=int), 1000000))
+        rows = [entry for entry in entries if entry["overdue"] == overdue]
+        if overdue:
+            rows.reverse()
+        return render_template("ecosystem/planner.html", rows=rows[page*20:page*20+20],
+                               page=page, more=len(rows)>(page+1)*20, overdue=overdue,
+                               late=sum(r["overdue"] for r in entries), total=len(entries))
 
     @app.get("/analytics")
     @app.get("/admin/analytics")
@@ -82,8 +109,6 @@ def setup(app, s, require):
     @app.post("/api/study-minute")
     @require("student")
     def study_minute():
-        from db import now
-
         with s.tx(True) as t:
             t.run(
                 "INSERT INTO study_minutes VALUES(?,?) ON CONFLICT DO NOTHING",

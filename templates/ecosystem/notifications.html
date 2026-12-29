@@ -11,6 +11,7 @@
 <small>{{m.created|utc}} {% if not m.seen %}· {{t("New")}}{% endif %}</small><p>{{m.body}}</p>
 <div class="row">
 {% if m.event.startswith('cards:') %}<a href="/study/cards">{{t('Flashcards')}}</a>
+{% elif m.event.startswith('task:') and user.role=='student' %}<a href="/planner">{{t('Study planner')}}</a>
 {% elif m.event.startswith('task:') %}<a href="/cohorts">{{t('Cohorts')}}</a>
 {% elif m.event.startswith('owner:') %}<a href="/admin/analytics">{{t('Progress')}}</a>{% endif %}
 {% if not m.seen %}<form method="post">{{action('read_one')}}<input type="hidden" name="message_id" value="{{m.id}}">

@@ -105,6 +105,10 @@ def main(folder):
             due="2099-01-01T10:00",
         ),
     )
+    with s.tx(True) as t:
+        t.run("INSERT INTO tasks VALUES(?,?,?,?,?)",
+              ("late", rid, "Report", "Explain the result.", 1711111111))
+        t.log(uid, "lesson quiz", lessons[0]["id"] + " 2/3 written=1 missed=2 pass=0")
     s.save_portfolio(
         uid,
         dict(
@@ -140,6 +144,10 @@ def main(folder):
             ],
             "student": [
                 "/results",
+                "/planner",
+                "/planner?view=overdue",
+                "/results?tab=theory&outcome=review",
+                "/results?tab=theory&outcome=passed",
                 "/results?tab=study",
                 "/results?tab=code",
                 course + "/results",

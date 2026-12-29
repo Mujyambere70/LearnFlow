@@ -2,7 +2,8 @@
 
 import json
 import re
-from datetime import date, timezone, datetime
+from datetime import date
+from planner import pending
 from db import Invalid, Missing, key, now
 from study_store import BUILTIN, WORDS, grade_plan
 
@@ -112,15 +113,9 @@ class FlowMixin:
         stamp = now()
         day = stamp // 86400
         with self.tx() as t:
-            upcoming = t.all(
-                """SELECT l.id,l.title,d.day,c.title course FROM deadlines d
-                JOIN lessons l ON d.lid=l.id JOIN modules m ON l.mid=m.id
-                JOIN courses c ON m.cid=c.id JOIN enrollments e ON e.cid=c.id
-                LEFT JOIN completions x ON x.uid=e.uid AND x.lid=l.id
-                WHERE e.uid=? AND c.state='published' AND x.lid IS NULL AND d.day>=?
-                ORDER BY d.day,l.id LIMIT 8""",
-                (uid, datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()),
-            )
+            entries = pending(t, uid, stamp)
+            upcoming = [item for item in entries if not item["overdue"]]
+            late = [item for item in entries if item["overdue"]]
             counts = t.all(
                 """SELECT d.id,d.title,count(*) n FROM decks d JOIN cards c ON c.deck=d.id
                 LEFT JOIN study_reviews r ON r.uid=d.uid AND r.card=c.id
@@ -154,7 +149,9 @@ class FlowMixin:
         while start - streak in days:
             streak += 1
         return dict(
-            deadlines=upcoming,
+            deadlines=upcoming[:8],
+            overdue=late[-3:][::-1],
+            overdue_count=len(late),
             due=counts,
             term=term,
             streak=streak,

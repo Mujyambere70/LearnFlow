@@ -794,3 +794,17 @@ dialog .row {
     outline: 3px solid var(--green);
     outline-offset: 3px;
 }
+
+.deadline-link {
+    display: grid;
+    gap: .25rem;
+    padding: .8rem .25rem;
+    border-block-end: 1px solid var(--line);
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    text-decoration: none;
+}
+.deadline-link strong { color: var(--green); text-decoration: underline; text-underline-offset: .2em }
+.deadline-link span, .deadline-link small { font-weight: 400 }
+.deadline-link:hover, .deadline-link:focus-visible { background: var(--hero) }
+article[id^="task-"]:target { outline: 3px solid var(--green); scroll-margin-top: 1rem }

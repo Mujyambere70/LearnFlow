@@ -24,7 +24,7 @@
 {% if user %}<nav class="wrap ecosystem" aria-label="Learning tools">
 <a href="/results" {% if request.endpoint in ('my_results','course_results') %}aria-current="page"{% endif %}>{{t('Results')}}</a>
 <a href="/paths">{{t('Paths')}}</a><a href="/cohorts">{{t('Cohorts')}}</a>
-{% if user.role=='student' %}<a href="/analytics">{{t('Progress')}}</a><a href="/portfolio">{{t('Portfolio')}}</a>{% endif %}
+{% if user.role=='student' %}<a href="/planner" {% if request.endpoint=='study_planner' %}aria-current="page"{% endif %}>{{t('Study planner')}}</a><a href="/analytics">{{t('Progress')}}</a><a href="/portfolio">{{t('Portfolio')}}</a>{% endif %}
 <a href="/notifications">{{t('Reminders')}}{% if user.unread %} <span class="badge">{{t('New')}}</span>{% endif %}</a><button type="button" id="ask-open">{{t('Ask LearnFlow')}}</button></nav>{% endif %}</header>
 <main id="main" class="wrap">{% block body %}{% endblock %}</main>
 <dialog aria-labelledby="dialogtitle"><button class="quiet close" aria-label="{{ t('Close') }}">×</button><h2 id="dialogtitle">{{ t('Search') }}</h2>{{ search() }}<div class="row"><a href="/">{{ t('Catalog') }}</a><a href="/?q=Python">Python</a><a href="/code">PyJudge</a>{% if user %}{% for k,v in study_tabs.items() %}<a href="/study/{{k}}">{{t(v)}}</a>{% endfor %}{% endif %}{% if user %}<a href="/profile">{{ t('Profile') }}</a>{% endif %}</div></dialog>

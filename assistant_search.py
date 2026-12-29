@@ -54,7 +54,7 @@ RULES = [
 ]
 
 
-def shortcut(question, terms, lang):
+def shortcut(question, terms, lang, student=False):
     def mentions(words, chinese):
         return terms.intersection(words.split()) or any(word in question for word in chinese.split())
 
@@ -66,6 +66,10 @@ def shortcut(question, terms, lang):
             description, url = "Theory quiz", "/results?tab=theory"
         elif mentions("studymate typing flashcards карточки карточек frappe fichas البطاقات", "打字 闪卡"):
             description, url = "StudyMate", "/results?tab=study"
+    elif student and mentions("planner deadline deadlines overdue планировщик сроки дедлайн дедлайны просрочено échéances échéance agenda retard plazos pendientes atrasadas المخطط المواعيد متأخرة", "截止日期 逾期 学习计划"):
+        label, description, url = "Study planner", "Upcoming deadlines", "/planner"
+        if mentions("overdue просрочено atrasadas retard متأخرة", "逾期"):
+            description, url = "Overdue", "/planner?view=overdue"
     elif mentions("reminders notifications inbox reminder уведомления напоминания rappels notifications recordatorios notificaciones الإشعارات التذكيرات", "提醒 通知 收件箱"):
         label, description, url = "Reminders", "Inbox", "/notifications"
     elif (mentions("offline офлайн автономно desconectado", "离线")
@@ -214,7 +218,7 @@ def ask(store, user, d, lang):
         dict(kind=k, title=redact(title), text=body, url=url)
         for _, k, title, body, url in sorted(set(ranked), reverse=True)[:8]
     ]
-    guide = shortcut(question, terms, lang)
+    guide = shortcut(question, terms, lang, user["role"] == "student")
     if guide:
         results = [guide] + [hit for hit in results if hit["url"] != guide["url"]][:7]
     provider = d.get("provider")
