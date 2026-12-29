@@ -2,7 +2,7 @@
 
 import hashlib
 from collections import defaultdict
-from db import Invalid, now
+from db import Invalid, Missing, now
 from problems import LEVELS
 from similarity import code_vectors, code_similarity
 from code_reviewer import review
@@ -31,7 +31,7 @@ class JudgeMixin:
             events={r["event"] for r in events},
         )
 
-    def code_profile(self, uid, slug=None):
+    def code_profile(self, uid, slug=None, submission=None):
         with self.tx() as t:
             profile = self.code_wallet(t, uid)
             if slug:
@@ -41,10 +41,19 @@ class JudgeMixin:
                 WHERE e.uid=? AND c.state='published' AND l.lab=? ORDER BY c.title,m.pos,l.pos""",
                     (uid, "code:" + slug),
                 )
-                profile["latest"] = t.one(
-                    "SELECT source,passed,total FROM code_submissions WHERE uid=? AND problem=? ORDER BY created DESC,id DESC LIMIT 1",
-                    (uid, slug),
-                )
+                if submission is not None:
+                    profile["latest"] = t.one(
+                        """SELECT source,passed,total,created FROM code_submissions
+                           WHERE uid=? AND problem=? AND id=?""", (uid, slug, submission))
+                    if not profile["latest"]:
+                        raise Missing()
+                    profile["historical"] = True
+                else:
+                    profile["latest"] = t.one(
+                        """SELECT source,passed,total,created FROM code_submissions
+                           WHERE uid=? AND problem=? ORDER BY created DESC,id DESC LIMIT 1""",
+                        (uid, slug),
+                    )
         return profile
 
     @staticmethod

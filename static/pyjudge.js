@@ -11,10 +11,21 @@
     editor.oninput = lines;
     editor.onscroll = () => { $('lines').scrollTop = editor.scrollTop; };
     editor.onkeydown = e => {
-        if (e.key === 'Tab' && !escapeTab && !e.shiftKey) {
-            e.preventDefault();
-            editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end');
-            lines();
+        if (e.key === 'Tab' && !escapeTab && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const start = editor.selectionStart, end = editor.selectionEnd;
+            if (start !== end) {
+                e.preventDefault();
+                const left = editor.value.slice(0,start).lastIndexOf('\n') + 1;
+                const block = editor.value.slice(left,end);
+                const changed = e.shiftKey ? block.replace(/^(?: {1,4}|\t)/gm,'') :
+                    block.replace(/^(?=[\s\S])/gm,'    ');
+                editor.setRangeText(changed,left,end,'select');
+                lines();
+            } else if (!e.shiftKey) {
+                e.preventDefault();
+                editor.setRangeText('    ',start,end,'end');
+                lines();
+            }
         }
         escapeTab = e.key === 'Escape';
     };

@@ -169,7 +169,12 @@ class CoreMixin:
     def current(self, sid):
         with self.tx() as t:
             return t.one(
-                "SELECT u.id,u.email,u.name,u.role,CASE WHEN u.otp='' THEN 0 ELSE 1 END AS secured FROM sessions s JOIN users u ON u.id=s.uid WHERE s.id=? AND s.expires>? AND u.active=1",
+                """SELECT u.id,u.email,u.name,u.role,CASE WHEN u.otp='' THEN 0 ELSE 1 END AS secured,
+                   EXISTS(SELECT 1 FROM outbox o WHERE o.uid=u.id AND o.channel='inapp'
+                          AND o.state='sent' AND o.seen=0
+                          AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')) AS unread
+                   FROM sessions s JOIN users u ON u.id=s.uid
+                   WHERE s.id=? AND s.expires>? AND u.active=1""",
                 (sid, now()),
             )
 

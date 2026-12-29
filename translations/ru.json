@@ -452,5 +452,18 @@
   "Waiting for the first scheduled check.": "Ожидание первой проверки по расписанию.",
   "Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.": "Счётчик включает повторы и отмены. Настройка канала не подтверждает доставку.",
   "Configured": "Настроено",
-  "Pending, sending and failed deliveries": "В очереди, в процессе и с ошибками"
+  "Pending, sending and failed deliveries": "В очереди, в процессе и с ошибками",
+  "Unread": "Непрочитанные",
+  "Mark as read": "Отметить как прочитанное",
+  "Provider acceptance does not confirm receipt.": "Приём сообщения сервисом не подтверждает доставку.",
+  "Accepted by provider": "Принято сервисом",
+  "Sending": "Отправляется",
+  "Queued": "В очереди",
+  "Attempts": "Попытки",
+  "Next retry from": "Повтор не раньше",
+  "Open this submission": "Открыть это решение",
+  "Saved submission": "Сохранённое решение",
+  "You can edit this copy. Running it uses the current tests.": "Копию можно изменить. При запуске используются текущие тесты.",
+  "Save position on this device": "Сохранить позицию на устройстве",
+  "Resume video": "Продолжить просмотр"
 }

@@ -44,6 +44,18 @@ def main(folder):
             p.click("main button")
         p.goto(base + "/code/howler")
 
+        original = "def solve(text):\n    return text"
+        p.fill("#source", original)
+        p.locator("#source").select_text()
+        p.keyboard.press("Tab")
+        assert p.input_value("#source") == "    def solve(text):\n        return text"
+        p.keyboard.press("Shift+Tab")
+        assert p.input_value("#source") == original
+        p.keyboard.press("Escape")
+        p.keyboard.press("Tab")
+        assert not p.locator("#source").evaluate("node=>document.activeElement===node")
+        p.reload()
+
         def run(body, button="run"):
             p.fill("#source", "def solve(text):\n    " + body)
             p.click("#" + button)

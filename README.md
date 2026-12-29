@@ -371,3 +371,11 @@ When an offline change is rejected because the original no longer exists or its 
 In Builder, clear **Transcribe on upload** before selecting a video to import existing captions without loading the speech model. Automatic transcription remains enabled by default and still decodes the full recording in the browser.
 
 The GitHub and Fly builds render independently. Each build decodes the 55 bundled films and validates caption timing before packaging. The Owner can open **Admin > Running release > Video and caption checks** to see durations, caption counts and SHA-256 digests of the bundled files. These checks cover media integrity. They cannot establish that the narration is clear or that a translation is accurate. The report excludes privately uploaded lessons.
+
+## Returning to your work
+
+- From **Results > PyJudge**, select **Open this submission** to edit a particular saved answer. It uses today's tests. Opening the page never executes Python or changes XP. Tab indents a selection, Shift+Tab removes one level and Escape then Tab leaves the editor.
+- On lesson videos, **Save position on this device** stores one playback point for the lesson and account. Use **Resume video** or **Remove**. Replacing an uploaded video invalidates the position. Clearing local data or signing out removes it. This is independent of lesson completion.
+- Ask LearnFlow searches transcripts from accessible published courses locally. Transcript text is excluded from external provider context. A question about code, theory or StudyMate results can open the corresponding Results tab.
+- **Reminders** shows unread items, pages of 20 messages, and the last ten external delivery states. The retry timestamp is the earliest eligible time. The scheduled worker may run later. A service accepting a message does not establish that anyone received or opened it.
+- For an optional long browser check, use `bash tools/check_narration.sh` after installing local speech assets and Playwright Chromium. FFmpeg combines existing lesson audio into a 44:59 test video and repeats it as needed. This checks processing and playback, not the accuracy of every word. The fixture is temporary and never uploaded to production.

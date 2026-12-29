@@ -452,5 +452,18 @@
   "Waiting for the first scheduled check.": "Esperando la primera comprobación programada.",
   "Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.": "Se incluyen reintentos y cancelaciones. Configurar el canal no confirma la entrega.",
   "Configured": "Configurado",
-  "Pending, sending and failed deliveries": "En espera, en curso y fallidos"
+  "Pending, sending and failed deliveries": "En espera, en curso y fallidos",
+  "Unread": "Sin leer",
+  "Mark as read": "Marcar como leído",
+  "Provider acceptance does not confirm receipt.": "La aceptación del proveedor no confirma la recepción.",
+  "Accepted by provider": "Aceptado por el proveedor",
+  "Sending": "Enviando",
+  "Queued": "En cola",
+  "Attempts": "Intentos",
+  "Next retry from": "Próximo intento a partir de",
+  "Open this submission": "Abrir esta entrega",
+  "Saved submission": "Entrega guardada",
+  "You can edit this copy. Running it uses the current tests.": "Puedes editar esta copia. Se usarán las pruebas actuales.",
+  "Save position on this device": "Guardar posición en este dispositivo",
+  "Resume video": "Continuar el vídeo"
 }

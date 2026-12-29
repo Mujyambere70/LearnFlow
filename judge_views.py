@@ -51,7 +51,10 @@ def setup(app, s, require):
     @require()
     def workspace(slug):
         p = s.problem_for(slug)
-        profile = s.code_profile(g.user["id"], slug)
+        submission = request.args.get("submission")
+        if submission is not None and (not submission or len(submission) > 64 or "\x00" in submission):
+            abort(404)
+        profile = s.code_profile(g.user["id"], slug, submission)
         return render_template("code/editor.html", p=p, **profile)
 
     @app.post("/code/<slug>/hint")

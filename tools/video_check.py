@@ -7,6 +7,7 @@ import secrets
 import sys
 import tempfile
 import threading
+import time
 from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server
 
@@ -59,13 +60,29 @@ def check(folder):
             form.locator("[name=video]").set_input_files([])
             form.locator("[data-auto]").check()
             print("Manual caption import without automatic decoding passed")
+            narration = os.getenv("LEARNFLOW_NARRATION_FIXTURE")
+            started = time.monotonic()
             long_test = os.getenv("LEARNFLOW_PAUSE_FIXTURE")
-            form.locator("[name=video]").set_input_files(long_test or "static/lessons/variables.mp4")
+            form.locator("[name=video]").set_input_files(narration or long_test or "static/lessons/variables.mp4")
             assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            form.locator("[role=status]").filter(has_text="Review the transcript").wait_for(timeout=500000 if long_test else 150000)
+            status = form.locator("[role=status]")
+            if narration:
+                while form.locator("[data-stop]").is_visible():
+                    print(round(time.monotonic()-started), status.inner_text(), flush=True)
+                    owner.wait_for_timeout(15000)
+                    assert time.monotonic()-started < 7200
+            status.filter(has_text="Review the transcript").wait_for(timeout=500000 if long_test else 150000)
             field = form.locator("[name=transcript]")
             text = field.input_value()
             assert "minutes" in text.lower(), text
+            if narration:
+                end = 0
+                for line in text.splitlines():
+                    start, stop, words = line.split(maxsplit=2)
+                    assert end <= float(start) < float(stop) <= 2700 and words.strip()
+                    end = float(stop)
+                print("Continuous speech", len(text), "characters, last cue ends at", end)
+                assert end >= 2690
             if long_test:
                 starts = [float(line.split()[0]) for line in text.splitlines()]
                 assert min(starts) < 60 and max(starts) >= 2640, starts
@@ -88,7 +105,17 @@ def check(folder):
                 student.get_by_role("button", name="Enroll", exact=True).click()
             student.goto(f"{base}/lesson/{lid}")
             expect(student.locator("track")).to_have_js_property("readyState", 2)
-            student.locator("details:has(.speech-text) summary").click()
+            student.locator("video").evaluate("el=>el.currentTime=7")
+            student.locator("[data-save]").click()
+            student.reload()
+            expect(student.locator("[data-resume]")).to_contain_text("0:07")
+            student.locator("[data-resume]").click()
+            assert student.locator("video").evaluate("el=>el.currentTime>=6.9")
+            student.locator("video").evaluate("el=>el.pause()")
+            student.locator("[data-clear]").click()
+            expect(student.locator("[data-resume]")).to_be_hidden()
+            student.goto(f"{base}/lesson/{lid}#transcript")
+            expect(student.locator("[data-reader]")).to_have_js_property("open", True)
             student.locator("[data-reader] input").fill("minutes")
             assert "minutes" in student.locator("[data-cues] div:visible").first.inner_text().lower()
             student.locator("[data-reader] select").select_option("1.5")
@@ -104,7 +131,7 @@ def check(folder):
             # A missing track must leave the plain transcript searchable and downloadable.
             student.route("**/captions", lambda route: route.abort())
             student.reload()
-            student.locator("[data-reader] summary").click()
+            expect(student.locator("[data-reader]")).to_have_js_property("open", True)
             student.locator("[data-reader] input").fill("minutes")
             expect(student.locator("[data-cues] div:visible").first).to_contain_text("minutes", ignore_case=True)
             expect(student.locator("[data-cues] button")).to_have_count(0)

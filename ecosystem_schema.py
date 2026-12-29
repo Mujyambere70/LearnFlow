@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS reminder_status(
  completed BIGINT, processed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS preferences(uid TEXT REFERENCES users,channel TEXT NOT NULL,destination TEXT NOT NULL,token TEXT NOT NULL UNIQUE, PRIMARY KEY(uid,channel));
 CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,channel TEXT NOT NULL,event TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL,attempts INTEGER NOT NULL,available BIGINT NOT NULL,lease TEXT,created BIGINT NOT NULL,seen INTEGER DEFAULT 0, UNIQUE(uid,channel,event));
+CREATE INDEX IF NOT EXISTS unread_inbox ON outbox(uid,created,id)
+ WHERE channel='inapp' AND state='sent' AND seen=0;
 CREATE INDEX IF NOT EXISTS inbox_history ON outbox(uid,channel,state,created);
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state,available);
 CREATE INDEX IF NOT EXISTS outbox_user ON outbox(uid,channel,created);

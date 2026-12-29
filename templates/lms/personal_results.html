@@ -35,7 +35,7 @@
 {% if r.wpm is defined %}<p>{{t('Words per minute')}} · {{r.wpm}}<br>{{t('Accuracy')}} · {{r.accuracy}}%</p>
 {% else %}<p>{{t('Time is up' if r.expired else 'Score')}} · <strong dir="ltr">{{r.score}} / {{r.total}}</strong>{% if tab=='code' %} · {{r.elapsed}} ms{% endif %}</p>{% endif %}
 {% if tab=='study' %}<a href="/study/practice?attempt={{r.id}}#study-result">{{t('Results')}}</a>
-{% elif r.available %}<a href="/code/{{r.problem}}">{{t('Practice quiz')}}</a>{% endif %}
+{% elif r.available %}<a href="/code/{{r.problem}}?submission={{r.id|urlencode}}#ide">{{t('Open this submission')}}</a>{% endif %}
 {% endif %}
 </section>{% endif %}
 {% else %}<p>{{t('No records')}}</p>{% endfor %}

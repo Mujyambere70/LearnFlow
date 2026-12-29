@@ -81,6 +81,14 @@ def main(folder):
     s.path_action(teacher, dict(action="publish", track=path))
     with s.tx(True) as t:
         s.reward(t, uid, "solve:howler", 10)
+        t.run("""INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)""",
+              ("example",uid,"howler","def solve(text):\n    return text.upper()",4,4,18,1711111111))
+        t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                 VALUES('due',?,'inapp','cards:1','2 flashcards are due for review.','sent',1,0,1711111111)""",
+              (uid,))
+        t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                 VALUES('retry',?,'email','cards:1','Example','pending',1,1711111171,1711111111)""",
+              (uid,))
     s.path_action(uid, dict(action="join", track=path))
     track_code = next(iter(s.paths(u)["tracks"]))["cert"]
     rid = s.enter(teacher, dict(action="create", title="Backend team"))
@@ -167,6 +175,8 @@ def main(folder):
                 "/code/running-balance",
                 "/code/word-podium",
                 "/results?tab=theory",
+                "/code/howler?submission=example",
+                "/notifications?unread=1",
             ],
             "instructor": [
                 "/paths",

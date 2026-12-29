@@ -65,6 +65,15 @@ def check(folder):
                 p.click("#channels button")
             assert p.is_checked("input[value=inapp]")
             expect(p.locator("#channels [role=status]").first).to_have_text("Saved")
+            with app.store.tx(True) as t:
+                t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                    VALUES('sample',?,'inapp','cards:123','Test reminder','sent',1,0,0)""",(uid,))
+            p.goto(base + "/notifications?unread=1")
+            expect(p.locator("#inbox")).to_contain_text("Test reminder")
+            with p.expect_navigation():
+                p.get_by_role("button", name="Mark as read", exact=True).click()
+            expect(p.locator("#inbox")).not_to_contain_text("Test reminder")
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             print(
                 "Local assistant, publication and anonymous revocation, in-app preference passed at 390px."
             )

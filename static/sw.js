@@ -1,4 +1,4 @@
-const cacheName = 'learnflow-public-v151-recovery4';
+const cacheName = 'learnflow-public-v151-bookmarks5';
 const shell = ['/offline', '/static/style.css', '/static/icon-192.png', '/static/icon-512.png', '/static/manifest.json',
     '/static/offline.js', '/static/runner.js', '/static/sync.js', '/static/pyjudge_worker.js',
     ...['pyodide.js','pyodide.asm.js','pyodide.asm.wasm','pyodide-lock.json','python_stdlib.zip']

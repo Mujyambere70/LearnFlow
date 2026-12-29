@@ -452,5 +452,18 @@
   "Waiting for the first scheduled check.": "等待首次计划检查。",
   "Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.": "统计包括重试和取消。配置渠道不能确认送达。",
   "Configured": "已配置",
-  "Pending, sending and failed deliveries": "待发送、发送中及发送失败"
+  "Pending, sending and failed deliveries": "待发送、发送中及发送失败",
+  "Unread": "未读",
+  "Mark as read": "标为已读",
+  "Provider acceptance does not confirm receipt.": "服务商接受消息不代表用户已收到。",
+  "Accepted by provider": "服务商已接受",
+  "Sending": "发送中",
+  "Queued": "排队中",
+  "Attempts": "尝试次数",
+  "Next retry from": "下次重试最早时间",
+  "Open this submission": "打开这次提交",
+  "Saved submission": "已保存的提交",
+  "You can edit this copy. Running it uses the current tests.": "可以编辑此副本。运行时将使用当前测试。",
+  "Save position on this device": "在此设备保存播放位置",
+  "Resume video": "继续播放"
 }

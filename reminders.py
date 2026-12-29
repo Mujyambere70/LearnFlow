@@ -10,7 +10,7 @@ import ssl
 from email.message import EmailMessage
 from urllib.parse import urlsplit
 import requests
-from db import Invalid, key, now
+from db import Invalid, Missing, key, now
 from cohorts import monday
 from insights import admin_metrics
 
@@ -159,23 +159,40 @@ class Reminders:
                 t.run("DELETE FROM preferences WHERE token=?", (token,))
                 cancel(t, r["uid"], r["channel"])
 
-    def alerts(self, uid):
+    def mark_alert(self, uid, message_id):
+        if not message_id or len(message_id) > 64 or "\x00" in message_id:
+            raise Invalid()
+        with self.tx(True) as t:
+            if not t.run("""UPDATE outbox SET seen=1 WHERE uid=? AND id=? AND state='sent'
+                         AND channel='inapp' AND (substr(event,1,6)<>'owner:' OR EXISTS
+                         (SELECT 1 FROM users WHERE id=? AND role='owner' AND active=1))""",
+                         (uid, message_id, uid)).rowcount:
+                raise Missing()
+
+    def alerts(self, uid, page=0, unread=False):
         with self.tx() as t:
+            # A former Owner loses access to previous private summaries too.
+            rows = t.all("""SELECT o.id,o.created,o.seen,o.body,o.event
+                FROM outbox o JOIN users u ON u.id=o.uid
+                WHERE o.uid=? AND u.active=1 AND o.state='sent' AND o.channel='inapp'
+                AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')
+                AND (?=0 OR o.seen=0) ORDER BY o.created DESC,o.id DESC LIMIT 21 OFFSET ?""",
+                (uid, int(unread), page*20))
+            deliveries = t.all("""SELECT o.channel,o.state,o.attempts,o.created,o.available
+                FROM outbox o JOIN users u ON u.id=o.uid
+                WHERE o.uid=? AND u.active=1 AND o.channel<>'inapp'
+                AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')
+                AND o.state IN ('sent','pending','sending','dead')
+                ORDER BY o.created DESC,o.id DESC LIMIT 10""", (uid,))
             return dict(
-                enabled={
-                    r["channel"]
-                    for r in t.all(
-                        "SELECT channel FROM preferences WHERE uid=?", (uid,)
-                    )
-                },
-                messages=t.all(
-                    "SELECT * FROM outbox WHERE uid=? AND state='sent' AND channel='inapp' ORDER BY created DESC LIMIT 50",
-                    (uid,),
-                ),
-                failed=t.all(
-                    "SELECT id,channel,created FROM outbox WHERE uid=? AND state='dead' ORDER BY created DESC LIMIT 20",
-                    (uid,),
-                ),
+                enabled={r["channel"] for r in t.all(
+                    "SELECT channel FROM preferences WHERE uid=?", (uid,))},
+                messages=rows[:20], page=page, more=len(rows)>20, unread_only=unread,
+                deliveries=deliveries,
+                failed=t.all("""SELECT o.id,o.channel,o.created FROM outbox o
+                    JOIN users u ON u.id=o.uid WHERE o.uid=? AND o.state='dead' AND u.active=1
+                    AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')
+                    ORDER BY o.created DESC LIMIT 20""", (uid,)),
             )
 
     def schedule(self, stamp=None):

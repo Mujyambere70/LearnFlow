@@ -452,5 +452,18 @@
   "Waiting for the first scheduled check.": "بانتظار أول فحص مجدول.",
   "Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.": "يشمل العدد المحاولات المتكررة والإلغاءات. إعداد القناة لا يؤكد التسليم.",
   "Configured": "تم الإعداد",
-  "Pending, sending and failed deliveries": "عمليات التسليم المعلقة والجارية والفاشلة"
+  "Pending, sending and failed deliveries": "عمليات التسليم المعلقة والجارية والفاشلة",
+  "Unread": "غير مقروءة",
+  "Mark as read": "تحديد كمقروء",
+  "Provider acceptance does not confirm receipt.": "قبول مزود الخدمة لا يؤكد الاستلام.",
+  "Accepted by provider": "قبله مزود الخدمة",
+  "Sending": "جارٍ الإرسال",
+  "Queued": "في قائمة الانتظار",
+  "Attempts": "المحاولات",
+  "Next retry from": "المحاولة التالية ابتداء من",
+  "Open this submission": "افتح هذا الحل",
+  "Saved submission": "حل محفوظ",
+  "You can edit this copy. Running it uses the current tests.": "يمكنك تعديل هذه النسخة. سيستخدم التشغيل الاختبارات الحالية.",
+  "Save position on this device": "حفظ الموضع على هذا الجهاز",
+  "Resume video": "متابعة الفيديو"
 }

@@ -1,7 +1,49 @@
 'use strict';
 
+function setupBookmark(video,controls) {
+    const {lesson, bookmark:version} = controls.dataset;
+    const cache = window.flowCache;
+    const resume = controls.querySelector('[data-resume]');
+    const clear = controls.querySelector('[data-clear]');
+    const status = controls.querySelector('[role=status]');
+    function read() {
+        const time = cache.position(lesson,version);
+        const valid = time !== null && time >= 0 && time < video.duration;
+        resume.hidden = clear.hidden = !valid;
+        resume.querySelector('bdi').textContent = valid ?
+            Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0') : '';
+        controls.hidden = !Number.isFinite(video.duration);
+        return valid ? time : null;
+    }
+    function write(time) {
+        try {
+            cache.bookmark(lesson,version,time);
+            status.textContent = time===null ? '' : status.dataset.saved;
+        } catch {status.textContent=status.dataset.error;}
+        read();
+    }
+    controls.querySelector('[data-save]').onclick = () => {
+        write(Math.max(0,Math.min(video.currentTime,video.duration-1)));
+    };
+    clear.onclick = () => write(null);
+    resume.onclick = () => {
+        const time = read();
+        if (time===null) return;
+        video.currentTime=time;
+        video.focus();
+        video.play().catch(()=>{});
+    };
+    video.addEventListener('loadedmetadata',read);
+    window.addEventListener('pageshow',read);
+    window.addEventListener('storage',read);
+    read();
+}
+
 for (const video of document.querySelectorAll('article video')) {
-    const details = video.nextElementSibling;
+    const controls = video.nextElementSibling;
+    const hasBookmark = controls?.matches('[data-bookmark]');
+    if (hasBookmark && window.flowCache?.position) setupBookmark(video,controls);
+    const details = hasBookmark ? controls.nextElementSibling : controls;
     if (!details?.matches('details[data-reader]')) continue;
     const text = details.querySelector('p');
     const tools = details.querySelector('[data-tools]');
@@ -85,5 +127,13 @@ for (const video of document.querySelectorAll('article video')) {
         }
         build();
     });
+    function openFromSearch() {
+        if (location.hash === '#transcript') {
+            details.open = true;
+            details.querySelector('summary').focus();
+        }
+    }
+    window.addEventListener('hashchange',openFromSearch);
+    openFromSearch();
     build();
 }

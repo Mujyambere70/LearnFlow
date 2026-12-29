@@ -1,10 +1,34 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Reminders')}}{% endblock %}
 {% block body %}<h1>{{t('Reminders')}}</h1>
-<div class="split"><section class="panel"><h2>{{t('Inbox')}}</h2>
-{% for m in messages %}<article class="milestone"><small>{{m.created|utc}} {% if not m.seen %}· {{t("New")}}{% endif %}</small><p>{{m.body}}</p></article>{% else %}<p>{{t('No alerts yet.')}}</p>{% endfor %}
-{% if messages %}<form method="post">{{action('read')}}{{submit('Mark all read')}}</form>{% endif %}
-{% for m in failed %}<p>{{t("Delivery stopped")}} · {{m.channel}} · {{m.created|utc}}</p>{% endfor %}</section>
+<div class="split"><section class="panel" id="inbox"><h2>{{t('Inbox')}}</h2>
+<div class="row">
+<a href="/notifications#inbox" {% if not unread_only %}aria-current="page" class="btn"{% endif %}>{{t('Inbox')}}</a>
+<a href="?unread=1#inbox" {% if unread_only %}aria-current="page" class="btn"{% endif %}>{{t('Unread')}}</a>
+{% if user.unread %}<form method="post">{{action('read')}}{{submit('Mark all read')}}</form>{% endif %}
+</div>
+{% for m in messages %}<article class="milestone">
+<small>{{m.created|utc}} {% if not m.seen %}· {{t("New")}}{% endif %}</small><p>{{m.body}}</p>
+<div class="row">
+{% if m.event.startswith('cards:') %}<a href="/study/cards">{{t('Flashcards')}}</a>
+{% elif m.event.startswith('task:') %}<a href="/cohorts">{{t('Cohorts')}}</a>
+{% elif m.event.startswith('owner:') %}<a href="/admin/analytics">{{t('Progress')}}</a>{% endif %}
+{% if not m.seen %}<form method="post">{{action('read_one')}}<input type="hidden" name="message_id" value="{{m.id}}">
+<button class="quiet">{{t('Mark as read')}}</button></form>{% endif %}
+</div></article>{% else %}<p>{{t('No alerts yet.')}}</p>{% endfor %}
+<div class="row">
+{% if page %}<a href="?page={{page-1}}&amp;unread={{unread_only|int}}#inbox">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?page={{page+1}}&amp;unread={{unread_only|int}}#inbox">{{t('Next')}}</a>{% endif %}
+</div>
+{% if deliveries %}<h2>{{t('Reminder history')}}</h2>
+<p>{{t('Provider acceptance does not confirm receipt.')}}</p>
+{% for item in deliveries %}<article class="milestone">
+<strong>{{t({'email':'Email','telegram':'Telegram','push':'Web Push'}.get(item.channel,item.channel))}}</strong>
+· {{t({'sent':'Accepted by provider','sending':'Sending','pending':'Queued','dead':'Delivery stopped'}[item.state])}}
+<p>{{item.created|utc}} · {{t('Attempts')}} {{item.attempts}}</p>
+{% if item.state=='pending' and item.attempts %}<small>{{t('Next retry from')}} {{item.available|utc}}</small>{% endif %}
+</article>{% endfor %}{% endif %}
+</section>
 <div>{% if telegram_ready %}
 <form class="panel" method="post">{{action('chat_code')}}
 <h2>Telegram</h2>{{input('chat','Telegram private chat ID')}}

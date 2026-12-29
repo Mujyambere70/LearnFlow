@@ -7,6 +7,8 @@ import requests
 from core_store import field
 from study_store import WORDS
 from i18n import tr
+from lesson_media import decode, parse
+from lms_views import transcript
 
 RULES = [
     (
@@ -52,14 +54,39 @@ RULES = [
 ]
 
 
+def shortcut(question, terms, lang):
+    def mentions(words, chinese):
+        return terms.intersection(words.split()) or any(word in question for word in chinese.split())
+
+    if mentions("result results score scores результат результаты баллы résultats résultat resultados resultado النتائج نتيجة درجات", "成绩 测验结果 分数"):
+        label, description, url = "Results", "Quiz results", "/results"
+        if mentions("pyjudge coding code код программирование кода código programmation البرمجة", "代码 编程"):
+            description, url = "PyJudge", "/results?tab=code"
+        elif mentions("theory exam théorie examen teoría теория теории экзамен экзамена النظري الاختبار", "理论 考试"):
+            description, url = "Theory quiz", "/results?tab=theory"
+        elif mentions("studymate typing flashcards карточки карточек frappe fichas البطاقات", "打字 闪卡"):
+            description, url = "StudyMate", "/results?tab=study"
+    elif mentions("reminders notifications inbox reminder уведомления напоминания rappels notifications recordatorios notificaciones الإشعارات التذكيرات", "提醒 通知 收件箱"):
+        label, description, url = "Reminders", "Inbox", "/notifications"
+    elif (mentions("offline офлайн автономно desconectado", "离线")
+          or any(phrase in question.casefold() for phrase in ("hors ligne", "hors-ligne", "sin conexión", "دون اتصال"))):
+        label, description, url = "Offline workspace", "Pending changes", "/offline"
+    else:
+        return None
+    return dict(kind="LearnFlow", title=tr(label,lang), text=tr(description,lang), url=url)
+
+
 def redact(text):
+    text = re.sub(r"(?i)(?:пароль|секретный ключ|mot de passe|contraseña|كلمة المرور|密码)[^\n]*", "[removed]", text)
     text = re.sub(r"(?is)-----BEGIN [^-]+-----.*", "[removed]", text)
     text = re.sub(
         r"(?im)\b(?:[\w-]*(?:password|passwd|secret|token|api[_ -]?key|authorization|cookie|pin)|bearer)\b[^\n]*",
         "[removed]",
         text,
     )
-    return re.sub(r"(?i)https?://\S+|\S+@\S+|[\w+/=-]{20,}|\d{6,}", "[removed]", text)
+    if "@" in text:
+        text = re.sub(r"\S+", lambda m: "[removed]" if "@" in m[0] else m[0], text)
+    return re.sub(r"(?i)https?://\S+|[\w+/=-]{20,}|\d{6,}", "[removed]", text)
 
 
 def remote(provider, question, titles):
@@ -130,6 +157,8 @@ def ask(store, user, d, lang):
         heading, content = title.casefold(), body.casefold()
         score = sum(2 if w in heading else 1 for w in terms if w in heading or w in content)
         if score:
+            safe = redact(body)
+            content = safe.casefold()
             start = max(
                 0,
                 min(
@@ -139,23 +168,33 @@ def ask(store, user, d, lang):
                 - 50,
             )
             ranked.append(
-                (score, kind, title[:150], redact(body)[start : start + 300], url)
+                (score, kind, redact(title)[:150], safe[start : start + 300], url)
             )
 
     with store.tx() as t:
         courses = set()
         for r in t.all(
-            """SELECT c.id,c.title,c.summary,l.id lid,l.title lesson,l.notes FROM courses c
+            """SELECT c.id,c.title,c.summary,l.id lid,l.title lesson,l.notes,l.video,f.content captions FROM courses c
             LEFT JOIN modules m ON m.cid=c.id LEFT JOIN lessons l ON l.mid=m.id
+            LEFT JOIN files f ON f.lid=l.id AND f.kind='transcript'
             LEFT JOIN enrollments e ON e.cid=c.id AND e.uid=? WHERE c.state='published'
             AND (e.uid IS NOT NULL OR (c.owner=? AND ?=1)) ORDER BY c.id,l.id""",
-            (uid, uid, int(user["role"] == "instructor")),
+            (uid, uid, int(user["role"] in ("instructor", "owner"))),
         ):
             if r["id"] not in courses:
                 courses.add(r["id"])
                 add("Course", r["title"], r["summary"], "/course/" + r["id"])
             if r["lid"]:
-                add("Lesson", r["lesson"], r["notes"], "/lesson/" + r["lid"])
+                url = "/lesson/" + r["lid"]
+                add("Lesson", r["lesson"], r["notes"], url)
+                words = ""
+                if r["captions"]:
+                    words = parse(decode(r["captions"])[1])[0]
+                elif r["video"].startswith("clip:"):
+                    words = transcript(r["video"][5:])
+                folded = words.casefold()
+                if words and any(term in folded for term in terms):
+                    add(tr("Transcript", lang), r["lesson"], words, url + "#transcript")
         for r in t.all("SELECT id,title,body FROM notes WHERE uid=?", (uid,)):
             add("Private note", r["title"], r["body"], "/study/notes?note=" + r["id"])
         for r in t.all(
@@ -175,11 +214,9 @@ def ask(store, user, d, lang):
         dict(kind=k, title=redact(title), text=body, url=url)
         for _, k, title, body, url in sorted(set(ranked), reverse=True)[:8]
     ]
-    if terms.intersection({"result", "results", "score", "scores", "результаты", "баллы",
-                           "résultats", "resultados", "النتائج", "成绩", "测验结果"}):
-        results.insert(0, dict(kind="LearnFlow", title=tr("Results", lang),
-                               text=tr("Quiz results", lang) + " · PyJudge · StudyMate", url="/results"))
-        results = results[:8]
+    guide = shortcut(question, terms, lang)
+    if guide:
+        results = [guide] + [hit for hit in results if hit["url"] != guide["url"]][:7]
     provider = d.get("provider")
     answer = None
     if (

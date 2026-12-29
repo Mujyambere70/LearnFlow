@@ -10,7 +10,8 @@ from test_phase1 import PlatformCase, PASSWORD
 class LessonMedia(PlatformCase):
     def setUp(self):
         super().setUp()
-        self.owner = self.login("admin")["id"]
+        self.actor = self.login("admin")
+        self.owner = self.actor["id"]
         self.edit = "/builder/" + self.cid
         self.data = {k: self.first[k] for k in ("id", "mid", "title", "notes", "pos", "question", "answer")}
         self.data.update(action="lesson", publish="1", speech_language="en")
@@ -46,10 +47,14 @@ class LessonMedia(PlatformCase):
     def test_replacement_and_removal(self):
         self.assertEqual(self.save(transcript="orphan"), 400)
         self.assertEqual(self.save(video=self.video(), transcript="First"), 302)
+        version = self.s.lesson(self.actor, self.first["id"])["video_version"]
+        self.assertEqual(len(version), 32)
         self.assertEqual(self.save(transcript="Corrected"), 302)
+        self.assertEqual(version, self.s.lesson(self.actor, self.first["id"])["video_version"])
         self.assertIn("Corrected", self.c.get(self.lesson).text)
         self.assertEqual(self.save(video=self.video()), 302)
         self.assertNotIn("Corrected", self.c.get(self.lesson).text)
+        self.assertNotEqual(version, self.s.lesson(self.actor, self.first["id"])["video_version"])
         self.assertEqual(self.save(remove_video="on"), 302)
         self.assertEqual(self.c.get(self.lesson + "/video").status_code, 404)
 

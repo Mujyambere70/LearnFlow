@@ -7,6 +7,7 @@
     const pageUser = document.currentScript.dataset.user;
     const user = pageUser ?? marker();
     const prefix = 'lf4:', snapshot = prefix+'snapshot:'+user, pending = prefix+'queue:'+user+':';
+    const marks = prefix+'bookmark:'+user+':';
     const current = () => !!user && user === marker();
     const clear = () => {
         for (const k of Object.keys(localStorage)) {
@@ -36,7 +37,7 @@
             localStorage.removeItem(prefix+'snapshot');
         } else if (old && old.uid !== user) clear();
         for (const k of Object.keys(localStorage)) {
-            if (k.startsWith(prefix) && !k.startsWith(pending) && k!==snapshot &&
+            if (k.startsWith(prefix) && !k.startsWith(pending) && !k.startsWith(marks) && k!==snapshot &&
                 !k.startsWith('lf4:draft:'+user+':')) localStorage.removeItem(k);
         }
     }
@@ -141,6 +142,15 @@
         return busy;
     }
     window.flowCache={read,refresh,clear:forget,add,sync,keys,discard,
+        position:(lesson,version)=>{
+            const item=current() && parse(marks+lesson);
+            return item?.version===version && Number.isFinite(item.time) ? item.time : null;
+        },
+        bookmark:(lesson,version,time)=>{
+            if (!current()) throw Error('Account changed');
+            if (time===null) localStorage.removeItem(marks+lesson);
+            else localStorage.setItem(marks+lesson,JSON.stringify({version,time}));
+        },
         draft:slug=>read() ? localStorage.getItem('lf4:draft:'+user+':'+slug) : null,
         saveDraft:(slug,source)=>{if(read()) localStorage.setItem('lf4:draft:'+user+':'+slug,source);},
         changes:()=>keys().map(parse).filter(x=>x?.uid===user)};

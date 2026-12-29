@@ -148,6 +148,9 @@ def main(folder):
         assert {n["body"] for n in store.offline_data(uid)["notes"]} == {
             "Different device", "Continued editing", "Offline only <b>safe</b>"}
         print("Storage denial, deleted-note recovery and concurrent note editing passed.")
+        page.evaluate("flowCache.bookmark('lesson','first',12)")
+        assert page.evaluate("flowCache.position('lesson','first')===12")
+        assert page.evaluate("flowCache.position('lesson','replacement')===null")
         other=ctx.new_page()
         other.goto(base+'/')
         with other.expect_navigation():
@@ -164,7 +167,8 @@ def main(folder):
         other.click('#prepare')
         other.wait_for_selector('#tools:visible')
         assert other.evaluate("flowCache.read().notes.length===0 && flowCache.draft('howler')===null")
-        print('Second account, logout across tabs, source limit and cache scope passed.')
+        assert other.evaluate("flowCache.position('lesson','first')===null")
+        print('Second account, logout across tabs, bookmarks, source limit and cache scope passed.')
         browser.close()
     server.shutdown()
 

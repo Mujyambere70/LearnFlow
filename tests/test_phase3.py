@@ -116,6 +116,26 @@ class Judge(PlatformCase):
         self.assertEqual(self.c.post("/api/code/review").status_code, 400)
         self.assertEqual(self.c.post("/code/howler/hint").status_code, 400)
 
+    def test_open_exact_saved_submission(self):
+        first = self.payload(SOURCE + "  # earlier <script>ignored</script>")
+        self.assertEqual(self.send(first).status_code, 200)
+        with self.s.tx() as t:
+            sid = t.one("SELECT id FROM code_submissions WHERE uid=?", (self.uid,))["id"]
+        self.assertEqual(self.send(self.payload()).status_code, 200)
+        path = "/code/howler?submission="+sid
+        listing = self.c.get("/results?tab=code").text
+        self.assertIn(path, listing)
+        self.assertNotIn("earlier", listing)
+        page = self.c.get(path)
+        self.assertIn("earlier &lt;script&gt;", page.text)
+        self.assertEqual(page.headers["Cache-Control"], "no-store")
+        self.assertEqual(self.c.get("/code/picnic?submission="+sid).status_code, 404)
+        self.assertEqual(self.c.get("/code/howler?submission=").status_code, 404)
+        self.login("instructor")
+        self.assertEqual(self.c.get(path).status_code, 404)
+        with self.s.tx() as t:
+            self.assertEqual(t.one("SELECT count(*) n FROM code_submissions")["n"], 2)
+
     def test_wrong_report(self):
         data = self.payload()
         for changes in (

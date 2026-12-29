@@ -452,5 +452,18 @@
   "Waiting for the first scheduled check.": "Waiting for the first scheduled check.",
   "Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.": "Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.",
   "Configured": "Configured",
-  "Pending, sending and failed deliveries": "Pending, sending and failed deliveries"
+  "Pending, sending and failed deliveries": "Pending, sending and failed deliveries",
+  "Unread": "Unread",
+  "Mark as read": "Mark as read",
+  "Provider acceptance does not confirm receipt.": "Provider acceptance does not confirm receipt.",
+  "Accepted by provider": "Accepted by provider",
+  "Sending": "Sending",
+  "Queued": "Queued",
+  "Attempts": "Attempts",
+  "Next retry from": "Next retry from",
+  "Open this submission": "Open this submission",
+  "Saved submission": "Saved submission",
+  "You can edit this copy. Running it uses the current tests.": "You can edit this copy. Running it uses the current tests.",
+  "Save position on this device": "Save position on this device",
+  "Resume video": "Resume video"
 }

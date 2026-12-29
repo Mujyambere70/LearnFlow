@@ -138,10 +138,15 @@ def setup(app, s, require):
     @require()
     def notifications():
         uid = g.user["id"]
+        page = max(0, min(request.args.get("page", 0, type=int), 100000))
+        unread = request.args.get("unread") == "1"
         if request.method == "POST":
             if request.form.get("action") == "chat_code":
                 s.request_chat_code(uid, request.form.get("chat", ""))
                 return redirect("/notifications?sent=1", 303)
+            if request.form.get("action") == "read_one":
+                s.mark_alert(uid, request.form.get("message_id"))
+                return redirect(f"/notifications?page={page}&unread={int(unread)}#inbox", 303)
             if request.form.get("action") == "read":
                 with s.tx(True) as t:
                     t.run(
@@ -161,7 +166,7 @@ def setup(app, s, require):
             configured=configured_channels(),
             telegram_ready=bool(os.getenv("TELEGRAM_BOT_TOKEN")),
             vapid=os.getenv("VAPID_PUBLIC_KEY", ""),
-            **s.alerts(uid)
+            **s.alerts(uid, page, unread)
         )
 
     @app.route("/unsubscribe/<token>", methods=["GET", "POST"])

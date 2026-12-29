@@ -48,7 +48,7 @@ class QuizResultsMixin:
                     WHERE e.uid=? AND c.state='published'
                     ORDER BY e.started DESC,c.id LIMIT 21 OFFSET ?""", (uid, page * 20))
             elif tab == "code":
-                rows = t.all("""SELECT problem,passed score,total,elapsed,created FROM code_submissions
+                rows = t.all("""SELECT id,problem,passed score,total,elapsed,created FROM code_submissions
                     WHERE uid=? ORDER BY created DESC,id DESC LIMIT 21 OFFSET ?""", (uid, page * 20))
             elif tab == "study":
                 rows = t.all("""SELECT id,mode,result,finished created FROM attempts

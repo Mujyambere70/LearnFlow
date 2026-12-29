@@ -312,6 +312,51 @@ class Ecosystem(PlatformCase):
         self.s.schedule(stamp)
         return stamp
 
+    def test_inbox_paging_read_and_privacy(self):
+        with self.s.tx(True) as t:
+            for i in range(22):
+                uid = self.teacher if i==21 else self.uid
+                t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                    VALUES(?,?,'inapp',?,?,'sent',1,0,?)""",
+                    (str(i), uid, "cards:"+str(i), "Message #"+str(i)+"!", i))
+        page = self.c.get("/notifications").text
+        self.assertIn("Message #20!", page)
+        self.assertNotIn("Message #0!", page)
+        self.assertNotIn("Message #21!", page)
+        self.assertIn("Message #0!", self.c.get("/notifications?page=1").text)
+        self.assertEqual(self.post("/notifications", action="read_one", message_id="21").status_code,404)
+        self.assertEqual(self.post("/notifications", action="read_one", message_id="20").status_code,303)
+        unseen = self.c.get("/notifications?unread=1").text
+        self.assertNotIn("Message #20!", unseen)
+        self.assertIn("Message #0!", unseen)
+        self.post("/notifications", action="read")
+        self.assertNotIn("Message #", self.c.get("/notifications?unread=1").text)
+
+    def test_former_owner_cannot_read_private_summaries(self):
+        with self.s.tx(True) as t:
+            t.run("UPDATE users SET role='owner' WHERE id=?", (self.uid,))
+            t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                VALUES('private',?,'inapp','owner:123','PRIVATE SUMMARY','sent',1,0,0)""",(self.uid,))
+        self.assertIn("PRIVATE SUMMARY", self.c.get("/notifications").text)
+        with self.s.tx(True) as t:
+            t.run("UPDATE users SET role='student' WHERE id=?", (self.uid,))
+        self.assertNotIn("PRIVATE SUMMARY", self.c.get("/notifications").text)
+        with self.c.session_transaction() as state:
+            self.assertFalse(self.s.current(state["sid"])["unread"])
+        self.assertEqual(self.post("/notifications", action="read_one", message_id="private").status_code,404)
+
+    def test_delivery_status_has_no_destination_or_provider_error(self):
+        stamp = self.queue("email")
+        self.s.deliver_one("https://example.org", stamp, Mock(side_effect=RuntimeError("SECRET_ERROR")))
+        with self.s.tx() as t:
+            token = t.one("SELECT token FROM preferences WHERE uid=?", (self.uid,))["token"]
+        page = self.c.get("/notifications").text
+        self.assertIn("Next retry from", page)
+        self.assertNotIn("SECRET_ERROR", page)
+        self.assertNotIn(token, page)
+        self.s.deliver_one("https://example.org", stamp+60, Mock())
+        self.assertIn("Accepted by provider", self.c.get("/notifications").text)
+
     def test_outbox_retry_dead_letter(self):
         stamp = self.queue("email")
         send = Mock(side_effect=RuntimeError("test"))
@@ -442,6 +487,36 @@ class Ecosystem(PlatformCase):
         sender = Mock()
         self.assertTrue(self.s.deliver_one("https://example.org", stamp, sender))
         sender.assert_not_called()
+
+    def test_search_transcript_requires_course_and_excludes_secrets(self):
+        from base64 import b64encode
+        body = "en\n0 3 Refraction in a prism\n4 6 пароль PRIVATE_VALUE"
+        with self.s.tx(True) as t:
+            t.run("INSERT INTO files VALUES(?,'transcript','text/plain',?)",
+                  (self.first["id"],b64encode(body.encode()).decode()))
+        url = self.lesson + "#transcript"
+        def query():
+            return self.post("/api/ask", question="refraction", provider="local").json["results"]
+        self.assertFalse(any(item["url"]==url for item in query()))
+        self.post(self.path)
+        results = query()
+        self.assertTrue(any(item["url"]==url for item in results))
+        self.assertNotIn("PRIVATE_VALUE", str(results))
+        with self.s.tx(True) as t:
+            t.run("UPDATE courses SET state='draft' WHERE id=?",(self.cid,))
+        self.assertFalse(any(item["url"]==url for item in query()))
+
+    def test_assistant_shortcuts_in_six_languages(self):
+        for lang, question, url in [
+            ("en","My PyJudge results","/results?tab=code"),
+            ("ru","Где результаты экзамена?","/results?tab=theory"),
+            ("fr","Mes résultats de frappe","/results?tab=study"),
+            ("es","Mis notificaciones","/notifications"),
+            ("ar","النتائج","/results"),
+            ("zh","我的理论考试成绩在哪里","/results?tab=theory"),
+        ]:
+            response = ask(self.s, self.user, dict(question=question), lang)
+            self.assertEqual(response["results"][0]["url"],url)
 
     def test_assistant_card_and_course_scope(self):
         self.s.new_deck(

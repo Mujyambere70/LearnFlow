@@ -509,6 +509,9 @@ class LmsMixin:
 
                     progress(t, uid)
                 return cid
+            files = t.all("""SELECT kind, CASE WHEN kind='video' AND substr(content,1,7)='blocks:'
+                              THEN substr(content,8,32) ELSE '' END AS media_version
+                              FROM files WHERE lid=? AND kind NOT LIKE 'part:%'""", (lid,))
             return dict(
                 l=l, quiz=quiz,
                 pairs=(
@@ -531,10 +534,8 @@ class LmsMixin:
                 ),
                 c=c,
                 enrolled=enrolled,
-                media=[
-                    r["kind"]
-                    for r in t.all("SELECT kind FROM files WHERE lid=? AND kind NOT LIKE 'part:%'", (lid,))
-                ],
+                media=[r["kind"] for r in files],
+                video_version=next((r["media_version"] for r in files if r["kind"]=="video"), ""),
                 posts=t.all(
                     "SELECT p.*,u.name FROM posts p JOIN users u ON u.id=p.uid WHERE lid=? ORDER BY p.created,p.id",
                     (lid,),
