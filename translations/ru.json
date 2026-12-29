@@ -492,5 +492,7 @@
   "Save private copy": "Сохранить личную копию",
   "Changing your work removes earlier reviews and makes the new version private.": "После изменения работы прежние отзывы удалятся. Новую версию увидите только вы.",
   "Your changes were not saved": "Изменения не сохранены",
-  "The submission changed or the deadline passed. Copy your text before leaving this page.": "Работа изменилась или срок сдачи истёк. Скопируйте текст перед уходом со страницы."
+  "The submission changed or the deadline passed. Copy your text before leaving this page.": "Работа изменилась или срок сдачи истёк. Скопируйте текст перед уходом со страницы.",
+  "Scheduled reminders may be delayed": "Напоминания могут задерживаться",
+  "Assignments due in the next 24 hours": "Задания на ближайшие 24 часа"
 }

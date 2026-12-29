@@ -94,6 +94,14 @@ class Planner(PlatformCase):
         self.assertNotIn("Assignment 1!", self.c.get("/planner").text)
         self.assertNotIn("VEVENT", self.c.get("/planner.ics").text)
 
+    def test_featured_lesson_precedes_an_ordinary_lesson_in_another_module(self):
+        with self.s.tx() as t:
+            owner = t.one("SELECT id FROM users WHERE role='owner'")["id"]
+        self.s.catalog_admin(owner, dict(kind="lesson", id=self.second["id"],
+                                        action="order", pos="2", featured="yes"))
+        self.assertEqual(self.s.detail(self.cid, self.user)["resume"]["id"], self.second["id"])
+        self.assertIn('href="/lesson/' + self.second["id"] + '"', self.c.get("/").text)
+
     def test_resume_skips_locked_final(self):
         with self.s.tx(True) as t:
             t.run("INSERT INTO files VALUES(?,?,?,?)", (self.first["id"], "assessment",
@@ -164,3 +172,20 @@ class Planner(PlatformCase):
         self.assertEqual(late.status_code, 409)
         self.assertIn("Late work", late.text)
         self.assertNotIn("Late work", self.c.get(url).text)
+
+    def test_delayed_worker_fallback_is_private_and_does_not_send(self):
+        rid = self.cohort(2)
+        self.s.preferences(self.uid, MultiDict(dict(channel="inapp")))
+        self.s.room_action(self.uid, rid, dict(action="submit", task="task1", body="Done"))
+        with self.s.tx(True) as t:
+            t.run("INSERT INTO reminder_status VALUES(1,'run',?,?,0)", (now()-7400, now()-7300))
+            t.run("INSERT INTO study_reviews VALUES(?,?,?,?,?,?)", (self.uid,"a",now()-1,1,1,250))
+            t.run("INSERT INTO study_reviews VALUES(?,?,?,?,?,?)", (self.teacher,"b",now()-1,1,1,250))
+        html = self.c.get("/notifications").text
+        self.assertIn("Scheduled reminders may be delayed", html)
+        self.assertIn("Assignments due in the next 24 hours · 1", html)
+        self.assertIn("Flashcards · Due · 1", html)
+        with self.s.tx(True) as t:
+            self.assertFalse(t.one("SELECT 1 FROM outbox"))
+            t.run("UPDATE reminder_status SET completed=? WHERE id=1", (now(),))
+        self.assertNotIn("Scheduled reminders may be delayed", self.c.get("/notifications").text)

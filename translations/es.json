@@ -492,5 +492,7 @@
   "Save private copy": "Guardar copia privada",
   "Changing your work removes earlier reviews and makes the new version private.": "Si editas la entrega, se borrarán las revisiones anteriores y la nueva versión será privada.",
   "Your changes were not saved": "No se guardaron tus cambios",
-  "The submission changed or the deadline passed. Copy your text before leaving this page.": "La entrega cambió o se venció el plazo. Copia tu texto antes de salir de esta página."
+  "The submission changed or the deadline passed. Copy your text before leaving this page.": "La entrega cambió o se venció el plazo. Copia tu texto antes de salir de esta página.",
+  "Scheduled reminders may be delayed": "Los recordatorios pueden retrasarse",
+  "Assignments due in the next 24 hours": "Tareas que vencen en las próximas 24 horas"
 }

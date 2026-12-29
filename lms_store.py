@@ -115,7 +115,7 @@ class LmsMixin:
                 """WITH progress AS (
        SELECT m.cid,l.id,d.lid,
        ROW_NUMBER() OVER (PARTITION BY m.cid ORDER BY d.lid IS NOT NULL,exam.lid IS NOT NULL,
-           COALESCE(mo.featured,0) DESC,m.pos,m.id,COALESCE(lo.featured,0) DESC,l.pos,l.id) seq
+           COALESCE(mo.featured,0) DESC,COALESCE(lo.featured,0) DESC,m.pos,m.id,l.pos,l.id) seq
        FROM modules m JOIN lessons l ON l.mid=m.id
        LEFT JOIN catalog_order mo ON mo.kind='module' AND mo.item=m.id
        LEFT JOIN catalog_order lo ON lo.kind='lesson' AND lo.item=l.id
@@ -361,7 +361,7 @@ class LmsMixin:
    LEFT JOIN catalog_order mo ON mo.kind='module' AND mo.item=m.id
    LEFT JOIN catalog_order lo ON lo.kind='lesson' AND lo.item=l.id
    LEFT JOIN completions d ON d.lid=l.id AND d.uid=? WHERE m.cid=?
-   ORDER BY COALESCE(mo.featured,0) DESC,m.pos,m.id,COALESCE(lo.featured,0) DESC,l.pos,l.id""",
+   ORDER BY COALESCE(mo.featured,0) DESC,COALESCE(lo.featured,0) DESC,m.pos,m.id,l.pos,l.id""",
                 (uid, cid),
             )
             assets = t.all(

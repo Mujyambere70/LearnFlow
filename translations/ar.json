@@ -492,5 +492,7 @@
   "Save private copy": "حفظ نسخة خاصة",
   "Changing your work removes earlier reviews and makes the new version private.": "يؤدي تعديل عملك إلى حذف المراجعات السابقة وجعل النسخة الجديدة خاصة.",
   "Your changes were not saved": "لم يتم حفظ التغييرات",
-  "The submission changed or the deadline passed. Copy your text before leaving this page.": "تغير التسليم أو انتهى الموعد. انسخ النص قبل مغادرة هذه الصفحة."
+  "The submission changed or the deadline passed. Copy your text before leaving this page.": "تغير التسليم أو انتهى الموعد. انسخ النص قبل مغادرة هذه الصفحة.",
+  "Scheduled reminders may be delayed": "قد تتأخر التذكيرات المجدولة",
+  "Assignments due in the next 24 hours": "واجبات موعدها خلال 24 ساعة"
 }

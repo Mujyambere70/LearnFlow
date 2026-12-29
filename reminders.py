@@ -184,9 +184,24 @@ class Reminders:
                 AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')
                 AND o.state IN ('sent','pending','sending','dead')
                 ORDER BY o.created DESC,o.id DESC LIMIT 11 OFFSET ?""", (uid, history*10))
+            enabled = {r["channel"] for r in t.all(
+                "SELECT channel FROM preferences WHERE uid=?", (uid,))}
+            # Show live counts when scheduled delivery falls behind. Reading the
+            # inbox never enqueues or sends messages.
+            fallback = None
+            stamp = now()
+            if enabled and not t.one(
+                "SELECT 1 FROM reminder_status WHERE id=1 AND completed>=?", (stamp-7200,)
+            ):
+                fallback = t.one("""SELECT
+                    (SELECT count(*) FROM study_reviews WHERE uid=? AND due<=?) cards,
+                    (SELECT count(*) FROM tasks a JOIN members m ON m.room=a.room
+                     JOIN rooms r ON r.id=m.room WHERE m.uid=? AND m.blocked=0
+                     AND r.host<>m.uid AND a.due>? AND a.due<=?
+                     AND NOT EXISTS (SELECT 1 FROM work w WHERE w.task=a.id AND w.uid=m.uid)) tasks""",
+                    (uid, stamp, uid, stamp, stamp+86400))
             return dict(
-                enabled={r["channel"] for r in t.all(
-                    "SELECT channel FROM preferences WHERE uid=?", (uid,))},
+                enabled=enabled, fallback=fallback,
                 messages=rows[:20], page=page, more=len(rows)>20, unread_only=unread,
                 deliveries=deliveries[:10], history=history, more_history=len(deliveries)>10,
                 failed=t.all("""SELECT o.id,o.channel,o.created FROM outbox o

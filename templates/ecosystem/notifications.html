@@ -1,6 +1,15 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Reminders')}}{% endblock %}
 {% block body %}<h1>{{t('Reminders')}}</h1>
+{% if fallback %}
+<section class="panel">
+<h2>{{t('Scheduled reminders may be delayed')}}</h2>
+<div class="row">
+<a href="/study/cards">{{t('Flashcards')}} · {{t('Due')}} · {{fallback.cards}}</a>
+<a href="{{'/planner' if user.role=='student' else '/cohorts'}}">{{t('Assignments due in the next 24 hours')}} · {{fallback.tasks}}</a>
+</div>
+</section>
+{% endif %}
 <div class="split"><section class="panel" id="inbox"><h2>{{t('Inbox')}}</h2>
 <div class="row">
 <a href="/notifications#inbox" {% if not unread_only %}aria-current="page" class="btn"{% endif %}>{{t('Inbox')}}</a>

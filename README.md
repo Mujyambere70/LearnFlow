@@ -396,3 +396,5 @@ Students can open **Study planner** from the menu or dashboard. **Upcoming deadl
 **Download upcoming deadlines** creates an iCalendar snapshot. Lesson dates are all-day events. Assignments use UTC, so calendar apps may display them in local time. The file contains upcoming titles and links. Keep it private. It has no automatic updates. An imported event can remain in your calendar after you finish a lesson or submit an assignment.
 
 In **Results > Theory quiz**, select **Needs review** or **Passed** to filter individual attempts. A failed attempt stays in history after a successful retry. **Progress** shows the pass rate for each assessment type over 7, 28 or 84 days, including retries in published courses where you are currently enrolled.
+
+If you subscribe to reminders and LearnFlow has no completed batch in the last two hours, **Reminders** displays current counts for due flashcards and unfinished assignments due within 24 hours. Opening the page checks your data directly. It sends no messages. The scheduled workflow can run late, so use **Study planner** to check upcoming work.

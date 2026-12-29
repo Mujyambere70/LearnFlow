@@ -492,5 +492,7 @@
   "Save private copy": "Enregistrer une copie privée",
   "Changing your work removes earlier reviews and makes the new version private.": "Modifier le devoir efface les avis précédents et rend la nouvelle version privée.",
   "Your changes were not saved": "Modifications non enregistrées",
-  "The submission changed or the deadline passed. Copy your text before leaving this page.": "Le devoir a changé ou la date limite est passée. Copiez votre texte avant de quitter cette page."
+  "The submission changed or the deadline passed. Copy your text before leaving this page.": "Le devoir a changé ou la date limite est passée. Copiez votre texte avant de quitter cette page.",
+  "Scheduled reminders may be delayed": "Les rappels peuvent arriver en retard",
+  "Assignments due in the next 24 hours": "Devoirs à rendre dans les 24 heures"
 }

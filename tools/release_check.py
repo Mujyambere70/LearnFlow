@@ -46,6 +46,7 @@ def main(folder):
         s.lesson(u, l["id"], {"answer": l["answer"]})
     code = s.detail(cid, u)["cert"]["id"]
     uid = u["id"]
+    s.preferences(uid, MultiDict(dict(channel="inapp")))
     deck = s.new_deck(uid, dict(title="University · Университет", cid=cid))
     s.dictionary_card(uid, dict(deck=deck, word="исследование"))
     note = s.save_note(

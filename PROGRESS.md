@@ -228,3 +228,9 @@ I placed a final exam before an unfinished lesson in a test course. The dashboar
 I queued a reminder, saved a submission and checked that the sender was never called. I also saved identical work after a review. The existing feedback and visibility survived. A stale edit returns the typed text with HTTP 409. A deliberate replacement starts private.
 
 The first pass-rate test tried to change a date in the append-only audit log. Both databases rejected the update. The test now inserts the older receipt at its original date. The planner and attempt filters passed 84 focused browser views across six languages with 18 expected access denials before the final submission form changes. The release workflow repeats these checks with the updated form.
+
+## Featured lessons and delayed notifications
+
+The full SQLite suite caught a change in how featured lessons in later modules were ranked. I restored their priority in both resume queries and kept final exams behind incomplete lessons. I added a course-page check alongside the dashboard test.
+
+I found long gaps between successful scheduled reminder runs. The inbox now checks the latest completed batch for subscribers. After a two-hour gap it reads current flashcard and assignment counts directly. The fallback does not start a worker or send messages. The schedule, auto-stop settings and machine size are unchanged.

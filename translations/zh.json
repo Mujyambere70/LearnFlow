@@ -492,5 +492,7 @@
   "Save private copy": "保存私密副本",
   "Changing your work removes earlier reviews and makes the new version private.": "修改作业将删除之前的评语，新版本将仅自己可见。",
   "Your changes were not saved": "更改未保存",
-  "The submission changed or the deadline passed. Copy your text before leaving this page.": "作业已更改或已过截止时间。离开此页前请复制你的文本。"
+  "The submission changed or the deadline passed. Copy your text before leaving this page.": "作业已更改或已过截止时间。离开此页前请复制你的文本。",
+  "Scheduled reminders may be delayed": "定时提醒可能延迟",
+  "Assignments due in the next 24 hours": "未来 24 小时内到期的作业"
 }
