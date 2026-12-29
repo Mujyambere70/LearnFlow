@@ -24,13 +24,18 @@ assert read("/static/vendor/opencv.wasm").startswith(b"\x00asm")
 done
 # Media failures are deterministic. Show the failing file on the first attempt.
 docker exec "$id" python -c '
+import json
+from hashlib import sha256
 from lms_store import ALL_CLIPS
 from tools.python_films import seconds
 from pathlib import Path
-assert len(ALL_CLIPS) == 55
+catalog = json.loads(Path("/app/static/lessons/media-checks.json").read_text())
+assert set(catalog) == set(ALL_CLIPS)
 for slug in ALL_CLIPS:
     stem = Path("/app/static/lessons", slug)
     assert stem.with_suffix(".mp4").stat().st_size > 48000
+    for suffix, field in ((".mp4", "video_sha256"), (".vtt", "vtt_sha256")):
+        assert sha256(stem.with_suffix(suffix).read_bytes()).hexdigest() == catalog[slug][field], slug
     lines = stem.with_suffix(".vtt").read_text().splitlines()
     assert lines[0] == "WEBVTT", slug
     previous = 0

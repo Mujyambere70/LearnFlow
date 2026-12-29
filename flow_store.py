@@ -243,11 +243,12 @@ class FlowMixin:
                         return dict(saved=True)
                     # Preserve both versions when another device changed the note.
                     title = title[:107] + " (offline)"
+                copy_id = key()
                 t.run(
                     "INSERT INTO notes(id,uid,title,body,updated) VALUES(?,?,?,?,?)",
-                    (key(), uid, title, body, now()),
+                    (copy_id, uid, title, body, now()),
                 )
-                return dict(saved=True, conflict=bool(nid))
+                return dict(saved=True, conflict=bool(nid), copy_id=copy_id)
             if data.get("kind") != "card":
                 raise Invalid()
             card, deck = field(data, "card", 160), field(data, "deck")

@@ -1,6 +1,7 @@
 """Privileged operations. Only named pages can be delegated to Managers."""
 
 import os
+from pathlib import Path
 import base64
 import csv
 import io
@@ -55,7 +56,9 @@ def setup(app, s, require):
             s.manage(g.user, request.form, request.files)
             return redirect("/admin")
         return panel(
-            "panel", revision=deployed_revision(), **s.dashboard(request.args.get("table") or None, actor=staff_id())
+            "panel", revision=deployed_revision(),
+            media_checked=(Path(app.static_folder) / "lessons/media-checks.json").is_file(),
+            **s.dashboard(request.args.get("table") or None, actor=staff_id())
         )
 
     @app.route("/admin/my-profile", methods=["GET", "POST"])

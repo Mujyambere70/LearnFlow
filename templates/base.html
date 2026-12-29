@@ -6,7 +6,7 @@
 <script defer src="/static/sync.js" data-user="{{ user.id if user else '' }}"></script>
 <link rel="stylesheet" href="/static/style.css">
 <style nonce="{{ csp_nonce }}">:root{--accent:{{site.accent}}}</style>
-<script nonce="{{ csp_nonce }}">document.documentElement.dataset.theme=localStorage.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+<script nonce="{{ csp_nonce }}">let preferredTheme;try{preferredTheme=localStorage.theme}catch{}document.documentElement.dataset.theme=preferredTheme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
 <script defer src="/static/app.js"></script>{% block head %}{% endblock %}{% if user %}<script defer src="/static/ecosystem.js" data-csrf="{{g.csrf}}" data-study="{{'yes' if user.role=='student' and request.endpoint in ['lesson','study_tab','workspace','room'] else 'no'}}"></script>{% endif %}</head>
 <body><a class="skip" href="#main">{{ t('Skip to content') }}</a>
 <header><nav class="wrap row">

@@ -1,14 +1,30 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Results')}}{% endblock %}
+{% macro theory_card(result) %}
+<section class="panel">
+<h2 translate="no">{{result.course}}</h2>
+{% include 'lms/score.html' %}
+<div class="row">
+<a href="/course/{{result.cid}}?result={{result.id}}#quiz-result">{{t('Quiz results')}}</a>
+<a href="/lesson/{{result.lid}}#assessment">{{t('Review' if result.passed else 'Try again')}}</a>
+</div>
+</section>
+{% endmacro %}
 {% block body %}
 <h1>{{t('Results')}}</h1>
 <nav class="row" aria-label="{{t('Results')}}">
-{% for key,label in [('courses','All courses'),('code','PyJudge'),('study','StudyMate')] %}
+{% for key,label in [('courses','All courses'),('theory','Theory quiz'),('code','PyJudge'),('study','StudyMate')] %}
 <a href="/results?tab={{key}}" {% if key==tab %}aria-current="page" class="btn"{% endif %}>{{t(label)}}</a>
 {% endfor %}</nav>
 {% if tab=='code' %}<p>{{t('Your browser runs the code and reports the results.')}}</p>{% endif %}
+{% if recent %}
+<h2>{{t('Recent results')}}</h2>
+<div class="cards">{% for result in recent %}{{theory_card(result)}}{% endfor %}</div>
+<h2>{{t('All courses')}}</h2>
+{% endif %}
 <div class="cards">
 {% for r in rows %}
+{% if tab=='theory' %}{{theory_card(r)}}{% else %}
 <section class="panel">
 {% if tab=='courses' %}
 <h2 translate="no">{{r.title}}</h2>
@@ -21,7 +37,7 @@
 {% if tab=='study' %}<a href="/study/practice?attempt={{r.id}}#study-result">{{t('Results')}}</a>
 {% elif r.available %}<a href="/code/{{r.problem}}">{{t('Practice quiz')}}</a>{% endif %}
 {% endif %}
-</section>
+</section>{% endif %}
 {% else %}<p>{{t('No records')}}</p>{% endfor %}
 </div>
 <div class="row">

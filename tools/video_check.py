@@ -48,6 +48,17 @@ def check(folder):
             owner.goto(f"{base}/builder/{cid}#lesson-{lid}")
             form = owner.locator(f"#lesson-{lid} form")
             form.locator("[name=speech_language]").select_option("en")
+            form.locator("[data-auto]").uncheck()
+            form.locator("[name=video]").set_input_files("static/lessons/variables.mp4")
+            assert not form.locator("[name=transcript]").evaluate("el=>el.readOnly")
+            assert form.locator("[data-stop]").is_hidden()
+            form.locator("[data-import]").set_input_files({
+                "name":"notes.txt", "mimeType":"text/plain", "buffer":b"Imported words"
+            })
+            expect(form.locator("[name=transcript]")).to_have_value("Imported words")
+            form.locator("[name=video]").set_input_files([])
+            form.locator("[data-auto]").check()
+            print("Manual caption import without automatic decoding passed")
             long_test = os.getenv("LEARNFLOW_PAUSE_FIXTURE")
             form.locator("[name=video]").set_input_files(long_test or "static/lessons/variables.mp4")
             assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")

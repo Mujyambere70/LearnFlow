@@ -195,7 +195,11 @@ class PhaseFour(PlatformCase):
             revision=str(self.s.offline_data(uid)["notes"][0]["revision"]),
         )
         self.sync(**args, body="B")
-        self.assertTrue(self.sync(**args, body="C").json["conflict"])
+        response = self.sync(**args, body="C").json
+        self.assertTrue(response["conflict"])
+        self.assertNotEqual(response["copy_id"], nid)
+        self.assertEqual(next(n["body"] for n in self.s.offline_data(uid)["notes"]
+                              if n["id"] == response["copy_id"]), "C")
         self.assertEqual(
             {n["body"] for n in self.s.offline_data(uid)["notes"]}, {"B", "C"}
         )

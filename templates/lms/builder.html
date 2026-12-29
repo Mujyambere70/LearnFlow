@@ -25,6 +25,8 @@
 <label><input type="checkbox" name="remove_video">{{t('Remove uploaded video and transcript')}}</label>
 {% endif %}
 {{select('speech_language','Spoken language',langs,l.speech_language or c.language)}}
+<label><input type="checkbox" data-auto checked>{{t('Transcribe on upload')}}</label>
+<small>{{t('Turn this off to save memory and import captions instead.')}}</small>
 <label>{{t('Video (MP4)')}}<input type="file" name="video" accept="video/mp4,.mp4"></label>
 <small>{{t('Automatic transcription runs on this device for videos up to 45 minutes.')}} {{t('First download')}} ≈ 64 MB.</small>
 <div class="row"><button type="button" class="quiet" data-retry>{{t('Transcribe video')}}</button>

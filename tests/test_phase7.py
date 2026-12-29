@@ -27,6 +27,15 @@ class Distribution(unittest.TestCase):
         self.assertLessEqual(level_adjustment(-55, -34), 12)
         self.assertGreater(level_adjustment(-22, -9), 0)
 
+    def test_media_timeline_bounds(self):
+        from tools.film_audit import timeline
+        cue = "WEBVTT\n\n00:00:00.000 --> 00:01:00.000\nReview"
+        self.assertEqual(timeline(cue, 60), 1)
+        for text, duration in [(cue, 59), (cue, 62), (cue+"\n"+cue, 60),
+                               (cue.replace("Review", ""), 60)]:
+            with self.assertRaises(ValueError):
+                timeline(text, duration)
+
     def test_caption_clock(self):
         from tools.python_films import seconds, stamp
         for ms in (0, 59999, 60000, 127123, 3600000, 3789123):

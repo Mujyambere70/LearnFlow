@@ -1,10 +1,66 @@
 (() => {
     const $=id=>document.getElementById(id), cache=window.flowCache;
     const root=document.documentElement;
+    if (!cache) {
+        $('info').textContent=$('info').dataset.storage;
+        $('prepare').disabled=true;
+        return;
+    }
     root.dataset.theme=localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
     let data=cache.read(), note, card, problem;
     const t=k=>data?.labels[k]||k;
+    let conflict;
+    window.addEventListener('flow-conflict', e=>{conflict=e.detail;});
+    function recovery() {
+        const host=$('blocked');
+        if (!host) return;
+        const blocked=cache.changes().filter(x=>x._blocked);
+        $('recovery').hidden=!blocked.length;
+        host.replaceChildren();
+        for (const change of blocked) {
+            const row=document.createElement('div');
+            row.className='row';
+            const title=document.createElement('strong');
+            title.textContent=change.title||change.problem||t('Flashcards');
+            row.append(title);
+            if(change.kind!=='card'){
+                const content=document.createElement('textarea');
+                content.readOnly=true;
+                content.setAttribute('aria-label',t('Review')+' '+title.textContent);
+                content.value=change.body||change.source;
+                row.append(content);
+            }
+            if(change.kind==='note'){
+                const copy=document.createElement('button');
+                copy.textContent=t('Save a separate copy');
+                copy.onclick=()=>{
+                    if(!cache.changes().some(x=>x.op===change.op))return recovery();
+                    const id=crypto.randomUUID().replaceAll('-','');
+                    if(!enqueue({kind:'note',id,title:change.title,body:change.body,newNote:'yes',revision:'0'}))return;
+                    cache.discard(change.op);
+                    listNotes();
+                    if(note?.id===change.id){$('notes').value=id;openNote();}
+                    status('Saved');
+                };
+                row.append(copy);
+            }
+            const remove=document.createElement('button');
+            remove.className='quiet';
+            remove.textContent=t('Remove');
+            remove.onclick=()=>{
+                if(!confirm(t('Discard this change?')))return;
+                const selected=note?.id===change.id;
+                cache.discard(change.op);
+                listNotes();
+                if(selected)openNote();
+                showCard();status();
+            };
+            row.append(remove);host.append(row);
+        }
+    }
     function status(message='Ready') {
+        recovery();
+        if(conflict && message==='Ready')message='This note changed on another device. Both versions were saved.';
         $('info').textContent=t(message)+' · '+t('Pending changes')+': '+cache.keys().length;
     }
     function select(id,items) {
@@ -65,11 +121,22 @@
     }
     async function sync(refresh=true) {
         try {
-            if(refresh) await cache.sync();
+            if(refresh) await cache.sync(refresh==='manual');
             data=cache.read();
             if (!data) { $('tools').hidden=true; $('setup').hidden=false; return; }
             listNotes();
-            if (note?.id) note=data.notes.find(n=>n.id===note.id)||note;
+            if (note?.id) {
+                const id=conflict?.id===note.id ? conflict.copy : note.id;
+                const updated=data.notes.find(n=>n.id===id);
+                // Only advance the revision when the visible text matches the
+                // saved version. Never overwrite an unseen remote edit.
+                if(updated && updated.body===note.body &&
+                        (updated.title===note.title || id!==note.id)){
+                    if ($('title').value===note.title) $('title').value=updated.title;
+                    note=updated;
+                    $('notes').value=id;
+                }
+            }
             showCard(); status();
         } catch { status('Try again'); }
     }
@@ -84,10 +151,10 @@
         } catch {status('Check failed. Try again.');}
         finally {$('prepare').disabled=false;}
     };
-    $('notes').onchange=openNote;
+    $('notes').onchange=()=>{conflict=null;openNote();status();};
     $('decks').onchange=showCard;
     $('problems').onchange=openProblem;
-    $('sync').onclick=sync;
+    $('sync').onclick=()=>sync('manual');
     $('remove').onclick=()=>{if (!cache.keys().length||confirm(t('Pending changes')+' · '+t('Remove')+'?')){cache.clear();location.reload();}};
     function enqueue(change) {
         try {cache.add(change);status('Saved');}

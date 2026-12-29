@@ -182,7 +182,7 @@ for (const box of document.querySelectorAll('[data-studio]')) {
         form.elements.clip.value = form.elements.url.value = '';
         transcript.value = '';
         if (video.files[0].size > 64000000) video.setCustomValidity(box.dataset.limit);
-        generate();
+        if (box.querySelector('[data-auto]')?.checked !== false) generate();
     };
     if (remove) remove.onchange = () => {
         if (remove.checked) {

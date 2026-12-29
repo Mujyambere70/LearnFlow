@@ -5,7 +5,7 @@ const isDark = () => root.dataset.theme === 'dark' ||
 theme.setAttribute('aria-pressed', String(isDark()));
 theme.onclick = () => {
     root.dataset.theme = isDark() ? 'light' : 'dark';
-    localStorage.theme = root.dataset.theme;
+    try { localStorage.theme = root.dataset.theme; } catch { /* Current page only. */ }
     theme.setAttribute('aria-pressed', String(isDark()));
 };
 const dialog = document.querySelector('dialog');

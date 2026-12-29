@@ -159,6 +159,28 @@ class QuizResults(PlatformCase):
         self.login("instructor")
         self.assertNotIn("2 / 4", self.c.get(url).text)
 
+    def test_recent_theory_results_and_course_visibility(self):
+        self.post(self.path)
+        receipt = self.post(self.lesson, answer="75").location
+        self.post(self.lesson, answer="wrong")
+        html = self.c.get("/results").text.split("</main>")[0]
+        self.assertIn("Recent results", html)
+        self.assertIn(receipt, html)
+        self.assertIn(self.lesson + "#assessment", html)
+        with self.s.tx(True) as t:
+            other = t.one("SELECT id FROM users WHERE role='instructor'")["id"]
+            t.log(other, "final exam", self.lid + " 18/19 written=1 pass=1")
+            for _ in range(20):
+                t.log(self.user["id"], "lesson quiz", self.lid + " 9/10 written=1 pass=0")
+        url = "/results?tab=theory"
+        for page, count in [(0, 20), (1, 2)]:
+            html = self.c.get(url+"&page="+str(page)+"&uid="+other).text
+            self.assertEqual(html.count("#quiz-result"), count)
+            self.assertNotIn("18 / 19", html)
+        with self.s.tx(True) as t:
+            t.run("UPDATE courses SET state='draft' WHERE id=?", (self.cid,))
+        self.assertNotIn("#quiz-result", self.c.get(url).text)
+
     def test_separate_theory_rate(self):
         self.post(self.path)
         self.post(self.lesson, answer="wrong")

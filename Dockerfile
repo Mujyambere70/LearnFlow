@@ -10,6 +10,9 @@ RUN python3 tools/python_films.py --fetch
 COPY static/lessons/ originals/
 RUN --network=none ORIGINAL_FILMS=/build/originals python3 tools/python_films.py
 
+COPY tools/film_audit.py tools/
+RUN --network=none python3 tools/film_audit.py
+
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app

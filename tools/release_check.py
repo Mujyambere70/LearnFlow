@@ -166,6 +166,7 @@ def main(folder):
                 "/code/roll-call",
                 "/code/running-balance",
                 "/code/word-podium",
+                "/results?tab=theory",
             ],
             "instructor": [
                 "/paths",

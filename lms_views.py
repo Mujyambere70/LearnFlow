@@ -87,6 +87,8 @@ def setup(app, s, require):
         tab = request.args.get("tab", "courses" if g.user["role"] == "student" else "study")
         page = max(0, min(request.args.get("page", 0, type=int), 1000000))
         data = s.personal_results(g.user["id"], tab, page)
+        if tab == "courses" and not page:
+            data["recent"] = s.theory_history(g.user["id"], limit=3)["rows"]
         return render_template("lms/personal_results.html", **data)
 
     @app.get("/course/<cid>/results")

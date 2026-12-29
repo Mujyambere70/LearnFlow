@@ -24,7 +24,24 @@ def unpack(row):
 
 
 class QuizResultsMixin:
+    def theory_history(self, uid, page=0, limit=20):
+        # Match the lesson ID before the first space, including legacy IDs.
+        with self.tx() as t:
+            rows = t.all("""SELECT a.id,a.created,a.event kind,a.target detail,
+                                l.id lid,l.title,c.id cid,c.title course
+                         FROM audit a JOIN lessons l ON substr(a.target,1,length(l.id)+1)=l.id||' '
+                         JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
+                         JOIN enrollments e ON e.cid=c.id AND e.uid=a.actor
+                         WHERE a.actor=? AND a.event IN ('lesson quiz','final exam')
+                         AND c.state='published'
+                         ORDER BY a.created DESC,a.id DESC LIMIT ? OFFSET ?""",
+                         (uid, limit+1, page*limit))
+        return dict(rows=list(filter(None, map(unpack, rows[:limit]))), more=len(rows)>limit,
+                    page=page, tab="theory")
+
     def personal_results(self, uid, tab, page):
+        if tab == "theory":
+            return self.theory_history(uid, page)
         with self.tx() as t:
             if tab == "courses":
                 rows = t.all("""SELECT c.id,c.title FROM courses c JOIN enrollments e ON c.id=e.cid

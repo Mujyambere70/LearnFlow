@@ -17,3 +17,6 @@
 /static/lessons/py[123]-*.mp4
 /static/lessons/py[123]-*.vtt
 !/tools/film.lock
+
+!/tools/film_audit.py
+/static/lessons/media-checks.json

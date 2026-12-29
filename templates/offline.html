@@ -3,12 +3,15 @@
 <script defer src="/static/runner.js"></script><script defer src="/static/sync.js"></script><script defer src="/static/offline.js"></script></head>
 <body><main class="wrap daily" id="workspace" data-frame="{{frame|forceescape}}">
 <div class="between"><a href="/">LearnFlow</a><h1 data-label>Offline workspace</h1></div>
-<p id="info" role="status"></p>
+<p id="info" role="status" data-storage="{{t('Browser storage is unavailable. Allow site storage to use offline tools.')}}"></p>
 <section class="panel" id="setup"><h2>{{t('Offline workspace')}}</h2>
 <p>{{t('Use a private device. Local copies are readable in this browser profile. Sync before signing out to avoid losing changes.')}}</p>
 <button id="prepare">{{t('Save for offline use')}}</button> <a href="/login">{{t('Sign in')}}</a></section>
 <div id="tools" hidden>
 <div class="row"><button id="sync" data-label>Sync</button><button class="quiet" id="remove" data-label>Remove</button></div>
+<section class="panel" id="recovery" hidden>
+<h2 data-label>Pending changes</h2><p data-label>Some changes could not sync. Review them below.</p>
+<div id="blocked"></div></section>
 <div class="split">
 <section class="panel"><h2 data-label>Notes</h2><label><span data-label>Notes</span><select id="notes"></select></label>
 <label><span data-label>Title</span><input id="title" maxlength="120"></label>

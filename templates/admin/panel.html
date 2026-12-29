@@ -14,17 +14,19 @@
 <p>{{t('A failed check stops that release. Earlier failures stay in the history.')}}</p>
 <nav class="row" aria-label="{{t('Running release')}}">
 <a href="https://github.com/Mujyambere70/LearnFlow/actions/workflows/deploy.yml">{{t('Release history')}}</a>
+{% if media_checked %}<a href="/static/lessons/media-checks.json">{{t('Video and caption checks')}}</a>{% endif %}
 <a href="/healthz">{{t('Health check')}}</a></nav>
 </section>
 <section class="panel" id="delivery"><h2>{{t('Reminders')}}</h2>
+<a href="https://github.com/Mujyambere70/LearnFlow/actions/workflows/reminders.yml">{{t('Reminder history')}}</a>
 {% if worker %}
-<p>Last worker start · {{worker.started|utc}}</p>
-{% if worker.completed %}<p>Last completed batch · {{worker.completed|utc}} · {{worker.processed}} processed</p>{% endif %}
-{% if not worker.completed or worker.completed < stale_before %}<p role="status">No completed batch recorded in the past two hours. Check the scheduled workflow.</p>{% endif %}
-{% else %}<p>Waiting for the first scheduled check.</p>{% endif %}
-<p>Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.</p>
-{% for channel in channels %}<p>{{channel}} · {{'Configured' if channel in configured else 'Not configured'}}</p>{% endfor %}
-<h3>Pending, sending and failed deliveries</h3>{{grid(deliveries)}}
+<p>{{t('Last worker start')}} · {{worker.started|utc}}</p>
+{% if worker.completed %}<p>{{t('Last completed batch')}} · {{worker.completed|utc}} · {{worker.processed}} {{t('processed')}}</p>{% endif %}
+{% if not worker.completed or worker.completed < stale_before %}<p role="status">{{t('No completed batch recorded in the past two hours. Check the scheduled workflow.')}}</p>{% endif %}
+{% else %}<p>{{t('Waiting for the first scheduled check.')}}</p>{% endif %}
+<p>{{t('Processed counts include retries and cancellations. Channel configuration alone cannot confirm delivery.')}}</p>
+{% for channel in channels %}<p>{{channel}} · {{t('Configured' if channel in configured else 'Not configured')}}</p>{% endfor %}
+<h3>{{t('Pending, sending and failed deliveries')}}</h3>{{grid(deliveries)}}
 </section>
 <section class="panel" id="users"><h2>{{t('Accounts')}}</h2>
 <a href="/admin/team">Manage team</a></section>

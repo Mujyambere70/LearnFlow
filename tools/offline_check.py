@@ -37,6 +37,19 @@ def main(folder):
         )
         if len(sys.argv)>1:
             ctx.add_init_script(path=sys.argv[1])
+        restricted = ctx.new_page()
+        errors = []
+        restricted.on("pageerror", lambda e: errors.append(str(e)))
+        restricted.add_init_script("""Object.defineProperty(window, 'localStorage',
+            {get(){throw new DOMException('Denied','SecurityError')}})""")
+        restricted.goto(base + "/login")
+        theme = restricted.get_attribute("#theme", "aria-pressed")
+        restricted.click("#theme")
+        assert theme != restricted.get_attribute("#theme", "aria-pressed")
+        restricted.goto(base + "/offline")
+        assert restricted.is_disabled("#prepare") and "storage" in restricted.inner_text("#info")
+        assert not errors, errors
+        restricted.close()
         page = ctx.new_page()
         page.on("pageerror", lambda e: print(e, flush=True))
         page.goto(base + "/login")
@@ -102,6 +115,39 @@ def main(folder):
         assert page.evaluate("async()=>{const c=await caches.open((await caches.keys()).find(k=>k.startsWith('learnflow-public-')));return (await c.keys()).every(r=>{const p=new URL(r.url).pathname;return p==='/offline'||p.startsWith('/static/')})}")
         assert page.evaluate("!Object.values(localStorage).some(x=>x.includes('\"csrf\"'))")
         assert page.evaluate("async()=>{try{await window.runPractice('x'.repeat(8001),{},{});return false}catch(e){return e.message==='Invalid source'}}")
+        def wait_until(expression):
+            deadline = time.monotonic() + 15
+            while not page.evaluate(expression):
+                if time.monotonic() > deadline:
+                    raise AssertionError(expression)
+                page.wait_for_timeout(100)
+
+        # A note deleted elsewhere should not cause endless retries.
+        page.evaluate("""() => flowCache.add({kind:'note',id:'f'.repeat(32),
+            title:'Recover',body:'Offline only <b>safe</b>',revision:'1'})""")
+        page.click("#sync")
+        page.wait_for_selector("#recovery:visible")
+        assert page.locator("#blocked textarea").input_value() == "Offline only <b>safe</b>"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.reload()
+        page.wait_for_selector("#recovery:visible")
+        page.get_by_text("Save a separate copy", exact=True).click()
+        wait_until("flowCache.keys().length===0 && flowCache.read().notes.length===2")
+        assert any(n["body"] == "Offline only <b>safe</b>" for n in store.offline_data(uid)["notes"])
+        # Another tab changes the same note between load and save.
+        page.select_option("#notes", label="Optics")
+        original=next(n for n in store.offline_data(uid)["notes"] if n["title"]=="Optics")
+        store.save_note(uid,dict(original,body="Different device",revision=str(original["revision"])))
+        page.fill("#body","My offline copy")
+        page.click("#save")
+        wait_until("document.querySelector('#info').textContent.includes('Both versions')")
+        wait_until("document.querySelector('#title').value==='Optics (offline)'")
+        page.fill("#body","Continued editing")
+        page.click("#save")
+        wait_until("flowCache.read().notes.some(n=>n.body==='Continued editing')")
+        assert {n["body"] for n in store.offline_data(uid)["notes"]} == {
+            "Different device", "Continued editing", "Offline only <b>safe</b>"}
+        print("Storage denial, deleted-note recovery and concurrent note editing passed.")
         other=ctx.new_page()
         other.goto(base+'/')
         with other.expect_navigation():

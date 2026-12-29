@@ -361,3 +361,13 @@ Owners can open **Admin > Running release** to compare the commit served by the 
 A theory quiz opened in the browser has a fresh attempt ID. Sending the same answers again from that form returns the saved result, including after a lost response. Changing an answer or loading a fresh form counts as a new attempt. The receipt contains a score, with no raw answers. Older forms without an attempt ID can still submit, but lack replay protection.
 
 For a longer caption check, install FFmpeg with libx264, the local speech assets and Playwright Chromium, then run `bash tools/check_pause.sh`. This builds a temporary 44-minute, 59-second fixture with narration at the start and at minute 44. It checks for captions during the quiet interval and tests the student transcript tools. Continuous speech and noisy classrooms need separate review.
+
+## Results, offline recovery and video checks
+
+Students can open **Results** for the three latest theory attempts, then **Theory quiz** for paginated lesson and exam receipts. Only current enrollments in published courses appear. The links open the saved score or return directly to the assessment.
+
+When an offline change is rejected because the original no longer exists or its format has changed, open the offline workspace. Review the saved text, use **Save a separate copy** for a note, or select **Sync** to retry. Removing a pending item requires confirmation. A conflicting note edit creates a separate copy. Sign-out still clears private local data, including pending work.
+
+In Builder, clear **Transcribe on upload** before selecting a video to import existing captions without loading the speech model. Automatic transcription remains enabled by default and still decodes the full recording in the browser.
+
+The GitHub and Fly builds render independently. Each build decodes the 55 bundled films and validates caption timing before packaging. The Owner can open **Admin > Running release > Video and caption checks** to see durations, caption counts and SHA-256 digests of the bundled files. These checks cover media integrity. They cannot establish that the narration is clear or that a translation is accurate. The report excludes privately uploaded lessons.

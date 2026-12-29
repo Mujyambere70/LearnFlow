@@ -1,6 +1,8 @@
 (() => {
     // This non-secret account marker only selects local data. The server
     // authorizes every API request separately with its HttpOnly session.
+    try { void window.localStorage.length; void document.cookie; }
+    catch { return; }
     const marker = () => document.cookie.match(/(?:^|; )lf_scope=([a-f0-9]{32})(?:;|$)/)?.[1];
     const pageUser = document.currentScript.dataset.user;
     const user = pageUser ?? marker();
@@ -43,11 +45,18 @@
         const data = current() && parse(snapshot);
         return data && data.uid === user ? data : null;
     }
+    const waiting = () => keys().some(k=>!parse(k)?._blocked);
+    function discard(op) {
+        const k = keys().find(k=>parse(k)?.op===op);
+        if (!k || parse(k)?.op!==op) return false;
+        localStorage.removeItem(k);
+        return true;
+    }
     let generation=0, busy, retryTimer, delay=2000;
     // Some browsers keep onLine true through a network outage and never
     // emit an online event. Retry only while this account has queued work.
     function scheduleRetry() {
-        if (retryTimer || !keys().length) return;
+        if (retryTimer || !waiting()) return;
         retryTimer=setTimeout(()=>{
             retryTimer=null;
             reconnect();
@@ -86,18 +95,28 @@
         localStorage.setItem(pending+id, JSON.stringify({...item,uid:user,op}));
         scheduleRetry();
     }
-    async function drain() {
+    async function drain(manual) {
         if (!read()) return;
         const session=await api('/session');
         if (!current() || session.uid!==user) { if(current()) forget(); return; }
         for (const k of keys()) {
             const body=localStorage.getItem(k);
-            if (!read() || !body || parse(k)?.uid!==user) continue;
+            const item=parse(k);
+            if (!read() || !body || item?.uid!==user || (item._blocked && !manual)) continue;
+            delete item._blocked;
             try {
-                await api('/sync',{method:'POST',body,headers:{
+                const reply=await api('/sync',{method:'POST',body:JSON.stringify(item),headers:{
                     'Content-Type':'application/json','X-CSRF-Token':session.csrf}});
-                if (body===localStorage.getItem(k)) localStorage.removeItem(k);
+                if (current() && body===localStorage.getItem(k)) {
+                    localStorage.removeItem(k);
+                    if (reply.conflict) window.dispatchEvent(new CustomEvent('flow-conflict',
+                        {detail:{id:item.id, copy:reply.copy_id}}));
+                }
             } catch (error) {
+                if (['400','404','413','422'].includes(error.message) && current()
+                        && body===localStorage.getItem(k)) {
+                    localStorage.setItem(k, JSON.stringify({...item,_blocked:true}));
+                }
                 if (error.message==='429') {
                     clearTimeout(retryTimer);
                     retryTimer=null;
@@ -109,10 +128,10 @@
         }
         if (read()) await refresh();
     }
-    function sync() {
-        if (!busy) busy=drain().finally(()=>{
+    function sync(manual=false) {
+        if (!busy) busy=drain(manual).finally(()=>{
             busy=null;
-            if (keys().length) scheduleRetry();
+            if (waiting()) scheduleRetry();
             else {
                 clearTimeout(retryTimer);
                 retryTimer=null;
@@ -121,12 +140,12 @@
         });
         return busy;
     }
-    window.flowCache={read,refresh,clear:forget,add,sync,keys,
+    window.flowCache={read,refresh,clear:forget,add,sync,keys,discard,
         draft:slug=>read() ? localStorage.getItem('lf4:draft:'+user+':'+slug) : null,
         saveDraft:(slug,source)=>{if(read()) localStorage.setItem('lf4:draft:'+user+':'+slug,source);},
         changes:()=>keys().map(parse).filter(x=>x?.uid===user)};
     function reconnect() {
-        if (keys().length) sync().then(()=>window.dispatchEvent(new Event('flow-sync'))).catch(()=>{});
+        if (waiting()) sync().then(()=>window.dispatchEvent(new Event('flow-sync'))).catch(()=>{});
     }
     window.addEventListener('online',()=>{reconnect();setTimeout(reconnect,1500);});
     scheduleRetry();
