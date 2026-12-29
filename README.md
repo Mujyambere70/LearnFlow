@@ -359,3 +359,11 @@ StudyMate course practice uses ordinary lesson questions. Final exams stay insid
 In Admin, open Reminders to check the start time, last completed batch, pending queue and failed deliveries. The first run after upgrade initializes the status. A two-hour gap triggers a warning. A completed batch can include cancelled jobs or retry attempts. It does not confirm that an external provider delivered messages. Users with an existing Web Push subscription can move it to their current browser in Reminders.
 
 Run `python tools/load_check.py` against disposable SQLite data. Release CI uses 16 synthetic PostgreSQL readers and checks a native restore. The workload covers lesson reads, a graded submission and receipt, results, StudyMate, PyJudge, reminders, learning paths, analytics and the dashboard. Timings cover Flask test-client operations and exclude public network latency.
+
+## Checking a release and quiz receipts
+
+Owners can open **Admin > Running release** to compare the commit served by the current machine with GitHub Actions. A failed verification blocks its own deployment. The red entry stays in the history after a later release succeeds. During rollout, check the revision header on more than one request if several machines are serving traffic. A checkout without a valid build revision displays "Revision unavailable".
+
+A theory quiz opened in the browser has a fresh attempt ID. Sending the same answers again from that form returns the saved result, including after a lost response. Changing an answer or loading a fresh form counts as a new attempt. The receipt contains a score, with no raw answers. Older forms without an attempt ID can still submit, but lack replay protection.
+
+For a longer caption check, install FFmpeg with libx264, the local speech assets and Playwright Chromium, then run `bash tools/check_pause.sh`. This builds a temporary 44-minute, 59-second fixture with narration at the start and at minute 44. It checks for captions during the quiet interval and tests the student transcript tools. Continuous speech and noisy classrooms need separate review.

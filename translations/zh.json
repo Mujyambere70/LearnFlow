@@ -429,5 +429,10 @@
   "No matching items": "没有匹配项",
   "Search unavailable. Try again shortly.": "搜索暂不可用，请稍后重试。",
   "Web Push": "浏览器推送",
-  "Telegram private chat ID · leave blank to keep existing": "Telegram 私聊 ID · 留空以保留原设置"
+  "Telegram private chat ID · leave blank to keep existing": "Telegram 私聊 ID · 留空以保留原设置",
+  "A failed check stops that release. Earlier failures stay in the history.": "检查失败会阻止该版本发布。之前的失败记录仍会保留。",
+  "Health check": "服务状态",
+  "Release history": "发布历史",
+  "Revision unavailable": "版本信息不可用",
+  "Running release": "当前运行版本"
 }

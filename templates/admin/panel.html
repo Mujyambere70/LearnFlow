@@ -4,9 +4,18 @@
 {% if items %}<div class="scroll" tabindex="0" role="region" aria-label="{{t('Records')}}"><table><thead><tr>{% for k in items[0] %}<th>{{k}}</th>{% endfor %}</tr></thead><tbody>
 {% for r in items %}<tr>{% for v in r.values() %}<td translate="no">{{v|string|truncate(160)}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{t('No records')}}</p>{% endif %}
 {% endmacro %}
-{% block work %}<nav class="row">{% for k,v in [('queue','Approval queue'),('users','Accounts'),('delivery','Reminders'),('settings','Settings'),('audit','Audit log'),('database','Database'),('backup','Backup')] %}<a href="#{{k}}">{{t(v)}}</a>{% endfor %}</nav>
+{% block work %}<nav class="row">{% for k,v in [('queue','Approval queue'),('users','Accounts'),('release','Running release'),('delivery','Reminders'),('settings','Settings'),('audit','Audit log'),('database','Database'),('backup','Backup')] %}<a href="#{{k}}">{{t(v)}}</a>{% endfor %}</nav>
 <section class="panel" id="queue"><h2>{{t('Approval queue')}}</h2>
 {% for item in queue %}<form class="row" method="post">{{token()}}<input type="hidden" name="id" value="{{item.id}}"><a href="/course/{{item.id}}" translate="no">{{item.title}}</a>{{input('current_password','Current password','','password')}}<button name="action" value="approve">{{t('Approve')}}</button><button name="action" value="reject" class="outline">{{t('Reject')}}</button></form>{% else %}{{t('No records')}}{% endfor %}</section>
+<section class="panel" id="release">
+<h2>{{t('Running release')}}</h2>
+{% if revision %}<p><a dir="ltr" translate="no" href="https://github.com/Mujyambere70/LearnFlow/commit/{{revision}}">{{revision[:12]}}</a></p>
+{% else %}<p>{{t('Revision unavailable')}}</p>{% endif %}
+<p>{{t('A failed check stops that release. Earlier failures stay in the history.')}}</p>
+<nav class="row" aria-label="{{t('Running release')}}">
+<a href="https://github.com/Mujyambere70/LearnFlow/actions/workflows/deploy.yml">{{t('Release history')}}</a>
+<a href="/healthz">{{t('Health check')}}</a></nav>
+</section>
 <section class="panel" id="delivery"><h2>{{t('Reminders')}}</h2>
 {% if worker %}
 <p>Last worker start · {{worker.started|utc}}</p>

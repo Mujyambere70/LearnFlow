@@ -10,6 +10,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Distribution(unittest.TestCase):
+    def test_caption_clock(self):
+        from tools.python_films import seconds, stamp
+        for ms in (0, 59999, 60000, 127123, 3600000, 3789123):
+            self.assertAlmostEqual(seconds(stamp(ms)), ms/1000)
+        for value in ("00:60:00.000", "00:00:60.000", "00:00:00x123"):
+            with self.assertRaises(ValueError):
+                seconds(value)
+
     def test_release_exclusions(self):
         for name in (
             "instance/db",

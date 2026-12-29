@@ -15,16 +15,31 @@ def read(path):
 assert json.loads(read("/healthz")) == {"ok": True, "version":"1.5.1"}
 assert b"password" in read("/login")
 assert read("/static/vendor/opencv.wasm").startswith(b"\x00asm")
-from python_track import CLIP_NAMES
-from pathlib import Path
-assert len(CLIP_NAMES) == 45
-for slug in CLIP_NAMES:
-    stem = Path("/app/static/lessons", slug)
-    assert stem.with_suffix(".mp4").stat().st_size > 48000
-    assert stem.with_suffix(".vtt").read_text().startswith("WEBVTT")
-print("LearnFlow 1.5.1 container OK")
-' 2>/dev/null; then exit 0; fi
+' 2>/dev/null; then break; fi
+    if [[ $attempt == 30 ]]; then
+        docker logs "$id"
+        exit 1
+    fi
     sleep 1
 done
-docker logs "$id"
-exit 1
+# Media failures are deterministic. Show the failing file on the first attempt.
+docker exec "$id" python -c '
+from lms_store import ALL_CLIPS
+from tools.python_films import seconds
+from pathlib import Path
+assert len(ALL_CLIPS) == 55
+for slug in ALL_CLIPS:
+    stem = Path("/app/static/lessons", slug)
+    assert stem.with_suffix(".mp4").stat().st_size > 48000
+    lines = stem.with_suffix(".vtt").read_text().splitlines()
+    assert lines[0] == "WEBVTT", slug
+    previous = 0
+    for i, line in enumerate(lines):
+        if " --> " in line:
+            start, end = map(seconds, line.split(" --> "))
+            assert previous <= start < end and lines[i+1].strip(), (slug, line)
+            previous = end
+    assert previous > 0, slug
+print("Verified", len(ALL_CLIPS), "lesson videos and caption timelines")
+print("LearnFlow 1.5.1 container OK")
+'

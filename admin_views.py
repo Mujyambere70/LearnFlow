@@ -1,5 +1,6 @@
 """Privileged operations. Only named pages can be delegated to Managers."""
 
+import os
 import base64
 import csv
 import io
@@ -13,6 +14,11 @@ from roles import ABILITIES, PAGES, password_check
 from records import FIELDS
 from i18n import CATALOGS
 from problems import LEVELS
+
+
+def deployed_revision():
+    revision = os.getenv("LEARNFLOW_DEPLOY_SHA", os.getenv("LEARNFLOW_REVISION", ""))
+    return revision if len(revision) == 40 and all(c in "0123456789abcdef" for c in revision) else ""
 
 
 def setup(app, s, require):
@@ -49,7 +55,7 @@ def setup(app, s, require):
             s.manage(g.user, request.form, request.files)
             return redirect("/admin")
         return panel(
-            "panel", **s.dashboard(request.args.get("table") or None, actor=staff_id())
+            "panel", revision=deployed_revision(), **s.dashboard(request.args.get("table") or None, actor=staff_id())
         )
 
     @app.route("/admin/my-profile", methods=["GET", "POST"])

@@ -146,8 +146,8 @@ class Tx:
         ).fetchone()
         return dict(row) if row else None
 
-    def log(self, actor, event, target=""):
-        event_id = key()
+    def log(self, actor, event, target="", *, event_id=None):
+        event_id = event_id or key()
         self.run(
             "INSERT INTO audit VALUES(?,?,?,?,?)", (event_id, actor, event, target, now())
         )

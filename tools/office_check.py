@@ -7,6 +7,7 @@ import secrets
 import sys
 import tempfile
 import threading
+from unittest.mock import patch
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
 
@@ -45,6 +46,13 @@ def check(folder):
                 return p
 
             owner = signin("admin@learnflow.demo")
+            with patch.dict(os.environ, LEARNFLOW_DEPLOY_SHA="a"*40):
+                owner.goto(base + "/admin")
+                owner.locator('a[href="#release"]').click()
+                commit = owner.locator('#release a[translate="no"]')
+                assert commit.inner_text() == "a"*12
+                assert commit.get_attribute("href").endswith("/commit/"+"a"*40)
+                assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
             owner.goto(base + "/admin/abilities")
             owner.check('input[value="cms.manage"]')
             f = owner.locator("#manager-" + uid)
@@ -53,6 +61,8 @@ def check(folder):
                 f.locator("button").click()
             assert owner.is_checked('input[value="cms.manage"]')
             editor = signin("editor@example.org")
+            editor.goto(base + "/admin")
+            assert editor.locator("#release").count() == 0
             assert editor.goto(base + "/admin/team").status == 403
             assert editor.goto(base + "/admin/cms").status == 200
             for title in ("First public headline", "Revised headline"):

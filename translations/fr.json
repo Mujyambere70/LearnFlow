@@ -429,5 +429,10 @@
   "No matching items": "Aucun résultat",
   "Search unavailable. Try again shortly.": "Recherche indisponible. Réessayez dans un instant.",
   "Web Push": "Notifications du navigateur",
-  "Telegram private chat ID · leave blank to keep existing": "Identifiant de discussion privée Telegram · laissez vide pour garder la valeur actuelle"
+  "Telegram private chat ID · leave blank to keep existing": "Identifiant de discussion privée Telegram · laissez vide pour garder la valeur actuelle",
+  "A failed check stops that release. Earlier failures stay in the history.": "Un contrôle échoué bloque cette version. Les anciens échecs restent dans l’historique.",
+  "Health check": "État du service",
+  "Release history": "Historique des versions",
+  "Revision unavailable": "Version indisponible",
+  "Running release": "Version en service"
 }

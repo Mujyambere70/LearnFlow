@@ -429,5 +429,10 @@
   "No matching items": "No matching items",
   "Search unavailable. Try again shortly.": "Search unavailable. Try again shortly.",
   "Web Push": "Web Push",
-  "Telegram private chat ID · leave blank to keep existing": "Telegram private chat ID · leave blank to keep existing"
+  "Telegram private chat ID · leave blank to keep existing": "Telegram private chat ID · leave blank to keep existing",
+  "A failed check stops that release. Earlier failures stay in the history.": "A failed check stops that release. Earlier failures stay in the history.",
+  "Health check": "Health check",
+  "Release history": "Release history",
+  "Revision unavailable": "Revision unavailable",
+  "Running release": "Running release"
 }

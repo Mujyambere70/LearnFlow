@@ -429,5 +429,10 @@
   "No matching items": "لا توجد نتائج مطابقة",
   "Search unavailable. Try again shortly.": "البحث غير متاح. حاول بعد قليل.",
   "Web Push": "إشعارات المتصفح",
-  "Telegram private chat ID · leave blank to keep existing": "معرّف محادثة تيليجرام الخاصة · اتركه فارغًا للاحتفاظ بالمعرّف الحالي"
+  "Telegram private chat ID · leave blank to keep existing": "معرّف محادثة تيليجرام الخاصة · اتركه فارغًا للاحتفاظ بالمعرّف الحالي",
+  "A failed check stops that release. Earlier failures stay in the history.": "يوقف فشل الفحص نشر هذا الإصدار. تبقى الإخفاقات السابقة في السجل.",
+  "Health check": "حالة الخدمة",
+  "Release history": "سجل الإصدارات",
+  "Revision unavailable": "الإصدار غير متاح",
+  "Running release": "الإصدار الحالي"
 }

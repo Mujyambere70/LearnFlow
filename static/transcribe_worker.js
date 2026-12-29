@@ -9,6 +9,21 @@ env.backends.onnx.wasm.numThreads = 1;
 let recognize;
 self.onmessage = async ({data: {samples, language, offset, end}}) => {
     try {
+        // Avoid invented captions during silent exercises. Keep quiet speech
+        // and a little padding at each edge, preserving the video timeline.
+        const rate = 16000;
+        const audible = value => Math.abs(value) > 0.000016;
+        const first = samples.findIndex(audible);
+        if (first === -1) {
+            self.postMessage({chunks: [], offset, end});
+            return;
+        }
+        let last = samples.length - 1;
+        while (!audible(samples[last])) last--;
+        const start = Math.max(0, first - rate / 2);
+        samples = samples.subarray(start, last + 1 + rate / 2);
+        offset += start / rate;
+        end = Math.min(end, offset + samples.length / rate);
         if (!recognize) {
             recognize = await pipeline('automatic-speech-recognition', 'whisper', {
                 dtype: 'q8', device: 'wasm'

@@ -489,6 +489,12 @@ class LmsMixin:
                         data.get("answer", "").strip().casefold().encode(),
                     )
                     if items or l["question"]:
+                        # The course and enrollment locks serialize concurrent retries.
+                        if receipt and receipt.get("key") and t.one(
+                            "SELECT 1 FROM audit WHERE id=? AND actor=?", (receipt["key"], uid)
+                        ):
+                            receipt["id"] = receipt["key"]
+                            return cid
                         feedback = course_quiz.grade(t, uid, lid, items, quiz["final"], data, written, receipt)
                         if feedback:
                             return feedback

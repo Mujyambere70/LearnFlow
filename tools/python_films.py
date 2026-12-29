@@ -61,7 +61,14 @@ def draw_frame(item, scene, path):
 
 
 def stamp(ms):
-    return f"00:{ms//60000:02}:{ms//1000%60:02}.{ms%1000:03}"
+    return f"{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02}.{ms%1000:03}"
+
+
+def seconds(clock):
+    if not re.fullmatch(r"[0-9]{2,}:[0-5][0-9]:[0-5][0-9]\.[0-9]{3}", clock):
+        raise ValueError("Invalid caption time")
+    hours, minutes, rest = clock.split(":")
+    return int(hours) * 3600 + int(minutes) * 60 + float(rest)
 
 
 MODEL = "en_US-ljspeech-medium.onnx"
@@ -112,7 +119,7 @@ def revoice(folder, voice):
     for slug in ("variables", "lists", "decisions", "loops", "functions", "planner"):
         transcript = (folder/(slug+".vtt")).read_text().splitlines()
         cues = [line for line in transcript if line and line != "WEBVTT" and "-->" not in line]
-        times = [float(line.split(" --> ")[1].split(":")[-1]) for line in transcript if "-->" in line]
+        times = [seconds(line.split(" --> ")[1]) for line in transcript if "-->" in line]
         widths = {"decisions": [2,2,2,3], "loops": [2,2,3,2]}.get(slug, [2,2,2,2])
         if sum(widths) != len(cues):
             raise ValueError(slug)

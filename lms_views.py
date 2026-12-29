@@ -1,4 +1,8 @@
 from io import BytesIO
+import hmac
+import json
+import re
+from db import Invalid, key
 from functools import lru_cache
 from pathlib import Path
 from base64 import b64decode
@@ -99,8 +103,21 @@ def setup(app, s, require):
         feedback = None
         if request.method == "POST":
             receipt = {}
+            nonce = request.form.get("attempt_id")
+            if nonce is not None:
+                if not re.fullmatch("[0-9a-f]{32}", nonce):
+                    raise Invalid()
+                # Bind retries to one learner, lesson, form and answer set.
+                # A changed answer from the browser back button is a new try.
+                fields = ["answer"] + [f"choice{i}" for i in range(1, 31)]
+                payload = json.dumps(["theory-v1", g.user["id"], lid, nonce,
+                                      [request.form.get(name) for name in fields]])
+                secret = app.secret_key
+                if isinstance(secret, str):
+                    secret = secret.encode()
+                receipt["key"] = hmac.digest(secret, payload.encode(), "sha256").hex()[:32]
             cid = s.lesson(g.user, lid, request.form, receipt=receipt)
-            if isinstance(cid, str) and receipt:
+            if isinstance(cid, str) and receipt.get("id"):
                 return redirect(f"/course/{cid}?result={receipt['id']}#quiz-result")
             if isinstance(cid, str):
                 return redirect(request.path if request.form.get("action") == "post" else "/course/" + cid)
@@ -111,7 +128,7 @@ def setup(app, s, require):
         if lab.startswith("code:") and lab[5:] in PROBLEMS:
             details.update(p=PROBLEMS[lab[5:]], **s.code_profile(g.user["id"], lab[5:]))
         status = 400 if feedback and not details["quiz"]["options"] else 200
-        return render_template("lms/lesson.html", feedback=feedback, **details), status
+        return render_template("lms/lesson.html", feedback=feedback, attempt_id=key(), **details), status
 
     @app.get("/lesson/<lid>/<kind>")
     @require()

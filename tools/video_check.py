@@ -48,12 +48,18 @@ def check(folder):
             owner.goto(f"{base}/builder/{cid}#lesson-{lid}")
             form = owner.locator(f"#lesson-{lid} form")
             form.locator("[name=speech_language]").select_option("en")
-            form.locator("[name=video]").set_input_files("static/lessons/variables.mp4")
+            long_test = os.getenv("LEARNFLOW_PAUSE_FIXTURE")
+            form.locator("[name=video]").set_input_files(long_test or "static/lessons/variables.mp4")
             assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            form.locator("[role=status]").filter(has_text="Review the transcript").wait_for(timeout=150000)
+            form.locator("[role=status]").filter(has_text="Review the transcript").wait_for(timeout=500000 if long_test else 150000)
             field = form.locator("[name=transcript]")
             text = field.input_value()
             assert "minutes" in text.lower(), text
+            if long_test:
+                starts = [float(line.split()[0]) for line in text.splitlines()]
+                assert min(starts) < 60 and max(starts) >= 2640, starts
+                assert all(start < 60 or start >= 2640 for start in starts), starts
+                print("Pause test passed", starts)
             print("Generated", len(text.splitlines()), "cues")
             form.locator("[data-import]").set_input_files({
                 "name":"timed.srt", "mimeType":"text/plain",

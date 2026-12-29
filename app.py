@@ -308,8 +308,8 @@ def create_app(config=None):
         with s.tx() as t:
             t.one("SELECT 1 AS healthy")
         result = {"ok": True, "version": "1.5.1"}
-        revision = os.getenv("LEARNFLOW_DEPLOY_SHA", os.getenv("LEARNFLOW_REVISION", ""))
-        if len(revision) == 40 and all(c in "0123456789abcdef" for c in revision):
+        revision = admin_views.deployed_revision()
+        if revision:
             return result, 200, {"X-LearnFlow-Revision": revision, "Cache-Control": "no-store"}
         return result
 

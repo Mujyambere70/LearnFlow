@@ -429,5 +429,10 @@
   "No matching items": "Совпадений нет",
   "Search unavailable. Try again shortly.": "Поиск недоступен. Повторите попытку позже.",
   "Web Push": "Уведомления браузера",
-  "Telegram private chat ID · leave blank to keep existing": "ID личного чата Telegram · оставьте пустым, чтобы сохранить текущий"
+  "Telegram private chat ID · leave blank to keep existing": "ID личного чата Telegram · оставьте пустым, чтобы сохранить текущий",
+  "A failed check stops that release. Earlier failures stay in the history.": "При ошибке проверки выпуск останавливается. Старые ошибки остаются в истории.",
+  "Health check": "Проверка работы",
+  "Release history": "История выпусков",
+  "Revision unavailable": "Версия неизвестна",
+  "Running release": "Текущая версия"
 }

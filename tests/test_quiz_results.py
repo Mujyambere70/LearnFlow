@@ -1,4 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 import json
+import re
 from db import key, now
 from test_phase1 import PlatformCase
 
@@ -9,6 +12,49 @@ class QuizResults(PlatformCase):
         self.user = self.login()
         self.results = self.path + "/results"
         self.lid = self.first["id"]
+
+    def test_repeated_delivery_and_new_attempts(self):
+        self.post(self.path)
+        def form_id():
+            return re.search(r'name="attempt_id" value="([a-f0-9]{32})"', self.c.get(self.lesson).text)[1]
+        nonce = form_id()
+        missed = dict(answer="74", attempt_id=nonce)
+        self.assertIn("Try again", self.post(self.lesson, **missed).text)
+        replay = self.post(self.lesson, **missed)
+        self.assertIn("#quiz-result", replay.location)
+        self.assertIn("Try again</strong>", self.c.get(replay.location).text)
+        passed = dict(answer="75", attempt_id=nonce)
+        first = self.post(self.lesson, **passed)
+        self.assertNotEqual(first.location, replay.location)
+        self.assertEqual(self.post(self.lesson, **passed).location, first.location)
+        self.assertIn("Passed</strong>", self.c.get(first.location).text)
+        again = self.post(self.lesson, answer="75", attempt_id=form_id())
+        self.assertNotEqual(again.location, first.location)
+        self.assertEqual(self.post(self.lesson, answer="75", attempt_id="bad").status_code, 400)
+        self.assertEqual(len(self.s.quiz_results(self.user, self.cid)["results"]), 3)
+
+    def test_concurrent_quiz_delivery(self):
+        self.post(self.path)
+        with self.c.session_transaction() as state:
+            session = dict(state)
+        barrier = Barrier(2)
+
+        def send():
+            client = self.app.test_client()
+            with client.session_transaction() as local:
+                local.update(session)
+            barrier.wait(timeout=10)
+            response = client.post(self.lesson, data=dict(
+                csrf=session["csrf"], answer="75", attempt_id="e"*32))
+            self.assertEqual(response.status_code, 302)
+            return response.location
+
+        with ThreadPoolExecutor(2) as pool:
+            jobs = [pool.submit(send) for _ in range(2)]
+            first, second = [job.result(timeout=30) for job in jobs]
+        self.assertIn("#quiz-result", first)
+        self.assertEqual(first, second)
+        self.assertEqual(len(self.s.quiz_results(self.user, self.cid)["results"]), 1)
 
     def test_receipt_and_retry(self):
         self.post(self.path)

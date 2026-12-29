@@ -59,7 +59,8 @@ def grade(t, uid, lid, items, final, form, written, receipt=None):
     complete = all(form.get("choice" + str(i)) in row[1:] for i, row in enumerate(items, 1))
     passed = written and complete and (score * 5 >= len(items) * 4 if final else not missed)
     event_id = t.log(uid, "final exam" if final else "lesson quiz",
-          f"{lid} {score}/{len(items)} written={int(written)} pass={int(passed)}")
+          f"{lid} {score}/{len(items)} written={int(written)} pass={int(passed)}",
+          event_id=receipt.get("key") if receipt else None)
     if receipt is not None:
         receipt["id"] = event_id
     if not passed:

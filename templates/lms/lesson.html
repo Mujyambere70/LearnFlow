@@ -103,6 +103,7 @@
 </div>{% endif %}
 {% if quiz.locked %}<a href="/course/{{c.id}}#resume">{{t('Complete earlier lessons to unlock this exam')}}</a>
 {% else %}<form method="post" action="#assessment" id="theory-form">{{action('finish')}}
+{% if has_quiz %}<input type="hidden" name="attempt_id" value="{{attempt_id}}">{% endif %}
 {% if l.question %}<label><span translate="no">{{l.question}}</span><input id="written-answer" name="answer" required maxlength="250" value="{{request.form.get('answer','')}}"></label>{% endif %}
 {% for prompt, choices in quiz.options %}{% set field='choice' ~ loop.index %}
 {% if loop.first %}<div class="quiz-choices">{% endif %}

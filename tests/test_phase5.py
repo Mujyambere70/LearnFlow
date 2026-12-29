@@ -204,6 +204,19 @@ class PhaseFive(PlatformCase):
                 1,
             )
 
+    def test_release_links_are_owner_only(self):
+        with patch.dict("os.environ", LEARNFLOW_DEPLOY_SHA="a"*40):
+            page = self.c.get("/admin").text
+            self.assertIn('id="release"', page)
+            self.assertIn("LearnFlow/commit/"+"a"*40, page)
+            self.assertIn("actions/workflows/deploy.yml", page)
+            self.manager()
+            self.assertNotIn("actions/workflows/deploy.yml", self.c.get("/admin").text)
+        self.login("admin")
+        with patch.dict("os.environ", LEARNFLOW_DEPLOY_SHA="x"*40):
+            self.assertIn("Revision unavailable", self.c.get("/admin").text)
+            self.assertNotIn("X-LearnFlow-Revision", self.c.get("/healthz").headers)
+
     def test_manager_cannot_escalate(self):
         uid = self.manager(ABILITIES)
         for url in (
