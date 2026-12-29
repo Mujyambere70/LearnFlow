@@ -10,6 +10,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Distribution(unittest.TestCase):
+    def test_narration_network_isolation(self):
+        dockerfile = (ROOT / "Dockerfile").read_text()
+        render = [line for line in dockerfile.splitlines()
+                  if line.startswith("RUN ") and "python3 tools/python_films.py" in line
+                  and "--fetch" not in line]
+        self.assertEqual(len(render), 1)
+        self.assertTrue(render[0].startswith("RUN --network=none "))
+
+    def test_narration_level_corrections(self):
+        from tools.python_films import level_adjustment
+        self.assertAlmostEqual(level_adjustment(-24.4, -9.7), 7.4)
+        self.assertAlmostEqual(level_adjustment(-16.7, 0.4), -1.9)
+        self.assertEqual(level_adjustment(-17, -2.5), 0)
+        self.assertLess(level_adjustment(-11, -2), 0)
+        self.assertLessEqual(level_adjustment(-55, -34), 12)
+        self.assertGreater(level_adjustment(-22, -9), 0)
+
     def test_caption_clock(self):
         from tools.python_films import seconds, stamp
         for ms in (0, 59999, 60000, 127123, 3600000, 3789123):

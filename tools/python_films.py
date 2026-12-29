@@ -134,6 +134,17 @@ def revoice(folder, voice):
         build(dict(slug=slug, narration=scripts, centers=centers, original=folder/(slug+".mp4")), voice)
 
 
+def level_adjustment(loudness, peak):
+    """Aim for -17 LUFS on outliers, leaving headroom for AAC overshoot."""
+    if -22 < loudness < -12 and peak <= -0.5:
+        return 0
+    if loudness >= -12 or peak > -0.5:
+        return min(-17 - loudness, -1.5 - peak)
+    # Gain is applied before the limiter so isolated peaks cannot block
+    # recovery of an otherwise quiet recording.
+    return min(12, -17 - loudness)
+
+
 def build(item, voice):
     slug = item["slug"]
     with TemporaryDirectory() as work:
@@ -183,12 +194,14 @@ def build(item, voice):
         target = DEST/(slug+".mp4")
         # Match the final decoded signal, including any overshoot from AAC.
         # Retry from lossless narration, never from a previous lossy encode.
-        trim = ""
-        for attempt in range(3):
+        gain = 0
+        for attempt in range(4):
+            trim = f",volume={gain:.2f}dB" if gain else ""
             subprocess.run(["ffmpeg","-nostdin","-loglevel","error","-y","-f","image2pipe","-framerate",str(FPS),
                             "-vcodec","png","-i","slides","-i","talk.wav","-vf","format=yuv420p",
                             "-c:v","libx264","-threads","2","-preset","veryfast","-crf","20",
-                            "-af","highpass=f=70,loudnorm=I=-16:LRA=7:TP=-2,aresample=44100,alimiter=limit=0.65:level=false:latency=true"+trim,"-ar","44100",
+                            "-af","highpass=f=70,loudnorm=I=-16:LRA=7:TP=-2,aresample=44100"+trim+
+                            ",alimiter=limit=0.65:level=false:latency=true","-ar","44100",
                             "-c:a","aac","-b:a","96k","-movflags","+faststart",str(target)], cwd=work, check=True)
             meta = json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries",
                               "stream=codec_name,duration","-of","json",str(target)]))
@@ -202,9 +215,11 @@ def build(item, voice):
                                    capture_output=True, text=True, check=True).stderr.split("Summary:")[-1]
             loudness = float(re.search(r"I:\s+(-?[0-9.]+) LUFS", meter)[1])
             peak = float(re.search(r"Peak:\s+(-?[0-9.]+) dBFS", meter)[1])
-            if peak <= -0.5:
+            correction = level_adjustment(loudness, peak)
+            if not correction:
                 break
-            trim += f",volume={-peak-1.5:.2f}dB"
+            gain += correction
+            print(slug, "pass", attempt+1, "LUFS", loudness, "peak", peak, "dBTP", flush=True)
         if peak >= 0 or not -22 < loudness < -12:
             raise ValueError(f"{slug} outside speech limits ({peak} dBTP, {loudness} LUFS)")
         (DEST/(slug+".vtt")).write_text("\n".join(cues))

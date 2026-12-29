@@ -334,15 +334,9 @@ Builder accepts additional lines in the form `prompt | correct | other | other`.
 
 The production installer runs once with LEARNFLOW_PYTHON_CATALOG=python-studio-1 and the existing disabled catalog instructor. An audit receipt prevents overwriting later edits. No student enrollment changes are needed. Do not enable the flag on an empty database.
 
-The Docker build uses a separate Linux x86-64 stage for the videos. It verifies the [Piper LJ Speech model](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and uses offline neural speech synthesis, FFmpeg and Pillow. No voice runtime is needed on the web machine. For a local rebuild, use Python 3.12 with FFmpeg and DejaVu Sans installed, in a separate virtual environment outside the app. Set VOICE_DIR to an existing directory outside the repository. Run the following from the project root.
+The Docker build uses a separate Linux x86-64 stage for the videos. It verifies the [Piper LJ Speech model](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium) and uses offline neural speech synthesis, FFmpeg and Pillow. No voice runtime is needed on the web machine. For a local rebuild, run `docker build --target films -t learnflow-films .` from the project root. Dependencies and model files are downloaded before rendering. Keep the rendering step isolated with `RUN --network=none` even though the code requests that ONNX Runtime disable telemetry. A local run triggered an outbound connection warning. Avoid running the model directly on a networked host.
 
-```sh
-python -m pip install --only-binary=:all: --require-hashes -r tools/film.lock
-python tools/python_films.py --fetch
-python tools/python_films.py
-```
-
-The standard build keeps earlier source clips in Git. For revoicing those six Python clips, point ORIGINAL_FILMS at the original static/lessons folder and FILM_DIR at a separate output directory.
+The build preserves the ten original videos in Git. It generates 45 new films and new narration for six originals in a separate directory. Each retry starts from lossless speech and adjusts gain before limiting peaks. FFmpeg checks the decoded AAC after each pass. Clips outside the accepted loudness range or with a nonnegative true peak still fail the build.
 
 ## Finding a submission
 
