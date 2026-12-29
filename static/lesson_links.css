@@ -75,3 +75,13 @@
     padding-block-start: 14px;
     border-block-start: 1px solid var(--line);
 }
+.quiz-feedback {
+    padding: 16px;
+    background: var(--hero);
+    border-inline-start: 4px solid var(--green);
+    border-radius: 12px;
+    margin-block: 16px;
+}
+.quiz-feedback h3 { margin: 0 }
+.quiz-feedback a { display: inline-block; padding: 6px }
+.quiz-choices select:target { outline: 2px solid var(--green); outline-offset: 3px }

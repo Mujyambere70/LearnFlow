@@ -18,3 +18,10 @@
 .judge #console{min-height:84px;background:#102329;color:#e3fff6}
 .judge #feedback{white-space:pre-line}
 @media(max-width:800px){.workspace{grid-template-columns:minmax(0,1fr);gap:0}.judge .actions button{flex:1 1 auto;padding:10px}.judge #source{font-size:16px}}
+
+#practice-result:not([hidden]) {
+    background: var(--hero);
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: 700;
+}

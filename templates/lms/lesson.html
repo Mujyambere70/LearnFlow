@@ -27,6 +27,11 @@
 <a href="/course/{{c.id}}" translate="no">{{c.title}}</a>
 {% if user.role=='owner' or user.catalog_access or (user.role=='instructor' and c.owner==user.id) %}<a class="btn" href="/builder/{{c.id}}#lesson-{{l.id}}">{{t('Builder')}}</a>{% endif %}
 <h1 translate="no">{{l.title}}</h1>
+{% if enrolled or user.role=='owner' %}<p><a href="/course/{{c.id}}/results?lesson={{l.id}}">{{t('Quiz results')}}</a></p>{% endif %}
+{% if user.role=='owner' and l.question %}
+<details class="panel"><summary>{{t('Theory quiz')}} · {{t('Preview')}}</summary>
+<p>{{l.question}}</p>{% for prompt, choices in quiz.options %}<p>{{loop.index}}. {{prompt}}</p><ul>{% for choice in choices %}<li>{{choice}}</li>{% endfor %}</ul>{% endfor %}
+<a href="/builder/{{c.id}}#lesson-{{l.id}}">{{t('Edit lesson')}}</a></details>{% endif %}
 {% if l.deadline %}<p>{{t('Deadline')}} · <time>{{l.deadline}}</time></p>{% endif %}
 {% set has_quiz = enrolled and (l.question or quiz.options) %}
 {% set deck = l.lab.startswith('deck:') %}
@@ -85,15 +90,23 @@
 </div>{% endif %}
 {% if quiz.options %}
 {% if not quiz.locked %}<p>{{t('The server checks your answers.')}} {{t('Score at least 80% on the choices and answer the written question correctly.' if quiz.final else 'Answer all questions correctly. You can retry.')}}</p>{% endif %}
-{% if feedback and feedback.practice %}<p role="alert">{{t('Pass all tests before completing this lesson.')}} <a href="#practice">{{t('Practice quiz')}}</a></p>
-{% elif feedback and not feedback.locked %}<p role="alert">Multiple choice · {{feedback.score}} / {{quiz.options|length}}. {% if not feedback.written %}Review your written answer. {% endif %}{% if feedback.missed %}Try questions {{feedback.missed|join(', ')}} again.{% endif %}</p>{% endif %}
 {% endif %}
+{% if feedback and feedback.practice %}
+<div class="quiz-feedback" role="alert">{{t('Complete the practice quiz first.')}} <a href="{{'#deck-quiz' if deck else '#practice'}}">{{t('Practice quiz')}}</a></div>
+{% elif feedback and not feedback.locked %}
+<div class="quiz-feedback" role="alert">
+<h3>{{t('Quiz results')}} · {{t('Try again')}}</h3>
+{% if quiz.options %}<p>{{t('Multiple choice')}} · <strong dir="ltr">{{feedback.score}} / {{quiz.options|length}}</strong></p>{% endif %}
+<p>{{t('Written answer')}} · {{t('Correct' if feedback.written else 'Try again')}}</p>
+{% if feedback.missed %}<p>{{t('Try questions')}} {% for n in feedback.missed %}<a href="#choice{{n}}">{{n}}</a> {% endfor %}</p>{% endif %}
+<a href="/course/{{c.id}}/results?lesson={{l.id}}">{{t('Quiz results')}}</a>
+</div>{% endif %}
 {% if quiz.locked %}<a href="/course/{{c.id}}#resume">{{t('Complete earlier lessons to unlock this exam')}}</a>
 {% else %}<form method="post" action="#assessment">{{action('finish')}}
 {% if l.question %}<label><span translate="no">{{l.question}}</span><input name="answer" required maxlength="250" value="{{request.form.get('answer','')}}"></label>{% endif %}
 {% for prompt, choices in quiz.options %}{% set field='choice' ~ loop.index %}
 {% if loop.first %}<div class="quiz-choices">{% endif %}
 <label translate="no">{{loop.index}}. {{prompt}}{% if feedback and loop.index in feedback.missed %} <strong>· {{t('Try again')}}</strong>{% endif %}
-<select name="{{field}}" required><option value="">…</option>
+<select id="{{field}}" name="{{field}}" required><option value="">…</option>
 {% for choice in choices %}<option value="{{choice}}" {% if request.form.get(field)==choice %}selected{% endif %}>{{choice}}</option>{% endfor %}</select></label>
-{% endfor %}{% if quiz.options %}</div>{% endif %}{{submit('Complete lesson')}}</form>{% endif %}</section>{% endif %}{% endblock %}
+{% endfor %}{% if quiz.options %}</div>{% endif %}{{submit('Submit quiz' if has_quiz else 'Complete lesson')}}</form>{% endif %}</section>{% endif %}{% endblock %}

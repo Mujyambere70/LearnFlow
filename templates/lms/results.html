@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Quiz results')}} · {{c.title}}{% endblock %}
+{% block body %}
+<div class="row"><a href="/course/{{c.id}}" translate="no">{{c.title}}</a>
+{% if owner %}<a href="/admin/catalog">{{t('Catalog')}}</a><a href="/builder/{{c.id}}">{{t('Builder')}}</a>{% endif %}</div>
+<h1>{{t('Quiz results')}}</h1>
+<form class="row" method="get">
+<label>{{t('Lessons')}}<select name="lesson">
+<option value="">{{t('All lessons')}}</option>
+{% for l in lessons %}<option translate="no" value="{{l.id}}" {% if lid==l.id %}selected{% endif %}>{{l.title}}</option>{% endfor %}
+</select></label>
+{% if owner %}<label>{{t('Search')}} · {{t('student')}}<input type="search" name="learner" value="{{learner}}" maxlength="100"></label>{% endif %}
+{{submit('Filter')}}
+</form>
+{% if owner and selected %}
+<nav class="row" aria-label="{{t('Edit lesson')}}">
+<a href="/lesson/{{selected.id}}">{{t('Preview')}}</a>
+<a href="/builder/{{c.id}}#lesson-{{selected.id}}">{{t('Edit lesson')}}</a>
+{% if selected.lab.startswith('code:') %}<a href="/admin/problems?edit={{selected.lab[5:]|urlencode}}">{{t('Practice quiz')}}</a>{% endif %}
+<a href="/admin/catalog#course-{{c.id}}">{{t('Catalog')}}</a>
+</nav>{% endif %}
+<div class="cards">
+{% for result in results %}
+<section class="panel">
+<h2>{{result.name if owner else result.title}}</h2>
+{% include 'lms/score.html' %}
+<div class="row">
+{% if owner %}<a href="/lesson/{{result.lid}}">{{t('Preview')}}</a>
+<a href="/builder/{{c.id}}#lesson-{{result.lid}}">{{t('Edit lesson')}}</a>
+{% else %}<a href="/lesson/{{result.lid}}">{{t('Resume lesson')}}</a>{% endif %}
+</div></section>
+{% else %}<p>{{t('No records')}}</p>{% endfor %}
+</div>
+<div class="row">
+{% if page %}<a href="?lesson={{lid|urlencode}}&amp;learner={{learner|urlencode}}&amp;page={{page-1}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?lesson={{lid|urlencode}}&amp;learner={{learner|urlencode}}&amp;page={{page+1}}">{{t('Next')}}</a>{% endif %}
+</div>
+{% endblock %}

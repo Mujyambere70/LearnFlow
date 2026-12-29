@@ -411,7 +411,7 @@ class LmsMixin:
                 ).rowcount:
                     t.log(u["id"], "enroll", cid)
 
-    def lesson(self, u, lid, data=None, kind=None):
+    def lesson(self, u, lid, data=None, kind=None, receipt=None):
         uid = u["id"]
         with self.tx(data is not None) as t:
             l = t.one(
@@ -474,7 +474,7 @@ class LmsMixin:
                         raise PermissionError()
                     if quiz["locked"]:
                         return dict(locked=True)
-                    if items and l["lab"].startswith("code:") and not t.one(
+                    if (items or l["question"]) and l["lab"].startswith("code:") and not t.one(
                         "SELECT 1 FROM rewards WHERE uid=? AND event=?", (uid, "solve:"+l["lab"][5:])
                     ):
                         return dict(practice=True)
@@ -483,17 +483,15 @@ class LmsMixin:
                         "SELECT 1 FROM rewards WHERE uid=? AND event=?",
                         (uid, "pass:" + lid + ":" + l["lab"]),
                     ):
-                        raise Invalid()
+                        return dict(practice=True)
                     written = not l["question"] or hmac.compare_digest(
                         l["answer"].casefold().encode(),
                         data.get("answer", "").strip().casefold().encode(),
                     )
-                    if items:
-                        feedback = course_quiz.grade(t, uid, lid, items, quiz["final"], data, written)
+                    if items or l["question"]:
+                        feedback = course_quiz.grade(t, uid, lid, items, quiz["final"], data, written, receipt)
                         if feedback:
                             return feedback
-                    elif not written:
-                        raise Invalid()
                     t.run(
                         "INSERT INTO completions VALUES(?,?) ON CONFLICT DO NOTHING",
                         (uid, lid),

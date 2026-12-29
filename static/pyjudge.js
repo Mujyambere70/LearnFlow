@@ -27,6 +27,9 @@
         return r.json();
     }
     async function check(action) {
+        const summary = $('practice-result');
+        summary.hidden = false;
+        summary.textContent = ui.busy;
         const source = editor.value, problem = ui.slug;
         buttons.forEach(b => b.disabled=true);
         editor.readOnly = true;
@@ -43,6 +46,7 @@
             if (data.type!=='done') {output.textContent=ui.failed+'\n'+String(data.message).slice(-600);return;}
             const passed = data.results.map(row=>row[0]);
             const count = passed.filter(Boolean).length;
+            summary.textContent = (count === tests.length ? ui.ok : ui.no) + ' · ' + count + ' / ' + tests.length;
             output.textContent = [count+' / '+tests.length+' · '+data.ms+' ms',
                 ...data.results.map(([ok,actual,expected],i)=>{
                     const input = JSON.stringify(tests[i][0][0]);
@@ -52,6 +56,7 @@
                 })].join('\n\n');
             if (action==='send') {
                 const result = await post('submit',JSON.stringify({problem,source,ticket:report.ticket,ms:data.ms,passed}));
+                summary.textContent += ' · ' + ui.saved + ' · +' + result.xp + ' XP';
                 $('balance').textContent = result.balance;
                 const status = $('lab-status');
                 if (status && count === tests.length) {
@@ -62,8 +67,10 @@
                 output.textContent += '\n\n'+ui.saved+' · +'+result.xp+' XP';
             }
         } catch {
+            summary.textContent = ui.failed;
             output.textContent += '\n'+ui.failed;
         } finally {
+            if (summary.textContent === ui.busy) summary.textContent = output.textContent.split('\n')[0];
             buttons.forEach(b=>b.disabled=false);
             editor.readOnly=false;
         }

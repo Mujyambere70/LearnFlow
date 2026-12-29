@@ -396,5 +396,17 @@
   "Submit a passing solution, then take the theory quiz.": "提交通过全部测试的代码，然后进行理论测验。",
   "The server checks your answers.": "服务器会检查你的答案。",
   "Answer all questions correctly. You can retry.": "请答对全部问题。你可以重试。",
-  "Score at least 80% on the choices and answer the written question correctly.": "选择题正确率须达到 80%，并答对书面问题。"
+  "Score at least 80% on the choices and answer the written question correctly.": "选择题正确率须达到 80%，并答对书面问题。",
+  "Quiz results": "测验结果",
+  "Final exam": "期末考试",
+  "Multiple choice": "选择题",
+  "Written answer": "书面回答",
+  "All lessons": "所有课程",
+  "Filter": "筛选",
+  "Edit lesson": "编辑课程",
+  "Previous": "上一页",
+  "Next": "下一页",
+  "Submit quiz": "提交测验",
+  "Try questions": "请重试以下题目",
+  "Complete the practice quiz first.": "请先完成练习测验。"
 }

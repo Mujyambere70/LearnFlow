@@ -396,5 +396,17 @@
   "Submit a passing solution, then take the theory quiz.": "أرسل حلاً يجتاز جميع الاختبارات ثم انتقل إلى الاختبار النظري.",
   "The server checks your answers.": "يتحقق الخادم من إجاباتك.",
   "Answer all questions correctly. You can retry.": "أجب عن جميع الأسئلة بشكل صحيح. يمكنك إعادة المحاولة.",
-  "Score at least 80% on the choices and answer the written question correctly.": "أجب عن 80٪ على الأقل من أسئلة الاختيار وعن السؤال الكتابي بشكل صحيح."
+  "Score at least 80% on the choices and answer the written question correctly.": "أجب عن 80٪ على الأقل من أسئلة الاختيار وعن السؤال الكتابي بشكل صحيح.",
+  "Quiz results": "نتائج الاختبارات",
+  "Final exam": "الامتحان النهائي",
+  "Multiple choice": "اختيار من متعدد",
+  "Written answer": "الإجابة الكتابية",
+  "All lessons": "كل الدروس",
+  "Filter": "تصفية",
+  "Edit lesson": "تعديل الدرس",
+  "Previous": "السابق",
+  "Next": "التالي",
+  "Submit quiz": "إرسال الإجابات",
+  "Try questions": "أعد محاولة الأسئلة",
+  "Complete the practice quiz first.": "أكمل الاختبار العملي أولاً."
 }

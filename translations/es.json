@@ -396,5 +396,17 @@
   "Submit a passing solution, then take the theory quiz.": "Envía una solución que pase todas las pruebas y luego haz la prueba de teoría.",
   "The server checks your answers.": "El servidor comprueba tus respuestas.",
   "Answer all questions correctly. You can retry.": "Responde bien a todas las preguntas. Puedes volver a intentarlo.",
-  "Score at least 80% on the choices and answer the written question correctly.": "Acierta al menos el 80 % de las preguntas de opción múltiple y responde bien a la pregunta escrita."
+  "Score at least 80% on the choices and answer the written question correctly.": "Acierta al menos el 80 % de las preguntas de opción múltiple y responde bien a la pregunta escrita.",
+  "Quiz results": "Resultados de cuestionarios",
+  "Final exam": "Examen final",
+  "Multiple choice": "Opción múltiple",
+  "Written answer": "Respuesta escrita",
+  "All lessons": "Todas las lecciones",
+  "Filter": "Filtrar",
+  "Edit lesson": "Editar lección",
+  "Previous": "Anterior",
+  "Next": "Siguiente",
+  "Submit quiz": "Enviar respuestas",
+  "Try questions": "Repite las preguntas",
+  "Complete the practice quiz first.": "Completa primero la práctica."
 }

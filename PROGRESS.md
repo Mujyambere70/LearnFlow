@@ -154,3 +154,9 @@ In-page links lead to the embedded practice editor and server quiz. They follow 
 ## Practice quiz and Theory quiz
 
 Lessons with both activities show numbered links in reading order. Practice comes first, followed by a full-width Theory quiz with a responsive question grid. The links keep work in the current page. Scoring rules are unchanged. Chromium checks passed in all six languages at 390px and 1280px, including keyboard navigation, retained answers and automated accessibility checks. A local student completed the coding exercise and theory questions. Run `python -m unittest discover -s tests -v` for regression coverage.
+
+## Lesson quiz results and Owner review
+
+A successful theory submission redirects to the exact saved result on the course page. Failed submissions show retry links at the quiz. The practice editor reports test counts and save status beside its buttons. Quiz results opens from lessons, courses and the Owner catalog. It combines recorded theory scores, linked deck attempts and practice submissions for currently linked coding problems. Older written-only attempts without recorded scores cannot be reconstructed. Results are private to the enrolled learner and active Owners. Owners can filter by lesson and learner, preview questions and open the editor. Audit records remain append-only.
+
+Local checks passed with `python -m unittest discover -s tests -v` (206 tests) and `python -m unittest discover -s tests -p test_quiz_results.py -v` (3 tests). Chromium checks used a temporary course database for submission, retry, history, Owner filtering and editor navigation. The receipt and history pages passed automated axe checks at 390px and 1280px in six languages. PostgreSQL and deployment verification run in GitHub Actions on push.

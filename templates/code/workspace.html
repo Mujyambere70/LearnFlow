@@ -19,6 +19,7 @@
 <div class="editor" dir="ltr"><pre id="lines" aria-hidden="true"></pre><textarea translate="no" id="source" wrap="off" spellcheck="false" maxlength="8000" autocapitalize="off" autocomplete="off" aria-describedby="keys">{{latest.source if latest else p.starter}}</textarea></div>
 <small id="keys">{{t('Tab indents. Escape then Tab leaves the editor.')}}</small>
 <div class="row actions"><button id="review" class="quiet">{{t('Review code')}}</button><button id="run">{{t('Run tests')}}</button>{% if user.role=='student' %}<button id="send">{{t('Submit')}}</button>{% endif %}</div>
+<p id="practice-result" role="status" hidden></p>
 <div id="feedback" aria-live="polite"></div><h3>{{t('Test output')}}</h3>
 <pre id="console" dir="ltr" role="status" translate="no">{{t('Ready')}}</pre>
 </section></div>

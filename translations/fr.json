@@ -396,5 +396,17 @@
   "Submit a passing solution, then take the theory quiz.": "Envoyez une solution qui réussit tous les tests, puis passez au quiz de théorie.",
   "The server checks your answers.": "Le serveur corrige vos réponses.",
   "Answer all questions correctly. You can retry.": "Répondez correctement à toutes les questions. Vous pouvez réessayer.",
-  "Score at least 80% on the choices and answer the written question correctly.": "Obtenez au moins 80 % au QCM et répondez correctement à la question écrite."
+  "Score at least 80% on the choices and answer the written question correctly.": "Obtenez au moins 80 % au QCM et répondez correctement à la question écrite.",
+  "Quiz results": "Résultats des quiz",
+  "Final exam": "Examen final",
+  "Multiple choice": "Questions à choix multiple",
+  "Written answer": "Réponse écrite",
+  "All lessons": "Toutes les leçons",
+  "Filter": "Filtrer",
+  "Edit lesson": "Modifier la leçon",
+  "Previous": "Précédent",
+  "Next": "Suivant",
+  "Submit quiz": "Envoyer les réponses",
+  "Try questions": "Réessayez les questions",
+  "Complete the practice quiz first.": "Terminez d’abord le quiz pratique."
 }

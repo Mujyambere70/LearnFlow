@@ -1,0 +1,13 @@
+<div class="between">
+<strong class="badge">{{t('Passed' if result.passed else 'Try again')}}</strong>
+<small dir="ltr">{{result.date}}</small>
+</div>
+{% if owner or results is not defined %}<h3 translate="no">{{result.title}}</h3>{% endif %}
+{% if result.kind in ('lesson quiz','final exam') %}
+<p>{{t('Final exam' if result.kind=='final exam' else 'Theory quiz')}} · {{t('The server checks your answers.')}}</p>
+{% if result.total %}<p>{{t('Multiple choice')}} · <strong dir="ltr">{{result.score}} / {{result.total}} ({{"%g"|format((100 * result.score / result.total)|round(1))}}%)</strong></p>{% endif %}
+<p>{{t('Written answer')}} · <strong>{{t('Correct' if result.written else 'Try again')}}</strong></p>
+{% else %}
+<p>{{t('Practice quiz')}} · {{t('Flashcards' if result.kind=='deck' else 'PyJudge')}} · <strong dir="ltr">{{result.score}} / {{result.total}}</strong></p>
+{% if result.kind=='code' %}<small>{{t('Your browser runs the code and reports the results.')}}</small>{% endif %}
+{% endif %}

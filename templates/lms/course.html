@@ -2,6 +2,11 @@
 {% block title %}{{c.title}}{% endblock %}
 {% block body %}
 <section class="panel intro"><span class="badge">{{t(c.level)}} · {{langs[c.language]}}</span><h1 translate="no">{{c.title}}</h1>
+{% if result %}<section class="panel" id="quiz-result" tabindex="-1" role="status">
+<h2>{{t('Quiz results')}}</h2>
+{% include 'lms/score.html' %}
+<a href="#resume">{{t('Progress')}} ↓</a></section>{% endif %}
+{% if enrolled or (user and user.role=='owner') %}<a class="btn quiet" href="/course/{{c.id}}/results">{{t('Quiz results')}}</a>{% endif %}
 <p translate="no">{{c.summary}}</p>
 {% if enrolled %}
 <div class="row"><a href="/study/cards?cid={{c.id}}#new">{{t('New deck')}}</a><a href="/study/practice?cid={{c.id}}">{{t('Practice')}}</a></div>

@@ -12,7 +12,7 @@
 {% block work %}<div class="between"><h2>Course catalog</h2><a href="/builder" class="btn">New course</a></div>
 <p>Use Builder to edit modules, lessons and their quizzes. Unpublishing a part returns its course to draft. Approve all parts before publishing again. Delete dependent records first.</p>
 {% for c in courses %}<section class="panel" id="course-{{c.id}}">
-<div class="between"><h3>{{c.title}} · {{c.state}}</h3><a href="/builder/{{c.id}}">Open Builder</a></div>
+<div class="between"><h3>{{c.title}} · {{c.state}}</h3>{% if owner %}<a href="/course/{{c.id}}/results">{{t('Quiz results')}}</a>{% endif %}<a href="/builder/{{c.id}}">Open Builder</a></div>
 <form method="post" class="row">{{action('order')}}<input type="hidden" name="kind" value="course"><input type="hidden" name="id" value="{{c.id}}">
 {{input('pos','Order',c.pos or loop.index,'number')}}<label><input type="checkbox" name="featured" {% if c.featured %}checked{% endif %}>Featured</label>{{submit()}}</form>
 {{controls('course',c.id,c.state)}}

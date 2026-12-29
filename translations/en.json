@@ -396,5 +396,17 @@
   "Submit a passing solution, then take the theory quiz.": "Submit a passing solution, then take the theory quiz.",
   "The server checks your answers.": "The server checks your answers.",
   "Answer all questions correctly. You can retry.": "Answer all questions correctly. You can retry.",
-  "Score at least 80% on the choices and answer the written question correctly.": "Score at least 80% on the choices and answer the written question correctly."
+  "Score at least 80% on the choices and answer the written question correctly.": "Score at least 80% on the choices and answer the written question correctly.",
+  "Quiz results": "Quiz results",
+  "Final exam": "Final exam",
+  "Multiple choice": "Multiple choice",
+  "Written answer": "Written answer",
+  "All lessons": "All lessons",
+  "Filter": "Filter",
+  "Edit lesson": "Edit lesson",
+  "Previous": "Previous",
+  "Next": "Next",
+  "Submit quiz": "Submit quiz",
+  "Try questions": "Try questions",
+  "Complete the practice quiz first.": "Complete the practice quiz first."
 }

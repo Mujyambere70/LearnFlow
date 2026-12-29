@@ -396,5 +396,17 @@
   "Submit a passing solution, then take the theory quiz.": "Отправьте решение, прошедшее все проверки, затем пройдите тест по теории.",
   "The server checks your answers.": "Сервер проверяет ответы.",
   "Answer all questions correctly. You can retry.": "Ответьте правильно на все вопросы. Можно повторить попытку.",
-  "Score at least 80% on the choices and answer the written question correctly.": "Дайте не менее 80% верных ответов в тесте и правильно ответьте на письменный вопрос."
+  "Score at least 80% on the choices and answer the written question correctly.": "Дайте не менее 80% верных ответов в тесте и правильно ответьте на письменный вопрос.",
+  "Quiz results": "Результаты тестов",
+  "Final exam": "Итоговый экзамен",
+  "Multiple choice": "Выбор ответа",
+  "Written answer": "Письменный ответ",
+  "All lessons": "Все уроки",
+  "Filter": "Показать",
+  "Edit lesson": "Редактировать урок",
+  "Previous": "Назад",
+  "Next": "Далее",
+  "Submit quiz": "Отправить ответы",
+  "Try questions": "Повторите вопросы",
+  "Complete the practice quiz first.": "Сначала пройдите практический тест."
 }

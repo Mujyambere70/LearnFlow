@@ -52,13 +52,15 @@ def read(t, lesson, uid):
                        options=[(q, sorted(answers)) for q, *answers in items])
 
 
-def grade(t, uid, lid, items, final, form, written):
+def grade(t, uid, lid, items, final, form, written, receipt=None):
     missed = [i for i, (_, correct, *_) in enumerate(items, 1)
               if form.get("choice" + str(i)) != correct]
     score = len(items) - len(missed)
     complete = all(form.get("choice" + str(i)) in row[1:] for i, row in enumerate(items, 1))
     passed = written and complete and (score * 5 >= len(items) * 4 if final else not missed)
-    t.log(uid, "final exam" if final else "lesson quiz",
+    event_id = t.log(uid, "final exam" if final else "lesson quiz",
           f"{lid} {score}/{len(items)} written={int(written)} pass={int(passed)}")
+    if receipt is not None:
+        receipt["id"] = event_id
     if not passed:
         return dict(missed=missed, written=written, score=score)

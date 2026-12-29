@@ -1,3 +1,4 @@
+from quiz_results import QuizResultsMixin
 from account_links import AccountLinksMixin
 from evidence import V151Mixin
 from paths import PathMixin
@@ -18,6 +19,7 @@ from db import Database
 
 
 class Store(
+    QuizResultsMixin,
     AccountLinksMixin,
     V151Mixin,
     PathMixin,

@@ -70,14 +70,30 @@ def setup(app, s, require):
                 raise PermissionError()
             s.join(g.user, cid, request.form)
             return redirect(request.path)
-        return render_template("lms/course.html", **s.detail(cid, g.user))
+        details = s.detail(cid, g.user)
+        receipt = request.args.get("result")
+        if receipt and details["enrolled"] and g.user["role"] == "student":
+            rows = s.quiz_results(g.user, cid, receipt=receipt)["results"]
+            details["result"] = rows[0] if rows else None
+        return render_template("lms/course.html", **details)
+
+    @app.get("/course/<cid>/results")
+    @require("student", "owner")
+    def course_results(cid):
+        page = max(0, min(request.args.get("page", 0, type=int), 1000000))
+        data = s.quiz_results(g.user, cid, request.args.get("lesson", ""), page,
+                              learner=request.args.get("learner", ""))
+        return render_template("lms/results.html", **data)
 
     @app.route("/lesson/<lid>", methods=["GET", "POST"])
     @require()
     def lesson(lid):
         feedback = None
         if request.method == "POST":
-            cid = s.lesson(g.user, lid, request.form)
+            receipt = {}
+            cid = s.lesson(g.user, lid, request.form, receipt=receipt)
+            if isinstance(cid, str) and receipt:
+                return redirect(f"/course/{cid}?result={receipt['id']}#quiz-result")
             if isinstance(cid, str):
                 return redirect(request.path if request.form.get("action") == "post" else "/course/" + cid)
             feedback = cid
@@ -86,7 +102,8 @@ def setup(app, s, require):
         lab = details["l"]["lab"]
         if lab.startswith("code:") and lab[5:] in PROBLEMS:
             details.update(p=PROBLEMS[lab[5:]], **s.code_profile(g.user["id"], lab[5:]))
-        return render_template("lms/lesson.html", feedback=feedback, **details)
+        status = 400 if feedback and not details["quiz"]["options"] else 200
+        return render_template("lms/lesson.html", feedback=feedback, **details), status
 
     @app.get("/lesson/<lid>/<kind>")
     @require()

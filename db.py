@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS certificates (id TEXT PRIMARY KEY,uid TEXT NOT NULL,c
 CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES users,lid TEXT NOT NULL REFERENCES lessons,parent TEXT REFERENCES posts DEFERRABLE INITIALLY DEFERRED,body TEXT NOT NULL,created BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS reviews (uid TEXT NOT NULL,cid TEXT NOT NULL,rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),body TEXT NOT NULL,PRIMARY KEY(uid,cid),FOREIGN KEY(uid,cid) REFERENCES enrollments(uid,cid));
 CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY,actor TEXT NOT NULL,event TEXT NOT NULL,target TEXT NOT NULL,created BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS quiz_history ON audit(event,actor,created);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES users,expires BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS limits (bucket TEXT PRIMARY KEY,hits INTEGER NOT NULL,expires BIGINT NOT NULL);
 
@@ -144,9 +145,11 @@ class Tx:
         return dict(row) if row else None
 
     def log(self, actor, event, target=""):
+        event_id = key()
         self.run(
-            "INSERT INTO audit VALUES(?,?,?,?,?)", (key(), actor, event, target, now())
+            "INSERT INTO audit VALUES(?,?,?,?,?)", (event_id, actor, event, target, now())
         )
+        return event_id
 
 
 class Database:
