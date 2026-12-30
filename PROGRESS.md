@@ -260,3 +260,13 @@ I used a personal topic containing a colon and the same prompt in another topic.
 I compared filtered result pages with their CSV files across 21 unsuccessful submissions. Another test counted two failed attempts by one student. The lesson left the instructor follow-up list after a passing retry. The daily report checks included a future minute, a different account, an unfinished quiz and two graded attempts.
 
 Seven focused tests passed on SQLite and PostgreSQL. I ran 192 focused Chromium views across six languages with 54 expected access denials. These checks used temporary accounts and simulated mobile widths.
+
+## Finding the deployed build and checking student workflows
+
+I checked GitHub runs 33 and 36. The first stopped on the featured lesson resume test. The second stopped after the OCR test selected the download button. Both skipped deployment. Runs 34 and 37 passed after the fixes, and run 38 confirmed the public revision. I added a commit comparison to the Owner panel and linked the main branch release status from the README.
+
+I tested a search with 56 matching lessons and a deck with 42 cards. The last six lessons appeared on the second page. Three numbered sets covered each card once. The test rejected a request to substitute the shorter final set for an assigned quiz. Editing a card changed its identifier, so an outdated rating could not apply to the replacement.
+
+For a two-point US grade with one credit, a three-point target and three credits left, the exact required average is 10 divided by 3. Displaying 3.33 could leave the student short. I changed the minimum estimate to 3.34 and checked the mobile form and CSV. The semester editor rejected a stale update and kept the typed subject for recovery.
+
+Seven focused tests passed on both database engines. The cohort test counted a submission only while it was shared. The author could still read the feedback after withdrawing it. A local browser run covered 132 views across six languages with 36 expected access denials.

@@ -16,8 +16,16 @@
 <section class="panel">
 <div class="between"><h2>{% if selected.id in builtin %}{{t(selected.title)}}{% else %}<span translate="no">{{selected.title}}</span>{% endif %}</h2><span class="badge">{{t('Due')}} · {{due|length}} / {{cards|length}}</span></div>
 {% for c in courses if selected.cid==c.id %}<a href="/course/{{c.id}}" translate="no">{{c.title}}</a>{% endfor %}
-{% if cards %}<div class="row"><a href="/study/deck/{{selected.id}}.json" download>{{t('Download deck')}} (.json)</a>
+{% if cards %}<div class="row">
+<a class="btn quiet" href="/study/deck/{{selected.id}}/cards">{{t('Browse cards')}}</a><a href="/study/deck/{{selected.id}}.json" download>{{t('Download deck')}} (.json)</a>
 <form method="post" action="/study/practice">{{action('deck')}}<input type="hidden" name="deck" value="{{selected.id}}">{{submit('Practice quiz')}}</form></div>{% endif %}
+{% if cards|length>20 %}
+<form method="post" action="/study/practice" class="row">{{action('deck')}}
+<input type="hidden" name="deck" value="{{selected.id}}">
+<label>{{t('Practice set')}}<select name="batch">{% for start in range(0,cards|length,20) %}
+<option value="{{start//20}}">{{start+1}}–{{[start+20,cards|length]|min}} / {{cards|length}}</option>
+{% endfor %}</select></label>{{submit('Start quiz')}}</form>
+{% endif %}
 {% if due %}{% set card=due[0] %}
 <div class="study-card">
 <strong translate="no" dir="auto">{{card.front}}</strong>
@@ -26,7 +34,7 @@
 {% if selected.id in builtin %}{{say(card.back,'en-US')}}{% endif %}
 <form method="post" class="row">{{action('rate')}}<input type="hidden" name="deck" value="{{selected.id}}"><input type="hidden" name="card" value="{{card.id}}">
 {% for grade,name in [('1','Again'),('3','Hard'),('4','Good'),('5','Easy')] %}<button name="grade" value="{{grade}}">{{t(name)}}</button>{% endfor %}</form></details></div>
-{% elif cards %}<p>{{t('Next review')}} · {{date(cards[0].due)}}</p>{% else %}<p>{{t('Add your first card')}}</p>{% endif %}
+{% elif cards %}<p>{{t('Next review')}} · {{cards[0].due|utc}}</p>{% else %}<p>{{t('Add your first card')}}</p>{% endif %}
 {% if selected.id not in builtin %}
 <details {% if not cards %}open{% endif %}><summary>{{t('Add card')}}</summary><form method="post">{{action('card')}}<input type="hidden" name="deck" value="{{selected.id}}">{{input('front','Front')}}{{area('back','Back')}}{{submit()}}</form></details>{% endif %}
 </section>

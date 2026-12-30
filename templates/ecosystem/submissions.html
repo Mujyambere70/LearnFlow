@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}{{t('My submissions')}}{% endblock %}
+{% block body %}
+<div class="between"><h1>{{t('My submissions')}}</h1><a href="/planner">{{t('Study planner')}}</a></div>
+<nav class="row" aria-label="{{t('Filter')}}">
+<a href="/submissions" {% if not reviewed %}aria-current="page" class="btn"{% endif %}>{{t('Submitted')}}</a>
+<a href="?reviewed=1" {% if reviewed %}aria-current="page" class="btn"{% endif %}>{{t('With feedback')}}</a></nav>
+<div class="cards">{% for r in rows %}<section class="panel">
+<small translate="no" dir="auto">{{r.cohort}}</small>
+<h2><a href="/cohorts/{{r.room}}#task-{{r.task}}" translate="no" dir="auto">{{r.title}}</a></h2>
+<p>{{t('Deadline')}} · {{r.due|utc}}</p>
+<p>{{t('Shared with members' if r.shared else 'Private')}} · {{t('Reviews')}} {{r.reviews}}</p>
+<a download href="/cohorts/{{r.room}}/submission/{{r.id}}.txt">{{t('Download')}} (.txt)</a></section>
+{% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
+<div class="row">{% if page %}<a href="?page={{page-1}}&amp;reviewed={{reviewed|int}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?page={{page+1}}&amp;reviewed={{reviewed|int}}">{{t('Next')}}</a>{% endif %}</div>
+{% endblock %}

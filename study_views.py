@@ -2,8 +2,9 @@
 
 import json
 from flask import g, request, render_template, redirect, url_for, abort, Response
-from db import Invalid, Missing
-from study_store import BUILTIN, SCALES, NoteConflict
+from db import Invalid, Missing, now
+from study_store import BUILTIN, SCALES, NoteConflict, SemesterConflict, grade_target
+from learning_record import csv_download
 
 TABS = {
     "cards": "Flashcards",
@@ -23,6 +24,49 @@ TERMS = {
 
 def setup(app, s, require):
     app.jinja_env.globals.update(study_tabs=TABS, study_terms=TERMS)
+
+    @app.get("/study/deck/<deck>/cards")
+    @require()
+    def browse_cards(deck):
+        uid = g.user["id"]
+        ctx = s.deck_cards(uid, deck)
+        status = request.args.get("status", "all")
+        if status not in ("all","due","new","scheduled"):
+            raise Invalid()
+        term = request.args.get("q","").strip()[:100]
+        needle = term.casefold().replace("ё","е")
+        stamp = now()
+        rows = []
+        for card in ctx["cards"]:
+            due = card["due"]
+            if ((status == "due" and due > stamp) or (status == "new" and due) or
+                    (status == "scheduled" and due <= stamp)):
+                continue
+            if needle and not any(needle in card[k].casefold().replace("ё","е") for k in ("front","back")):
+                continue
+            rows.append(card)
+        editable = False
+        if deck not in BUILTIN:
+            with s.tx() as t:
+                editable = not t.one("SELECT 1 FROM lessons WHERE lab=?", ("deck:"+deck,))
+        page = min(max(request.args.get("page",0,type=int),0),max(0,(len(rows)-1)//20))
+        return render_template("study/browse.html", tab="cards", deck=ctx["selected"], status=status,
+                               editable=editable, builtin=BUILTIN, term=term, total=len(rows), page=page,
+                               rows=rows[page*20:page*20+20], stamp=stamp)
+
+    @app.route("/study/deck/<deck>/card/<card>", methods=["GET","POST"])
+    @require()
+    def manage_card(deck,card):
+        uid = g.user["id"]
+        if request.method == "POST":
+            try:
+                s.manage_card(uid,deck,card,request.form)
+            except Invalid:
+                return render_template("study/card_edit.html", tab="cards", deck=deck,
+                                       card=request.form, invalid=True), 400
+            return redirect(url_for("browse_cards", deck=deck),303)
+        return render_template("study/card_edit.html", tab="cards", deck=deck,
+                               card=s.manage_card(uid,deck,card))
 
     @app.get("/study/deck/<deck>.json")
     @require()
@@ -92,6 +136,18 @@ def setup(app, s, require):
             if not t.run("DELETE FROM essays WHERE uid=? AND id=?", (g.user["id"],did)).rowcount:
                 raise Missing()
         return redirect(url_for("writing_history"),303)
+
+    @app.get("/study/gpa.csv")
+    @require()
+    def grade_export():
+        history = s.history(g.user["id"])
+
+        def rows():
+            yield ("Semester", "Scale", "Subject", "Grade", "Credits", "Semester average")
+            for term in history:
+                for subject, grade, credits in term["rows"]:
+                    yield (term["title"], term["scale"], subject, grade, credits, term["average"])
+        return csv_download("LearnFlow-grades", rows())
 
     @app.get("/study")
     @require()
@@ -175,7 +231,8 @@ def setup(app, s, require):
         elif tab == "practice":
             if post:
                 if action == "deck":
-                    return go(attempt=s.start_deck(uid, data.get("deck",""), data.get("lesson","")))
+                    return go(attempt=s.start_deck(uid, data.get("deck",""), data.get("lesson",""),
+                                                   batch=data.get("batch")))
                 if action == "question":
                     s.add_question(uid, data)
                     return go()
@@ -193,11 +250,36 @@ def setup(app, s, require):
                 attempt=s.attempt(uid, aid) if aid else None
             )
         else:
-            if post:
-                if action not in ("save", "calculate"):
-                    raise Invalid()
-                ctx.update(s.grades(uid, data))
-                if action == "save":
-                    return go()
             ctx.update(s.grade_overview(uid))
+            tid = data.get("term") if post else request.args.get("term")
+            term = next((r for r in ctx["history"] if r["id"] == tid), None)
+            if tid and not term and not post:
+                raise Missing()
+            if term:
+                ctx.update(edit=term, rows=term["rows"], plan=term)
+            if post:
+                if action not in ("save", "calculate", "update", "delete", "cumulative"):
+                    raise Invalid()
+                try:
+                    if action == "cumulative":
+                        scale = data.get("group")
+                        if scale not in ctx["totals"]:
+                            raise Invalid()
+                        group = ctx["totals"][scale]
+                        ctx["forecast"] = grade_target(scale, group["credits"], group["points"],
+                                                       data.get("aim"), data.get("future"))
+                    else:
+                        if tid and action == "calculate" and (not term or data.get("version") != term["version"]):
+                            raise SemesterConflict()
+                        ctx.update(s.grades(uid, data))
+                        if action != "calculate":
+                            return redirect("/study/gpa#history", 303)
+                except Invalid as exc:
+                    stale = isinstance(exc, SemesterConflict)
+                    ctx.update(stale=stale, invalid=True, plan=None)
+                    if stale:
+                        ctx.pop("edit", None)
+                    if action not in ("cumulative", "delete"):
+                        ctx["rows"] = list(zip(*(data.getlist(k)[:60] for k in ("subject","grade","credits"))))
+                    return render_template("study/gpa.html", **ctx), 409 if stale else 400
         return render_template("study/" + tab + ".html", **ctx)

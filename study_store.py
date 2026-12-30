@@ -7,12 +7,21 @@ import re
 import secrets
 from collections import Counter
 from contextlib import nullcontext
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP, ROUND_CEILING
 from difflib import SequenceMatcher
 from pathlib import Path
 from core_store import field
 from db import Invalid, Missing, key, now
 from similarity import compare
+
+
+class SemesterConflict(Invalid):
+    """The original semester has been updated or removed."""
+
+
+def semester_version(term):
+    content = json.dumps([term[k] for k in ("id", "title", "scale", "grades")])
+    return hashlib.sha256(content.encode()).hexdigest()
 
 
 class NoteConflict(Invalid):
@@ -173,16 +182,21 @@ def grade_plan(scale, rows, target="", remaining=""):
             if avg >= a
         )
     if target or remaining:
-        aim = decimal(target, top)
-        future = decimal(remaining, 1000)
-        if not future or (scale == "ru" and aim < 2):
-            raise Invalid()
-        need = (aim * (total + future) - points) / future
-        result.update(
-            required=rounded(max(Decimal(2 if scale == "ru" else 0), need)),
-            possible=need <= top,
-        )
+        result.update(grade_target(scale, total, points, target, remaining))
     return result
+
+
+def grade_target(scale, total, points, target, remaining):
+    top = MAXIMUM[scale]
+    aim = decimal(target, top)
+    future = decimal(remaining, 1000)
+    floor = Decimal(2 if scale == "ru" else 0)
+    if not future or aim < floor:
+        raise Invalid()
+    need = (aim * (total + future) - points) / future
+    # Rounding down could leave the student short of the target.
+    required = max(floor, need).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+    return dict(required=str(required), possible=need <= top)
 
 
 def typing_score(expected, actual, seconds):
@@ -280,6 +294,30 @@ class StudyMixin:
                 raise Invalid()
             return deck
 
+    def manage_card(self, uid, deck, card, data=None):
+        with self.tx(data is not None) as t:
+            if not t.one("SELECT id FROM decks WHERE uid=? AND id=?", (uid, deck), data is not None):
+                raise Missing()
+            if t.one("SELECT 1 FROM lessons WHERE lab=?", ("deck:"+deck,)):
+                raise PermissionError()
+            row = t.one("SELECT * FROM cards WHERE id=? AND deck=?", (card, deck), data is not None)
+            if not row:
+                raise Missing()
+            if data is None:
+                return row
+            if data.get("action") == "delete" and data.get("confirm") == "yes":
+                t.run("DELETE FROM cards WHERE id=? AND deck=?", (card,deck))
+            elif data.get("action") == "edit":
+                front, back = (field(data, k, 30000) for k in ("front", "back"))
+                if (front,back) == (row["front"],row["back"]):
+                    return
+                # A new ID prevents old offline ratings from applying to new content.
+                t.run("UPDATE cards SET id=?,front=?,back=? WHERE id=? AND deck=?",
+                      (key(),front,back,card,deck))
+            else:
+                raise Invalid()
+            t.run("DELETE FROM study_reviews WHERE uid=? AND card=?", (uid,card))
+
     def deck_cards(self, uid, deck, term=""):
         decks = self.decks(uid)
         selected = next((d for d in decks if d["id"] == deck), None)
@@ -320,9 +358,13 @@ class StudyMixin:
     def rate_card(self, uid, data):
         deck = field(data, "deck")
         card = field(data, "card", 160)
-        if not any(c["id"] == card for c in self.deck_cards(uid, deck)["due"]):
-            raise Invalid()
         with self.tx(True) as t:
+            if deck in BUILTIN:
+                if not any(k == deck and card == k + ":" + ru for k, ru, *_ in WORDS):
+                    raise Invalid()
+            elif not t.one("""SELECT id FROM cards WHERE id=? AND deck=? AND EXISTS
+                        (SELECT 1 FROM decks d WHERE d.id=cards.deck AND d.uid=?)""", (card,deck,uid), True):
+                raise Missing()
             old = t.one(
                 "SELECT * FROM study_reviews WHERE uid=? AND card=?", (uid, card), True
             )
@@ -685,14 +727,35 @@ class StudyMixin:
                 result=result,
             )
 
+    @staticmethod
+    def current_term(t, uid, data):
+        term = t.one("SELECT * FROM semesters WHERE uid=? AND id=?",
+                     (uid, field(data, "term")), True)
+        if not term or semester_version(term) != data.get("version"):
+            raise SemesterConflict()
+        return term["id"]
+
     def grades(self, uid, data):
+        if data.get("action") == "delete":
+            if data.get("confirm") != "yes":
+                raise Invalid()
+            with self.tx(True) as t:
+                tid = self.current_term(t, uid, data)
+                t.run("DELETE FROM semesters WHERE uid=? AND id=?", (uid, tid))
+            return {}
         scale = field(data, "scale")
         columns = [data.getlist(k) for k in ("subject", "grade", "credits")]
         if len({len(c) for c in columns}) != 1:
             raise Invalid()
         rows = [r for r in zip(*columns) if any(x.strip() for x in r)]
         result = grade_plan(scale, rows, data.get("target"), data.get("remaining"))
-        if data.get("action") == "save":
+        if data.get("action") == "update":
+            with self.tx(True) as t:
+                tid = self.current_term(t, uid, data)
+                t.run("""UPDATE semesters SET title=?,scale=?,grades=?
+                         WHERE uid=? AND id=?""",
+                      (field(data, "title"), scale, json.dumps(rows), uid, tid))
+        elif data.get("action") == "save":
             with self.tx(True) as t:
                 if not t.run(
                     "INSERT INTO semesters VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
@@ -720,6 +783,7 @@ class StudyMixin:
                 "SELECT * FROM semesters WHERE uid=? ORDER BY created DESC,id", (uid,)
             )
         for term in terms:
+            term["version"] = semester_version(term)
             term["rows"] = json.loads(term.pop("grades"))
             term.update(grade_plan(term["scale"], term["rows"]))
         return terms

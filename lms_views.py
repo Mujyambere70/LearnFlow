@@ -34,7 +34,8 @@ def setup(app, s, require):
     @app.get("/")
     def home():
         q = request.args.get("q", "").strip()[:100]
-        courses, hits = s.catalog(g.user, q)
+        page = min(1000000,max(0,request.args.get("page",0,type=int))) if q else 0
+        courses, hits = s.catalog(g.user, q, offset=page*50, limit=51)
         return render_template(
             "public/home.html",
             today=(
@@ -43,10 +44,31 @@ def setup(app, s, require):
                 else None
             ),
             courses=courses,
-            hits=hits,
+            hits=hits[:50], page=page, more=len(hits)>50,
             q=q,
             exercises=s.code_library(q) if q else [],
         )
+
+    @app.get("/learning")
+    @require("student")
+    def my_learning():
+        q = request.args.get("q", "").strip()[:100]
+        status = request.args.get("status", "all")
+        if status not in ("all","active","finished"):
+            raise Invalid()
+        courses = []
+        for course in s.catalog(g.user)[0]:
+            if course["started"] is None:
+                continue
+            finished = bool(course["total"] and course["done"] == course["total"])
+            if status != "all" and (status == "finished") != finished:
+                continue
+            if q and not any(q.casefold() in course[k].casefold() for k in ("title","name","tags")):
+                continue
+            courses.append(course)
+        page = min(max(0,request.args.get("page",0,type=int)),max(0,(len(courses)-1)//12))
+        return render_template("lms/learning.html", courses=courses[page*12:page*12+12],
+                               total=len(courses), page=page, q=q, status=status)
 
     @app.route("/builder", methods=["GET", "POST"])
     @app.route("/builder/<cid>", methods=["GET", "POST"])

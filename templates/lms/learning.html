@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{{t('My courses')}}{% endblock %}
+{% block body %}
+<div class="between"><h1>{{t('My courses')}} · {{total}}</h1><a href="/#catalog">{{t('Explore courses')}}</a>
+<a href="/planner">{{t('Study planner')}}</a><a href="/achievements">{{t('My certificates')}}</a></div>
+<form class="row panel" method="get">
+<label>{{t('Search')}}<input type="search" name="q" value="{{q}}" maxlength="100" dir="auto"></label>
+{{select('status','Filter',{'all':'All courses','active':'Active courses','finished':'Completed'},status)}}{{submit('Filter')}}</form>
+<div class="cards">{% for c in courses %}<section class="panel">
+<small>{{t(c.level)}} · {{langs[c.language]}}</small>
+<h2><a href="/course/{{c.id}}" dir="auto" translate="no">{{c.title}}</a></h2>
+<p dir="auto" translate="no">{{c.name}}</p>
+<p><bdi dir="ltr">{{c.done}} / {{c.total}}</bdi> · {{progress(c.done,c.total)}}</p>
+<div class="row">{% if c.resume_id %}<a class="btn" href="/lesson/{{c.resume_id}}">{{t('Resume lesson')}}</a>{% endif %}
+<a href="/course/{{c.id}}/results">{{t('Quiz results')}}</a></div></section>
+{% else %}<p>{{t('No courses found')}}</p>{% endfor %}</div>
+<div class="row">
+{% if page %}<a href="{{url_for('my_learning',q=q,status=status,page=page-1)}}">{{t('Previous')}}</a>{% endif %}
+{% if total>(page+1)*12 %}<a href="{{url_for('my_learning',q=q,status=status,page=page+1)}}">{{t('Next')}}</a>{% endif %}
+</div>
+{% endblock %}

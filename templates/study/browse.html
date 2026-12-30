@@ -1,0 +1,19 @@
+{% extends 'study/hub.html' %}
+{% block tool %}
+<div class="between"><h2>{{t('Browse cards')}} · {{total}}</h2>
+<a href="/study/cards?deck={{deck.id}}">{% if deck.id in builtin %}{{t(deck.title)}}{% else %}<bdi translate="no">{{deck.title}}</bdi>{% endif %}</a></div>
+<form method="get" class="panel row">
+<label>{{t('Front')}} / {{t('Back')}}<input type="search" name="q" maxlength="100" dir="auto" value="{{term}}"></label>
+{{select('status','Filter',{'all':'All cards','new':'New','due':'Due','scheduled':'Next review'},status)}}{{submit('Search cards')}}</form>
+{% if not editable and deck.id not in builtin %}<p>{{t('Cards used in lessons are read-only here.')}}</p>{% endif %}
+<div class="cards">{% for r in rows %}<article class="panel">
+<small>{{t('New') if not r.due else t('Due' if r.due<=stamp else 'Next review')}} {% if r.due %}· {{r.due|utc}}{% endif %}</small>
+<p translate="no" class="preline" dir="auto"><strong>{{r.front}}</strong></p>
+<details><summary>{{t('Show answer')}}</summary><p translate="no" class="preline" dir="auto">{{r.back}}</p></details>
+{% if editable %}<a href="/study/deck/{{deck.id}}/card/{{r.id}}">{{t('Edit card')}}</a>{% endif %}</article>
+{% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
+<div class="row">
+{% if page %}<a href="{{url_for('browse_cards',deck=deck.id,q=term,status=status,page=page-1)}}">{{t('Previous')}}</a>{% endif %}
+{% if total>(page+1)*20 %}<a href="{{url_for('browse_cards',deck=deck.id,q=term,status=status,page=page+1)}}">{{t('Next')}}</a>{% endif %}
+</div>
+{% endblock %}

@@ -4,7 +4,8 @@ from flask import abort, g, render_template, request, redirect, Response, flash
 from db import Invalid, now, Missing
 from planner import pending, calendar, weekly_progress, change_task, set_goal
 from assistant_search import ask
-from cohorts import SubmissionConflict
+from cohorts import SubmissionConflict, access
+from learning_record import csv_download, stamp as utc_stamp
 from certificates import pdf
 from portfolio import resume
 from reminders import CHANNELS, configured_channels
@@ -71,6 +72,42 @@ def setup(app, s, require):
                     303,
                 )
         return render_template("ecosystem/room.html", invite=code, **s.room(uid, rid))
+
+    @app.get("/submissions")
+    @require("student")
+    def submitted_work():
+        page = min(1000000,max(0,request.args.get("page",0,type=int)))
+        reviewed = request.args.get("reviewed") == "1"
+        rows = s.my_submissions(g.user["id"],page,reviewed)
+        return render_template("ecosystem/submissions.html", rows=rows[:20], reviewed=reviewed,
+                               page=page, more=len(rows)>20)
+
+    @app.get("/cohorts/<rid>/submission/<wid>.txt")
+    @require()
+    def download_work(rid,wid):
+        uid = g.user["id"]
+        with s.tx() as t:
+            access(t,rid,uid)
+            row = t.one("""SELECT w.body FROM work w JOIN tasks a ON w.task=a.id
+                           WHERE a.room=? AND w.id=? AND w.uid=?""", (rid,wid,uid))
+            if not row:
+                raise Missing()
+        return Response(row["body"], mimetype="text/plain",
+                        headers={"Content-Disposition": 'attachment; filename="LearnFlow-work.txt"'})
+
+    @app.get("/cohorts/<rid>/reviews")
+    @app.get("/cohorts/<rid>/reviews.csv")
+    @require()
+    def review_report(rid):
+        room, rows = s.shared_report(g.user["id"],rid)
+        if request.path.endswith(".csv"):
+            def export():
+                yield ("Assignment","Deadline (UTC)","Shared","With feedback","Awaiting feedback","Reviews")
+                for r in rows:
+                    yield (r["title"],utc_stamp(r["due"]),r["shared"],r["reviewed"],
+                           r["shared"]-r["reviewed"],r["reviews"])
+            return csv_download("LearnFlow-peer-reviews", export())
+        return render_template("ecosystem/reviews.html",room=room,rows=rows)
 
     @app.get("/planner")
     @app.get("/planner.ics")

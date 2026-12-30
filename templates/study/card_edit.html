@@ -1,0 +1,14 @@
+{% extends 'study/hub.html' %}
+{% block tool %}
+<section class="panel narrow">
+<a href="/study/deck/{{deck}}/cards">{{t('Browse cards')}}</a><h2>{{t('Edit card')}}</h2>
+{% if invalid %}<p role="alert">{{t('Check both sides and avoid duplicate cards.')}}</p>{% endif %}
+<p>{{t('Changing either side resets the review schedule for this card.')}}</p>
+<form method="post" enctype="multipart/form-data">{{action('edit')}}
+{% for k,label in [('front','Front'),('back','Back')] %}<label>{{t(label)}}<textarea dir="auto" name="{{k}}" rows="5" maxlength="30000" required>{{card[k]}}</textarea></label>{% endfor %}
+{{submit('Save changes')}}</form>
+<details><summary>{{t('Delete card')}}</summary><form method="post">{{action('delete')}}
+<label><input type="checkbox" required name="confirm" value="yes">{{t('Permanently delete this card')}}</label>
+{{submit('Delete card')}}</form></details>
+</section>
+{% endblock %}

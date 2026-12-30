@@ -11,14 +11,16 @@
 <a href="#task-{{conflict.task}}">{{t('Review')}}</a>
 </section>
 {% endif %}
-{% if host %}<div class="row">{{control('issue','Replace invite code')}}{{control('revoke','Revoke invite')}}</div>
+{% if host %}<a href="/cohorts/{{room.id}}/reviews">{{t('Review progress')}}</a>
+<div class="row">{{control('issue','Replace invite code')}}{{control('revoke','Revoke invite')}}</div>
 {% if invite %}<p class="panel">Copy this code now. It is shown only once. <code>{{invite}}</code></p>{% endif %}
 <details class="panel"><summary>New assignment</summary><form method="post">{{action('assign')}}{{input('title','Assignment title')}}{{area('brief','Instructions')}}{{input('due','Deadline UTC','','datetime-local')}}{{submit('Assign')}}</form></details>
 {% else %}<details><summary>Leave cohort</summary>{{control('leave','Leave and withdraw shared work')}}</details>{% endif %}
 <div class="split"><div><h2>Peer review</h2>
 {% for task in tasks %}<article class="panel" id="task-{{task.id}}" tabindex="-1"><h3>{{task.title}}</h3><p>{{task.brief}}</p><p>{{task.due|utc}}</p>
 {% set own=works|selectattr('task','equalto',task.id)|selectattr('uid','equalto',user.id)|first %}
-{% if own %}<strong class="badge">{{t('Submitted')}}</strong>{% endif %}
+{% if own %}<strong class="badge">{{t('Submitted')}}</strong>
+<a download href="/cohorts/{{room.id}}/submission/{{own.id}}.txt">{{t('Download')}} (.txt)</a>{% endif %}
 {% if task.due>stamp %}<details><summary>{{t('Edit submission' if own else 'Submit privately')}}</summary>
 <form method="post">{{action('submit')}}<input name="task" type="hidden" value="{{task.id}}">
 <input name="version" type="hidden" value="{{own.id if own else ''}}">

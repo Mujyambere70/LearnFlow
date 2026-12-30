@@ -124,6 +124,12 @@ def main(folder):
         t.run("INSERT INTO weekly_goals VALUES(?,?)",(uid,150))
         t.run("INSERT INTO personal_tasks(id,uid,title,day) VALUES(?,?,?,?)",
               ("personal",uid,"Weekly review","2099-02-02"))
+    first_card = s.deck_cards(uid,deck)["cards"][0]["id"]
+    term_id = s.history(uid)[0]["id"]
+    with s.tx(True) as t:
+        t.run("INSERT INTO tasks VALUES(?,?,?,?,?)",
+              ("submitted", rid, "Draft", "Write a paragraph.", 4020163200))
+    s.room_action(uid, rid, dict(action="submit",task="submitted",body="My draft"))
     did = s.writing(uid, dict(body="Writing · Конспект", action="save_draft"))
     s.add_question(uid,dict(topic="Algebra",question="One plus one?",answer="2"))
     topic_attempt = s.start_attempt(uid,dict(mode="topic",topic="Algebra"))
@@ -162,6 +168,11 @@ def main(folder):
                 "/results?tab=theory&outcome=review",
                 "/results?tab=theory&outcome=passed",
                 "/results?tab=study",
+                "/learning",
+                "/submissions",
+                "/study/gpa?term=" + term_id,
+                "/study/deck/" + deck + "/cards",
+                "/study/deck/" + deck + "/card/" + first_card,
                 "/analytics/activity?days=7",
                 "/results?tab=study&outcome=typing",
                 "/results?tab=code&outcome=review",
@@ -210,6 +221,7 @@ def main(folder):
                 "/cohorts/" + rid,
                 "/builder",
                 "/builder/" + cid,
+                "/cohorts/" + rid + "/reviews",
                 "/builder/" + cid + "/progress",
                 "/builder/" + cid + "/progress?view=review",
                 "/code/review/howler",

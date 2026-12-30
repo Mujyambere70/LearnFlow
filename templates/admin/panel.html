@@ -12,6 +12,11 @@
 {% if revision %}<p><a dir="ltr" translate="no" href="https://github.com/Mujyambere70/LearnFlow/commit/{{revision}}">{{revision[:12]}}</a></p>
 {% else %}<p>{{t('Revision unavailable')}}</p>{% endif %}
 <p>{{t('A failed check stops that release. Earlier failures stay in the history.')}}</p>
+{% if revision %}
+<form class="row" method="get" action="/admin#release">
+<label>{{t('GitHub commit')}}<input name="commit" dir="ltr" value="{{check}}" placeholder="{{revision[:7]}}" required pattern="[0-9a-fA-F]{7,40}" maxlength="40"></label>{{submit('Compare')}}</form>
+{% if check %}<p role="status">{{t('Check your entries and try again.' if not valid else 'Matches the running release' if revision.startswith(check) else 'Different from the running release')}}</p>{% endif %}
+{% endif %}
 <nav class="row" aria-label="{{t('Running release')}}">
 <a href="https://github.com/Mujyambere70/LearnFlow/actions/workflows/deploy.yml">{{t('Release history')}}</a>
 {% if media_checked %}<a href="/static/lessons/media-checks.json">{{t('Video and caption checks')}}</a>{% endif %}

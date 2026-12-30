@@ -144,6 +144,37 @@ class CohortMixin:
                 stamp=now(),
             )
 
+    def my_submissions(self, uid, page, reviewed):
+        with self.tx() as t:
+            return t.all("""SELECT w.id,w.shared,a.title,a.due,a.room,a.id task,r.title cohort,
+                            count(f.uid) reviews FROM work w
+                JOIN tasks a ON a.id=w.task JOIN rooms r ON r.id=a.room
+                JOIN members m ON m.room=r.id AND m.uid=w.uid
+                LEFT JOIN feedback f ON f.work_id=w.id
+                WHERE w.uid=? AND m.blocked=0
+                GROUP BY w.id,w.shared,a.title,a.due,a.room,a.id,r.title
+                HAVING (?=0 OR count(f.uid)>0)
+                ORDER BY a.due DESC,w.id LIMIT 21 OFFSET ?""", (uid,int(reviewed),page*20))
+
+    def shared_report(self, uid, rid):
+        with self.tx() as t:
+            if not access(t,rid,uid):
+                raise PermissionError()
+            room = t.one("SELECT title,id FROM rooms WHERE id=?", (rid,))
+            # Private submissions must be indistinguishable from no submission.
+            rows = t.all("""WITH published AS (
+                SELECT w.id,w.task FROM work w JOIN tasks a ON a.id=w.task
+                JOIN members m ON m.uid=w.uid AND m.room=a.room
+                JOIN users u ON u.id=w.uid WHERE a.room=? AND w.shared=1
+                AND m.blocked=0 AND u.active=1 AND w.uid<>?
+            )
+            SELECT a.id,a.title,a.due,count(DISTINCT p.id) shared,
+                   count(DISTINCT f.work_id) reviewed,count(f.uid) reviews
+            FROM tasks a LEFT JOIN published p ON p.task=a.id
+            LEFT JOIN feedback f ON f.work_id=p.id WHERE a.room=?
+            GROUP BY a.id,a.title,a.due ORDER BY a.due DESC,a.id""", (rid,uid,rid))
+        return room, rows
+
     def room_action(self, uid, rid, d):
         action = field(d, "action")
         with self.tx(True) as t:

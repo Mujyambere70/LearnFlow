@@ -58,8 +58,11 @@ def setup(app, s, require):
             fresh()
             s.manage(g.user, request.form, request.files)
             return redirect("/admin")
+        revision = deployed_revision()
+        check = request.args.get("commit","").strip().lower()
+        valid = 7 <= len(check) <= 40 and all(ch in "abcdef0123456789" for ch in check)
         return panel(
-            "panel", revision=deployed_revision(),
+            "panel", revision=revision, check=check[:40], valid=valid,
             media_checked=(Path(app.static_folder) / "lessons/media-checks.json").is_file(),
             **s.dashboard(request.args.get("table") or None, actor=staff_id(), page=page_number())
         )

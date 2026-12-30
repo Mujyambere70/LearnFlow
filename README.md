@@ -1,5 +1,7 @@
 # LearnFlow 1.5.1 · Continuity update
 
+[![LearnFlow release on main](https://github.com/Mujyambere70/LearnFlow/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/Mujyambere70/LearnFlow/actions/workflows/deploy.yml)
+
 Jean Michel Mujyambere
 
 LearnFlow is a learning platform built with Python 3.12, Flask 3, Jinja, CSS and browser JavaScript. One account covers course enrollment, lessons, discussions, reviews and certificates. The default local database is SQLite. The production configuration targets Neon PostgreSQL and the Fly app `michel-learnflow`.
@@ -440,3 +442,12 @@ New topic quizzes keep the topic name. **Retry missed questions** uses the curre
 **My progress > Daily activity** shows the last 7, 28 or 84 UTC days and exports the same rows, including days with no activity. Counts cover recorded minutes, flashcard reviews, completed StudyMate attempts, submitted code and theory attempts in current published enrollments. Each retry counts. Only recorded minutes contribute to the weekly goal.
 
 In **Builder > Course progress**, select **Needs review** to put lessons with the most learners who tried without passing first. This view and its CSV include counts of failed attempts with written or multiple-choice errors. The two counts can overlap. Older receipts may lack missed choice positions.
+
+## Finding courses, managing grades and checking feedback
+
+- **My courses** at `/learning` lists your published enrollments. Filter by active or completed courses, or search by title, author or tag. The main catalog now pages through matching lessons in groups of 50. Signed-out visitors can still search public lesson titles.
+- In **Flashcards**, use **Browse cards** to search both sides and filter by review status. Due includes new cards. You can change or delete your own cards outside assigned decks. Changing the text resets just that card's review schedule. An unchanged save keeps its rating. Sync the offline workspace before editing and refresh its saved copy afterwards. Earlier cohort snapshots stay separate.
+- For more than 20 cards, choose a numbered practice set or keep using the random quiz. The numbered sets cover the deck in its stored order. Adding, editing or deleting cards can change where a set starts. Assigned quizzes keep their normal sample and grading rules.
+- Open **Grades > Semester history** to correct a saved semester, remove it with confirmation or download subject grades and credits. The **Cumulative target** uses all saved semesters on the selected scale. Required averages round up to two decimal places. This is a planning estimate. Check institutional rules separately.
+- **My submissions** at `/submissions` links to your current cohort work. You can filter for feedback and download your own text. A host's **Review progress** page and CSV count work shared by current members, excluding the host. Withdrawing sharing removes a submission from those counts. Your previously received feedback stays visible to you.
+- To check a GitHub screenshot, open **Admin > Running release** and paste 7 to 40 hexadecimal characters from the start of its commit ID. A match compares that prefix with the build serving your request. Use the full ID for an exact comparison. A different ID alone cannot tell you the order of two builds. Check the deployment step in the linked workflow history.

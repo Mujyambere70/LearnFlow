@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Review progress')}}{% endblock %}
+{% block body %}
+<div class="between"><a href="/cohorts/{{room.id}}" dir="auto" translate="no">{{room.title}}</a>
+<a href="/cohorts/{{room.id}}/reviews.csv" download>{{t('Export CSV')}}</a></div>
+<h1>{{t('Review progress')}}</h1><p>{{t('Only work shared by current members is counted.')}}</p>
+{% for r in rows %}<section class="panel"><h2><a href="/cohorts/{{room.id}}#task-{{r.id}}" translate="no" dir="auto">{{r.title}}</a></h2>
+<small>{{t('Deadline')}} · {{r.due|utc}}</small>
+<p>{{t('Shared with members')}} · {{r.shared}} &nbsp; {{t('With feedback')}} · {{r.reviewed}} &nbsp; {{t('Reviews')}} · {{r.reviews}}</p>
+<strong>{{t('Awaiting feedback')}} · {{r.shared-r.reviewed}}</strong>
+</section>{% else %}<p>{{t('No records')}}</p>{% endfor %}
+{% endblock %}

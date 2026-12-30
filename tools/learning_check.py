@@ -143,6 +143,44 @@ def check(folder):
             p.get_by_role("link", name="Load draft", exact=True).click()
             expect(p.locator('textarea[name="body"]')).to_have_value("Практика · writing")
             print("Local note recovery, private writing download and reopening passed.")
+            p.goto(base + "/study/gpa")
+            p.select_option("#grade-form [name=scale]", "us")
+            for field, value in (("subject","Analysis"),("grade","2"),("credits","1"),("title","Term one")):
+                p.locator("#grade-form [name="+field+"]").first.fill(value)
+            with p.expect_navigation():
+                p.click("#grade-form button[value=save]")
+            p.click("#cumulative summary")
+            p.fill("[name=aim]", "3")
+            p.fill("[name=future]", "3")
+            with p.expect_navigation():
+                p.click("#cumulative button")
+            expect(p.locator("#cumulative [role=status]")).to_contain_text("3.34")
+            p.locator("#history summary").filter(has_text="Term one").click()
+            p.get_by_role("link", name="Edit semester", exact=True).click()
+            p.fill("#grade-form [name=grade]", "4")
+            with p.expect_navigation():
+                p.click("#grade-form button[value=update]")
+            with p.expect_download() as report:
+                p.locator('a[href="/study/gpa.csv"]').click()
+            assert "Analysis,4,1,4.00" in report.value.path().read_text(encoding="utf-8")
+            print("Edited semester, cumulative target and CSV passed at 390px.")
+            deck = app.store.new_deck(uid,dict(title="Revision"),[(str(n),str(n+1)) for n in range(22)])
+            p.goto(base + "/study/cards?deck="+deck)
+            p.select_option("[name=batch]", "1")
+            with p.expect_navigation():
+                p.get_by_role("button", name="Start quiz", exact=True).click()
+            expect(p.locator('#attempt input[name^="answer"]')).to_have_count(2)
+            p.goto(base + "/study/deck/"+deck+"/cards")
+            p.get_by_role("link", name="Edit card", exact=True).first.click()
+            p.fill('textarea[name="back"]',"Updated definition")
+            with p.expect_navigation():
+                p.get_by_role("button", name="Save changes", exact=True).click()
+            p.fill('main input[name="q"]',"Updated definition")
+            with p.expect_navigation():
+                p.locator("main").get_by_role("button", name="Search cards", exact=True).click()
+            expect(p.locator("main article")).to_have_count(1)
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            print("Partial last flashcard set, edit and back search passed.")
             p.goto(base + "/portfolio")
             p.fill("input[name=headline]", "Python student")
             with p.expect_navigation():

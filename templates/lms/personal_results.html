@@ -12,7 +12,7 @@
 {% endmacro %}
 {% block body %}
 <div class="between"><h1>{{t('Results')}}</h1>
-{% if user.role=='student' %}<a href="/results/review">{{t('Review list')}}</a>
+{% if user.role=='student' %}<a href="/learning">{{t('My courses')}}</a><a href="/results/review">{{t('Review list')}}</a>
 <a href="/achievements">{{t('My certificates')}}</a>{% endif %}</div>
 <nav class="row" aria-label="{{t('Results')}}">
 {% for key,label in [('courses','All courses'),('theory','Theory quiz'),('code','PyJudge'),('study','StudyMate')] %}

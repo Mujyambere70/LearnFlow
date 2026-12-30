@@ -108,7 +108,7 @@ class LmsMixin:
             )
         )
 
-    def catalog(self, u=None, q="", mine=False):
+    def catalog(self, u=None, q="", mine=False, *, offset=0, limit=50):
         uid = u["id"] if u else ""
         with self.tx() as t:
             rows = t.all(
@@ -138,7 +138,7 @@ class LmsMixin:
             if not q:
                 return rows, []
             # Public results include syllabus fields only. Check access again in lesson().
-            matches = t.all(
+            matches = t.run(
                 """SELECT l.id,l.title,l.lab,c.title course,c.id cid,c.owner,e.uid enrolled
                 FROM lessons l JOIN modules m ON l.mid=m.id JOIN courses c ON c.id=m.cid
                 LEFT JOIN enrollments e ON e.cid=c.id AND e.uid=?
@@ -164,7 +164,8 @@ class LmsMixin:
                 return any(needle in row[k].casefold() for k in keys)
 
             hits = []
-            for lesson in matches:
+            for record in matches:
+                lesson = dict(record)
                 deck = lesson["lab"].startswith("deck:")
                 if deck:
                     match = needle in {"flashcards", "studymate", "карточки", "cartes",
@@ -173,11 +174,14 @@ class LmsMixin:
                     match = bool(lesson["lab"]) and (lab_search or contains(lesson, ("lab",)))
                 if not (match or contains(lesson, ("title",))):
                     continue
+                if offset:
+                    offset -= 1
+                    continue
                 lesson["can_open"] = bool(lesson["enrolled"]) or self.can_manage_course(
                     u, lesson["owner"]
                 )
                 hits.append(lesson)
-                if len(hits) == 50:
+                if len(hits) == limit:
                     break
             return [
                 c for c in rows if contains(c, ("title", "tags", "name", "summary"))
@@ -298,7 +302,7 @@ class LmsMixin:
                         if lab[5:] not in catalog_problems(t):
                             raise Invalid()
                     if lab.startswith("deck:") and (not old or old["lab"] != lab) and not self.deck_available(
-                        t, u["id"], lab[5:]
+                        t, u["id"], lab[5:], lock=True
                     ):
                         raise Invalid()
                     values = (

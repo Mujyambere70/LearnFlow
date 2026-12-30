@@ -1,5 +1,10 @@
 const grades = document.querySelector('#grades');
 if (grades) {
+    const error = document.getElementById('grade-error');
+    if (error) window.addEventListener('pageshow', () => {
+        error.focus({preventScroll:true});
+        error.scrollIntoView({block:'center'});
+    });
     document.querySelector('#add').onclick = () => {
         if (grades.children.length >= 60) return;
         const row = grades.firstElementChild.cloneNode(true);

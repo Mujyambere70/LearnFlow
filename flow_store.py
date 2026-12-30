@@ -10,12 +10,13 @@ from study_store import BUILTIN, WORDS, grade_plan
 
 class FlowMixin:
     @staticmethod
-    def deck_available(t, uid, deck):
+    def deck_available(t, uid, deck, *, lock=False):
         return deck in BUILTIN or bool(
             t.one(
-                "SELECT id FROM decks WHERE uid=? AND id=? AND EXISTS "
-                "(SELECT 1 FROM cards WHERE deck=decks.id)",
-                (uid, deck),
+                "SELECT id FROM decks WHERE uid=? AND id=?",
+                (uid, deck), lock,
+            ) and t.one(
+                "SELECT 1 FROM cards WHERE deck=? LIMIT 1", (deck,),
             )
         )
 
@@ -45,7 +46,7 @@ class FlowMixin:
         elif not self.deck_available(t, uid, deck):
             raise Missing()
 
-    def start_deck(self, uid, deck, lid=""):
+    def start_deck(self, uid, deck, lid="", batch=None):
         with self.tx(True) as t:
             self.check_deck_access(t, uid, deck, lid)
             pairs = self.deck_pairs(t, deck)
@@ -53,7 +54,16 @@ class FlowMixin:
                 raise Invalid()
             import secrets
 
-            items = secrets.SystemRandom().sample(pairs, min(len(pairs), 20))
+            if batch is None:
+                items = secrets.SystemRandom().sample(pairs, min(len(pairs), 20))
+            else:
+                # Numbered sets are for personal practice only.
+                if lid or not re.fullmatch(r"[0-9]{1,7}", str(batch)):
+                    raise Invalid()
+                offset = int(batch) * 20
+                items = pairs[offset:offset+20]
+                if not items:
+                    raise Invalid()
             aid = key()
             self.compact_attempts(t, uid)
             mode = "deck:" + deck + ":" + lid
@@ -262,9 +272,9 @@ class FlowMixin:
                 if not any(k == deck and card == k + ":" + ru for k, ru, *_ in WORDS):
                     raise Invalid()
             elif not t.one(
-                """SELECT 1 FROM cards c JOIN decks d ON c.deck=d.id
-                    WHERE d.uid=? AND c.id=? AND d.id=?""",
-                (uid, card, deck),
+                """SELECT id FROM cards WHERE id=? AND deck=? AND EXISTS
+                    (SELECT 1 FROM decks d WHERE d.id=cards.deck AND d.uid=?)""",
+                (card, deck, uid), True,
             ):
                 raise Missing()
             old = t.one(
