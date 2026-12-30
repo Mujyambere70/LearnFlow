@@ -8,7 +8,15 @@
 {% if conflict.title %}<p translate="no" dir="auto">{{conflict.title}} · {{conflict.day}}</p>{% endif %}</div>{% endif %}
 <section class="panel narrow">
 <form method="post">{{action('save')}}<input type="hidden" name="revision" value="{{task.revision}}">
-{{input('title','Title',task.title,extra='maxlength="160" dir="auto"')}}{{input('day','Deadline',task.day,'date')}}{{submit()}}</form>
+{% if invalid %}<p role="alert">{{t('Check your entries and try again.')}}</p>{% endif %}
+{{input('title','Title',values.title,extra='maxlength="160" dir="auto"')}}{{input('day','Deadline',values.day,'date')}}
+{% if not task %}
+<input type="hidden" name="series_id" value="{{series_id}}">
+<details {% if invalid %}open{% endif %}><summary>{{t('Repeat task')}}</summary>
+<p>{{t('The count includes the first date. Each task can be changed separately.')}}</p>
+<small>1–16</small>{{input('count','Occurrences',values.get('count','1'),'number',true,'min="1" max="16"')}}
+{{select('interval','Repeat every',{'1':t('1 day'),'7':t('7 days'),'14':t('14 days')},values.get('interval','7'))}}
+</details>{% endif %}{{submit()}}</form>
 {% if task %}
 <form method="post">{{action('reopen' if task.completed else 'complete')}}<input type="hidden" name="revision" value="{{task.revision}}">
 {{submit('Reopen task' if task.completed else 'Mark complete')}}</form>

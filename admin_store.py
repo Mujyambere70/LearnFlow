@@ -23,6 +23,23 @@ class AdminMixin:
             raise Missing()
         return "SELECT * FROM " + name  # nosec B608
 
+    def delivery_report(self, actor, days):
+        if days not in (7, 28):
+            raise Invalid()
+        end = now()
+        start = end - days*86400
+        with self.tx() as t:
+            authorize(t, actor, "owner")
+            counts = t.all("""SELECT channel,state,count(*) n
+                FROM outbox WHERE created>? AND created<=?
+                GROUP BY channel,state""", (start,end))
+        rows = {channel: dict(channel=channel, sent=0, pending=0, sending=0,
+                              dead=0, cancelled=0) for channel in CHANNELS}
+        for row in counts:
+            if row["channel"] in rows and row["state"] in ("sent","pending","sending","dead","cancelled"):
+                rows[row["channel"]][row["state"]] = row["n"]
+        return dict(start=start, end=end, days=days, rows=list(rows.values()))
+
     def dashboard(self, table=None, export=False, actor=None, page=0):
         if table and table not in TABLES:
             raise Missing()

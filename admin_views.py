@@ -14,6 +14,7 @@ from cms_store import SLOTS, CHARTS, image_data
 from roles import ABILITIES, PAGES, password_check
 from records import FIELDS
 from i18n import CATALOGS
+from learning_record import csv_download, stamp as utc_stamp
 from problems import LEVELS
 
 
@@ -66,6 +67,21 @@ def setup(app, s, require):
             media_checked=(Path(app.static_folder) / "lessons/media-checks.json").is_file(),
             **s.dashboard(request.args.get("table") or None, actor=staff_id(), page=page_number())
         )
+
+    @app.get("/admin/deliveries")
+    @app.get("/admin/deliveries.csv")
+    @require("owner")
+    def deliveries():
+        report = s.delivery_report(staff_id(), request.args.get("days", 7, type=int))
+        if request.path.endswith(".csv"):
+            def export():
+                yield ("From (UTC, exclusive)", "To (UTC)", "Channel", "Posted or accepted",
+                       "Queued", "Sending", "Stopped", "Cancelled")
+                for row in report["rows"]:
+                    yield (utc_stamp(report["start"]), utc_stamp(report["end"]), row["channel"],
+                           row["sent"], row["pending"], row["sending"], row["dead"], row["cancelled"])
+            return csv_download("LearnFlow-deliveries", export())
+        return panel("deliveries", **report)
 
     @app.route("/admin/my-profile", methods=["GET", "POST"])
     @require("owner", "manager")

@@ -82,6 +82,8 @@ def main(folder):
     s.path_action(teacher, dict(action="publish", track=path))
     with s.tx(True) as t:
         s.reward(t, uid, "solve:howler", 10)
+        t.run("INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)",
+              ("first-code",uid,"howler","def solve(text):\n    return text",1,4,15,1711111000))
         t.run("""INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)""",
               ("example",uid,"howler","def solve(text):\n    return text.upper()",4,4,18,1711111111))
         t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
@@ -161,6 +163,10 @@ def main(folder):
                 "/results",
                 "/planner",
                 "/planner/task",
+                "/planner?week=0",
+                "/code?status=solved",
+                "/code/howler/history",
+                "/code/howler/history?base=first-code&other=example",
                 "/planner?view=completed",
                 "/achievements",
                 "/results/review",
@@ -237,6 +243,7 @@ def main(folder):
                 "/builder/" + cid,
             ],
             "admin": [
+                "/admin/deliveries",
                 "/admin/analytics",
                 "/admin/my-profile",
                 "/connections",

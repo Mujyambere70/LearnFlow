@@ -56,6 +56,43 @@ class JudgeMixin:
                     )
         return profile
 
+    def problem_progress(self, uid, items, status):
+        if status not in ("all", "new", "review", "solved"):
+            raise Invalid()
+        with self.tx() as t:
+            profile = self.code_wallet(t, uid)
+            counts = {r["problem"]: r["n"] for r in t.all(
+                "SELECT problem,count(*) n FROM code_submissions WHERE uid=? GROUP BY problem",
+                (uid,))}
+        visible = []
+        for problem in items:
+            slug = problem["slug"]
+            solved = "solve:" + slug in profile["events"]
+            state = "solved" if solved else "review" if slug in counts else "new"
+            if status in ("all", state):
+                visible.append(dict(problem, tries=counts.get(slug, 0)))
+        return dict(profile, items=visible, status=status)
+
+    def submission_history(self, uid, slug, page, base, other):
+        if other and not base:
+            raise Invalid()
+        with self.tx() as t:
+            attempts = t.all("""SELECT id,created,passed,total,elapsed FROM code_submissions
+                WHERE uid=? AND problem=? ORDER BY created DESC,id DESC LIMIT 21 OFFSET ?""",
+                (uid, slug, page*20))
+            selected = []
+            for sid in (base, other):
+                if not sid:
+                    continue
+                if len(sid) > 64 or "\x00" in sid:
+                    raise Missing()
+                row = t.one("""SELECT id,created,passed,total,elapsed,source FROM code_submissions
+                              WHERE uid=? AND problem=? AND id=?""", (uid, slug, sid))
+                if not row:
+                    raise Missing()
+                selected.append(row)
+        return dict(attempts=attempts[:20], more=len(attempts)>20, selected=selected)
+
     @staticmethod
     def reward(t, uid, event, points):
         return t.run(

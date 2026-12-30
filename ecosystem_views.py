@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 from flask import abort, g, render_template, request, redirect, Response, flash
-from db import Invalid, now, Missing
+from db import Invalid, key, now, Missing
 from planner import pending, calendar, weekly_progress, change_task, set_goal
 from assistant_search import ask
 from cohorts import SubmissionConflict, access
@@ -119,10 +119,20 @@ def setup(app, s, require):
         page = max(0, min(request.args.get("page", 0, type=int), 1000000))
         view = "calendar" if download else "overdue" if overdue else "upcoming"
         completed = not download and request.args.get("view") == "completed"
+        week = None
+        window = None
+        if "week" in request.args:
+            week = request.args.get("week", type=int)
+            if week is None or not 0 <= week < 12:
+                raise Invalid()
+            start = datetime.fromtimestamp(stamp, timezone.utc).date() + timedelta(weeks=week)
+            window = (start.isoformat(), (start + timedelta(days=6)).isoformat())
+            completed = overdue = False
+            view = "calendar" if download else "upcoming"
         uid = g.user["id"]
         with s.tx() as tx:
-            rows, total, late = pending(tx, uid, stamp, view=view, page=page)
-            if not download:
+            rows, total, late = pending(tx, uid, stamp, view=view, page=page, window=window)
+            if not window and not download:
                 weekly = weekly_progress(tx, uid, stamp)
                 done = tx.one("""SELECT count(*) n FROM personal_tasks
                               WHERE uid=? AND completed IS NOT NULL""", (uid,))["n"]
@@ -130,8 +140,11 @@ def setup(app, s, require):
                     rows = tx.all("""SELECT * FROM personal_tasks WHERE uid=? AND completed IS NOT NULL
                                    ORDER BY completed DESC,id LIMIT 20 OFFSET ?""", (uid,page*20))
         if download:
-            return Response(calendar(rows, origin, stamp), mimetype="text/calendar",
+            return Response(calendar(rows, origin, stamp, request.args.get("alarm") == "1"), mimetype="text/calendar",
                             headers={"Content-Disposition": "attachment; filename=LearnFlow.ics"})
+        if window:
+            return render_template("ecosystem/week.html", rows=rows, page=page, week=week,
+                                   window=window, total=total, more=total>(page+1)*20)
         count = done if completed else late if overdue else total-late
         return render_template("ecosystem/planner.html", rows=rows, page=page, weekly=weekly,
                                completed=completed, done=done, more=count>(page+1)*20,
@@ -158,11 +171,15 @@ def setup(app, s, require):
                 if not task:
                     raise Missing()
             if request.method == "POST":
-                view = change_task(tx, uid, task, request.form, stamp)
+                try:
+                    view = change_task(tx, uid, task, request.form, stamp, app.secret_key)
+                except Invalid:
+                    return render_template("ecosystem/task.html", task=task, invalid=True,
+                                           values=request.form, series_id=key()), 400
                 if view is not None:
                     return redirect("/planner?view=" + view, 303)
-                return render_template("ecosystem/task.html", task=task, conflict=request.form), 409
-        return render_template("ecosystem/task.html", task=task)
+                return render_template("ecosystem/task.html", task=task, values=task, conflict=request.form), 409
+        return render_template("ecosystem/task.html", task=task, values=task, series_id=key())
 
     @app.get("/analytics")
     @app.get("/admin/analytics")
@@ -243,8 +260,9 @@ def setup(app, s, require):
             if request.form.get("action") == "chat_code":
                 s.request_chat_code(uid, request.form.get("chat", ""))
                 return redirect("/notifications?sent=1", 303)
-            if request.form.get("action") == "read_one":
-                s.mark_alert(uid, request.form.get("message_id"))
+            if request.form.get("action") in ("read_one", "unread_one"):
+                s.mark_alert(uid, request.form.get("message_id"),
+                             seen=request.form["action"] == "read_one")
                 return redirect(f"/notifications?page={page}&unread={int(unread)}&history={history}#inbox", 303)
             if request.form.get("action") == "read":
                 with s.tx(True) as t:

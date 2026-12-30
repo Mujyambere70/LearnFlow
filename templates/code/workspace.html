@@ -2,6 +2,7 @@
 <section class="panel"><div class="between"><span class="badge">{{t(p.level)}}</span><strong>{{p.xp}} XP</strong></div>
 <h2 lang="en">{{p.title}}</h2><p lang="en">{{p.task}}</p>
 {% if user.role in ('owner','instructor') %}<a href="/code/review/{{p.slug}}">{{t('Review matches')}}</a>{% endif %}
+{% if user.role=='student' %}<p><a href="/code/{{p.slug}}/history">{{t('Submission history')}}</a></p>{% endif %}
 <h3>{{t('Examples')}}</h3>
 {% for args,expected in p.tests[:2] %}<pre dir="ltr" translate="no">{% if p.mode == 'stdio' %}stdin: {{args[0]|py_literal}} → stdout{% else %}solve({{args[0]|py_literal}}){% endif %} → {{expected|py_literal}}</pre>{% endfor %}
 <p>{{t('Additional tests are delivered to your browser.')}}</p>

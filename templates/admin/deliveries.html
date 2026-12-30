@@ -1,0 +1,20 @@
+{% extends 'admin/office.html' %}
+{% block title %}{{t('Reminder report')}}{% endblock %}
+{% block work %}
+<div class="between"><h2>{{t('Reminder report')}}</h2>
+<a href="/admin/deliveries.csv?days={{days}}" download>{{t('Export CSV')}}</a></div>
+<div class="row">
+{% for n in (7,28) %}<a href="?days={{n}}" {% if days==n %}class="btn" aria-current="page"{% endif %}>{{n}} {{t('days')}}</a>{% endfor %}
+<small dir="ltr">{{start|utc}} – {{end|utc}}</small>
+</div>
+<p>{{t('Current status of reminders created in this period.')}} {{t('Provider acceptance does not confirm receipt.')}}</p>
+<div class="cards">
+{% for row in rows %}
+<section class="panel">
+<h3>{{t({'inapp':'In-app','email':'Email','telegram':'Telegram','push':'Web Push'}[row.channel])}}</h3>
+{% for key,label in [('sent','Inbox' if row.channel=='inapp' else 'Accepted by provider'),('pending','Queued'),('sending','Sending'),('dead','Delivery stopped'),('cancelled','Cancelled')] %}
+<div class="between"><span>{{t(label)}}</span><b>{{row[key]}}</b></div>
+{% endfor %}
+</section>{% endfor %}</div>
+<a href="/admin#delivery">{{t('Reminders')}}</a>
+{% endblock %}

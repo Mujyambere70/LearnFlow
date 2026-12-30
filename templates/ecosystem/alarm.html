@@ -1,0 +1,4 @@
+<details><summary>{{t('Calendar alerts')}}</summary>
+<p>{{t('Alerts are requested one day before each event. Your calendar controls delivery.')}}</p>
+<a href="/planner.ics?alarm=1{% if week is defined and week is not none %}&amp;week={{week}}{% endif %}" download>{{t('Download with alerts')}} (.ics)</a>
+</details>

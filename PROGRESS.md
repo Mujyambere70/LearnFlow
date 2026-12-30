@@ -270,3 +270,13 @@ I tested a search with 56 matching lessons and a deck with 42 cards. The last si
 For a two-point US grade with one credit, a three-point target and three credits left, the exact required average is 10 divided by 3. Displaying 3.33 could leave the student short. I changed the minimum estimate to 3.34 and checked the mobile form and CSV. The semester editor rejected a stale update and kept the typed subject for recovery.
 
 Seven focused tests passed on both database engines. The cohort test counted a submission only while it was shared. The author could still read the feedback after withdrawing it. A local browser run covered 132 views across six languages with 36 expected access denials.
+
+## Weekly plans, code comparisons and lighter photo scans
+
+I added a rolling seven-day schedule and tested one week with 21 tasks. The calendar included the task on page two. An optional alert was present for every event when selected. I tried 12 batches of 16 dates in a disposable PostgreSQL database. Eight clients submitted each form at once. Exactly 192 tasks were created. A separate test deleted one date before retrying the original form and verified that the date stayed deleted.
+
+I compared two saved Python attempts and checked that changing the account or the problem prevented the comparison. I also marked a reminder unread, checked that the inbox changed and verified the Owner totals using dates on either side of the reporting boundary.
+
+The scanner test read an English and Russian page in the full mode. With the browser reporting 1 GB of memory it used a 1,280 pixel preview for a 2,100 pixel image, skipped OpenCV and read English. I cancelled a simulated late response and checked that the note kept its original text. This measures browser behavior with simulated device settings. It does not measure peak memory on a phone.
+
+Nine focused tests passed on SQLite and PostgreSQL. The browser checks covered 156 student and instructor views and 36 Owner views across six languages at 320 and 390 pixels. I also tested creating a schedule, downloading its alarms and comparing two attempts interactively at 390 pixels.

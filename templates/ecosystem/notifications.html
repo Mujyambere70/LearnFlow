@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Reminders')}}{% endblock %}
 {% block body %}<h1>{{t('Reminders')}}</h1>
+{% if user.role=='student' %}<p><a href="/planner?week=0">{{t('Next 7 days')}}</a> · <a href="/planner?view=overdue">{{t('Overdue')}}</a></p>{% endif %}
 {% if fallback %}
 <section class="panel">
 <h2>{{t('Scheduled reminders may be delayed')}}</h2>
@@ -23,8 +24,8 @@
 {% elif m.event.startswith('task:') and user.role=='student' %}<a href="/planner">{{t('Study planner')}}</a>
 {% elif m.event.startswith('task:') %}<a href="/cohorts">{{t('Cohorts')}}</a>
 {% elif m.event.startswith('owner:') %}<a href="/admin/analytics">{{t('Progress')}}</a>{% endif %}
-{% if not m.seen %}<form method="post">{{action('read_one')}}<input type="hidden" name="message_id" value="{{m.id}}">
-<button class="quiet">{{t('Mark as read')}}</button></form>{% endif %}
+<form method="post">{{action('read_one' if not m.seen else 'unread_one')}}<input type="hidden" name="message_id" value="{{m.id}}">
+<button class="quiet">{{t('Mark as read' if not m.seen else 'Mark as unread')}}</button></form>
 </div></article>{% else %}<p>{{t('No alerts yet.')}}</p>{% endfor %}
 <div class="row">
 {% if page %}<a href="?page={{page-1}}&amp;unread={{unread_only|int}}&amp;history={{history}}#inbox">{{t('Previous')}}</a>{% endif %}

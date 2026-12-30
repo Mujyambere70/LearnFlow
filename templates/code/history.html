@@ -1,0 +1,40 @@
+{% extends 'code/hub.html' %}
+{% block title %}{{t('Submission history')}} · PyJudge{% endblock %}
+{% macro result(r) %}
+<span dir="ltr">{{r.created|utc}} · {{r.passed}} / {{r.total}} · {{r.elapsed}} ms</span>
+{% endmacro %}
+{% block tool %}
+<div class="between"><h2>{{t('Submission history')}}</h2>
+<a href="/code/{{p.slug}}" lang="en">{{p.title}}</a></div>
+{% if selected %}
+<section class="panel" id="compare">
+<div class="between"><h3>{{t('Compare code')}}</h3><a href="?page={{page}}">{{t('Clear selection')}}</a></div>
+{% for r in selected %}
+<details><summary><bdi>{{'A' if loop.first else 'B'}}</bdi> · {{result(r)}}</summary>
+<pre dir="ltr" translate="no">{{r.source}}</pre>
+<a href="{{url_for('workspace',slug=p.slug,submission=r.id)}}#ide">{{t('Open this submission')}}</a>
+</details>
+{% endfor %}
+{% if selected|length==2 %}
+{% if changes %}<p>{{t('A minus marks a removed line. A plus marks an added line.')}}</p>
+<pre dir="ltr" translate="no" id="code-diff">{{changes}}</pre>
+{% else %}<p>{{t('The code is identical.')}}</p>{% endif %}
+{% else %}<p>{{t('Choose a second submission below.')}}</p>{% endif %}
+</section>
+{% endif %}
+{% for row in attempts %}
+<article class="panel">
+<div class="between"><strong>{{result(row)}}</strong>
+<span class="badge">{{t('Passed' if row.passed==row.total else 'Needs review')}}</span></div>
+<div class="row">
+<a href="{{url_for('workspace',slug=p.slug,submission=row.id)}}#ide">{{t('Open this submission')}}</a>
+{% if not base %}<a href="{{url_for('history',slug=p.slug,base=row.id,page=page)}}#compare">{{t('Compare code')}} · A</a>
+{% elif base!=row.id %}<a href="{{url_for('history',slug=p.slug,base=base,other=row.id,page=page)}}#compare">{{t('Compare code')}} · B</a>
+{% else %}<strong>A</strong>{% endif %}
+</div>
+</article>{% else %}<p>{{t('No records')}}</p>{% endfor %}
+<div class="row">
+{% if page %}<a href="{{url_for('history',slug=p.slug,base=base,page=page-1)}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="{{url_for('history',slug=p.slug,base=base,page=page+1)}}">{{t('Next')}}</a>{% endif %}
+</div>
+{% endblock %}

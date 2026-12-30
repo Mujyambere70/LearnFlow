@@ -48,6 +48,8 @@ def main(folder):
             p.click("main button")
         p.goto(base + "/study/notes")
         assert p.locator("#install-voice").is_hidden()
+        p.uncheck("#light-scan")
+        p.select_option("#scan-language","eng+rus")
         traffic = []
         p.context.on("request", lambda r: traffic.append((r.method, r.url)))
         p.set_input_files("#photo", folder / "page.png")
@@ -126,6 +128,51 @@ def main(folder):
         p.locator('#words [data-lang="en-US"]').first.click()
         assert p.evaluate("window.spoken") == ["ru-RU", "en-US"]
         print("Simulated pack install and local voice selection passed")
+        p.set_viewport_size({"width":360,"height":800})
+        p.add_init_script("Object.defineProperty(navigator,'deviceMemory',{value:1});")
+        p.goto(base + "/study/notes")
+        assert p.is_checked("#light-scan")
+        assert p.input_value("#scan-language") == "eng"
+        traffic.clear()
+        page = Image.new("RGB", (2100, 900), "white")
+        ImageDraw.Draw(page).text((80,200),"Science notes",font=ImageFont.truetype(
+            "DejaVuSans.ttf",96),fill="black")
+        page.save(folder / "large.png")
+        p.fill("#editor","Existing")
+        p.set_input_files("#photo",folder / "large.png")
+        p.wait_for_selector("#preview:not([hidden])")
+        assert p.get_attribute("#page","width") == "1280"
+        assert p.get_attribute("#page","data-cropped") == "false"
+        p.click("#read")
+        p.wait_for_selector("#read:enabled", timeout=95000)
+        assert "science" in p.input_value("#editor").lower()
+        assert not any("opencv" in url or "rus.traineddata" in url or "lecture_worker" in url
+                       for _,url in traffic)
+        assert all(method=="GET" and url.startswith(base+"/static/") for method,url in traffic)
+        p.click("#undo-scan")
+        assert p.input_value("#editor") == "Existing"
+        p.fill("#editor","A"*30000)
+        p.evaluate("appendText('More words')")
+        assert p.input_value("#editor") == "A"*30000
+        assert p.input_value("#scan-overflow textarea") == "More words"
+        # A delayed recognition must not overwrite the note after cancellation.
+        p.evaluate("""() => {
+            window.Tesseract.createWorker = async () => ({
+                setParameters:async()=>{},
+                recognize:()=>new Promise(resolve=>window.finishScan=resolve),
+                terminate:()=>{window.terminated=true;}
+            });
+        }""")
+        p.fill("#editor","Keep")
+        p.click("#read")
+        p.wait_for_function("Boolean(window.finishScan)")
+        p.click("#cancel-scan")
+        p.wait_for_selector("#read:enabled")
+        p.evaluate("window.finishScan({data:{text:'Ignored'}})")
+        assert p.evaluate("window.terminated")
+        assert p.input_value("#editor") == "Keep"
+        assert not errors,errors
+        print("Small preview, one-language OCR, undo, overflow and cancellation passed.")
         b.close()
     server.shutdown()
 

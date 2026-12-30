@@ -1,6 +1,7 @@
 """Authenticated PyJudge workspace. Only the browser runs solutions."""
 
 import hashlib
+from difflib import unified_diff
 from flask import abort, g, render_template, request, redirect
 from itsdangerous import URLSafeTimedSerializer, BadData
 from code_reviewer import review
@@ -20,12 +21,30 @@ def setup(app, s, require):
         level = request.args.get("level", "")
         return render_template(
             "code/library.html",
-            items=s.code_library(q, level),
             q=q,
             level=level,
             levels=LEVELS,
-            **s.code_profile(g.user["id"])
+            **s.problem_progress(g.user["id"], s.code_library(q, level),
+                                 request.args.get("status", "all"))
         )
+
+    @app.get("/code/<slug>/history")
+    @require("student")
+    def history(slug):
+        problem = s.problem_for(slug)
+        page = max(0, min(request.args.get("page", 0, type=int), 100000))
+        base = request.args.get("base", "")
+        other = request.args.get("other", "")
+        data = s.submission_history(g.user["id"], slug, page, base, other)
+        changes = ""
+        if len(data["selected"]) == 2:
+            before, after = data["selected"]
+            # Compare saved text only. Never run a submission on the server.
+            changes = "\n".join(unified_diff(
+                before["source"].split("\n"), after["source"].split("\n"),
+                fromfile="A", tofile="B", lineterm=""))
+        return render_template("code/history.html", p=problem, page=page,
+                               base=base, changes=changes, **data)
 
     @app.get("/code/leaderboard")
     @require()

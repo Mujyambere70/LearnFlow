@@ -159,14 +159,14 @@ class Reminders:
                 t.run("DELETE FROM preferences WHERE token=?", (token,))
                 cancel(t, r["uid"], r["channel"])
 
-    def mark_alert(self, uid, message_id):
+    def mark_alert(self, uid, message_id, *, seen=True):
         if not message_id or len(message_id) > 64 or "\x00" in message_id:
             raise Invalid()
         with self.tx(True) as t:
-            if not t.run("""UPDATE outbox SET seen=1 WHERE uid=? AND id=? AND state='sent'
+            if not t.run("""UPDATE outbox SET seen=? WHERE uid=? AND id=? AND state='sent'
                          AND channel='inapp' AND (substr(event,1,6)<>'owner:' OR EXISTS
                          (SELECT 1 FROM users WHERE id=? AND role='owner' AND active=1))""",
-                         (uid, message_id, uid)).rowcount:
+                         (int(seen), uid, message_id, uid)).rowcount:
                 raise Missing()
 
     def alerts(self, uid, page=0, unread=False, history=0):

@@ -5,13 +5,44 @@ const canvas = document.querySelector('#page');
 const ctx = canvas.getContext('2d',{willReadFrequently:true});
 const read = document.querySelector('#read');
 const sources = document.querySelectorAll('#photo,#camera');
-let vision, ocr, recognition;
+let vision, recognition;
+const lightScan = document.querySelector('#light-scan');
+const scanLanguage = document.querySelector('#scan-language');
+const cancelScan = document.querySelector('#cancel-scan');
+const undoScan = document.querySelector('#undo-scan');
+const overflow = document.querySelector('#scan-overflow');
+const extraText = overflow.querySelector('textarea');
+const reduced = navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2);
+if (reduced) {
+    lightScan.checked = true;
+    scanLanguage.value = document.documentElement.lang === 'ru' ? 'rus' : 'eng';
+}
+let previousText = '';
+editor.form.addEventListener('input', () => { undoScan.hidden = true; previousText = ''; });
+undoScan.onclick = () => {
+    editor.value = previousText;
+    editor.dispatchEvent(new Event('input', {bubbles:true}));
+    notice.textContent = '';
+    editor.focus();
+};
 const dictate = document.querySelector('#dictate');
 const locale = document.querySelector('#voice');
 
 function appendText(text) {
     if (!text.trim()) { notice.textContent = notice.dataset.error; return; }
-    editor.value += (editor.value ? '\n' : '') + text.trim();
+    const value = editor.value + (editor.value ? '\n' : '') + text.trim();
+    if (value.length > editor.maxLength) {
+        extraText.value += (extraText.value ? '\n' : '') + text.trim();
+        overflow.hidden = false;
+        notice.textContent = overflow.querySelector('label').textContent.trim();
+        recognition?.stop();
+        return;
+    }
+    const before = editor.value;
+    editor.value = value;
+    editor.dispatchEvent(new Event('input', {bubbles:true}));
+    previousText = before;
+    undoScan.hidden = false;
     notice.textContent = notice.dataset.ok;
 }
 function resetImage() {
@@ -40,26 +71,34 @@ for (const input of sources) {
         if (!file) return;
         resetImage();
         notice.textContent = notice.dataset.busy;
+        lightScan.disabled = true;
         sources.forEach(el => el.disabled = true);
         let bitmap;
         try {
             if (file.size > 12000000 || !['image/png','image/jpeg','image/webp'].includes(file.type)) throw new Error();
             bitmap = await createImageBitmap(file);
-            const scale = Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+            const size = lightScan.checked ? 1280 : 2000;
+            const scale = Math.min(1,size/Math.max(bitmap.width,bitmap.height));
             canvas.width = Math.round(bitmap.width*scale);
             canvas.height = Math.round(bitmap.height*scale);
             ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-            const page = await enhance(ctx.getImageData(0,0,canvas.width,canvas.height));
-            canvas.width = page.w;
-            canvas.height = page.h;
-            canvas.dataset.cropped = String(page.cropped);
-            ctx.putImageData(new ImageData(page.pixels,page.w,page.h),0,0);
+            bitmap.close();
+            bitmap = null;
+            canvas.dataset.cropped = 'false';
+            if (!lightScan.checked) {
+                const page = await enhance(ctx.getImageData(0,0,canvas.width,canvas.height));
+                canvas.width = page.w;
+                canvas.height = page.h;
+                canvas.dataset.cropped = String(page.cropped);
+                ctx.putImageData(new ImageData(page.pixels,page.w,page.h),0,0);
+            }
             preview.hidden = false;
             notice.textContent = '';
         } catch { notice.textContent = notice.dataset.error; }
         finally {
             vision?.terminate();
             bitmap?.close();
+            lightScan.disabled = false;
             sources.forEach(el => el.disabled = false);
         }
     };
@@ -67,25 +106,40 @@ for (const input of sources) {
 
 read.onclick = async () => {
     notice.textContent = notice.dataset.busy;
-    const controls = [...sources,read,document.querySelector('#clear')];
+    const controls = [...sources,read,scanLanguage,document.querySelector('#clear')];
     controls.forEach(el => el.disabled = true);
-    try {
+    cancelScan.hidden = false;
+    let worker, finished = false, stopped = false, timer;
+    const interrupt = new Promise((resolve,reject) => {
+        timer = setTimeout(reject,90000);
+        cancelScan.onclick = () => { stopped = true; reject(); };
+    });
+    async function recognize() {
         const path = '/static/vendor/tess/';
         if (!window.Tesseract) await new Promise((resolve,reject) => {
             const script = document.createElement('script');
             Object.assign(script,{src:path+'tesseract.min.js',onload:resolve,onerror:reject});
             document.head.append(script);
         });
-        ocr = await Tesseract.createWorker('eng+rus',1,{
+        if (finished) return;
+        worker = await Tesseract.createWorker(scanLanguage.value,1,{
             workerPath:path+'worker.min.js',workerBlobURL:false,corePath:path+'core',
             langPath:path+'lang',gzip:true,cacheMethod:'none'
         });
-        await ocr.setParameters({tessedit_pageseg_mode:'6'});
-        appendText((await ocr.recognize(canvas)).data.text);
-    } catch { notice.textContent = notice.dataset.error; }
+        // Creation can finish after a timeout or cancellation.
+        if (finished) { worker.terminate(); return; }
+        await worker.setParameters({tessedit_pageseg_mode:'6'});
+        if (!finished) return (await worker.recognize(canvas)).data.text;
+    }
+    try {
+        appendText(await Promise.race([recognize(),interrupt]));
+    } catch { notice.textContent = stopped ? '' : notice.dataset.error; }
     finally {
-        ocr?.terminate();
-        ocr = null;
+        finished = true;
+        clearTimeout(timer);
+        cancelScan.hidden = true;
+        cancelScan.onclick = null;
+        worker?.terminate();
         controls.forEach(el => el.disabled = false);
     }
 };
@@ -142,6 +196,6 @@ document.addEventListener('visibilitychange',() => { if (document.hidden) recogn
 window.addEventListener('pagehide',() => {
     recognition?.abort();
     vision?.terminate();
-    ocr?.terminate();
+    cancelScan.onclick?.();
     resetImage();
 });

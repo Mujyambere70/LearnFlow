@@ -13,9 +13,16 @@
 <p>{{t('Photos and audio stay on this device. Only saved text is sent.')}}</p>
 <div class="row">{{voice()}}<button id="dictate" class="outline" type="button" data-start="{{t('Dictate')}}" data-stop="{{t('Stop')}}">{{t('Dictate')}}</button>
 <button type="button" class="quiet" id="install-voice" hidden data-ready="{{t('Language ready. Select Dictate.')}}">{{t('Install local dictation')}}</button></div>
+<label><input type="checkbox" id="light-scan"> {{t('Use less memory for the next photo')}}</label>
+<small>{{t('Smaller preview without automatic cropping. Choose one language to save data.')}}</small>
+<label>{{t('Text recognition language')}}<select id="scan-language">
+<option value="eng+rus">English + Русский</option><option value="eng">English</option><option value="rus">Русский</option></select></label>
 <label>{{t('Scan a page')}}<input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label>
 <label>{{t('Take a photo')}}<input type="file" id="camera" accept="image/*" capture="environment"></label>
 <div id="preview" hidden><canvas id="page"></canvas><div class="row"><button id="read" type="button">{{t('Extract text')}}</button><button class="outline" type="button" id="clear">{{t('Remove photo')}}</button></div></div>
+<button type="button" id="cancel-scan" class="quiet" hidden>{{t('Stop')}}</button>
+<button type="button" id="undo-scan" class="quiet" hidden>{{t('Undo last insertion')}}</button>
+<div id="scan-overflow" hidden><label>{{t('Note full. Copy this text before leaving.')}}<textarea readonly dir="auto" translate="no" rows="5"></textarea></label></div>
 <p role="status" id="ocr-status" data-busy="{{t('Reading…')}}" data-error="{{t('Cannot read this image')}}" data-local="{{t('On-device dictation unavailable')}}" data-ok="{{t('Text added')}}"></p>
 <form id="note-form" method="post">{{token()}}<input type="hidden" name="id" value="{{note.id}}"><input type="hidden" name="revision" value="{{note.revision}}">
 {{input('title','Title',note.title,extra='translate="no" maxlength="120"')}}<label>{{t('Notes')}}<textarea required name="body" id="editor" dir="auto" translate="no" maxlength="30000" rows="12">{{note.body}}</textarea></label>

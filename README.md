@@ -451,3 +451,23 @@ In **Builder > Course progress**, select **Needs review** to put lessons with th
 - Open **Grades > Semester history** to correct a saved semester, remove it with confirmation or download subject grades and credits. The **Cumulative target** uses all saved semesters on the selected scale. Required averages round up to two decimal places. This is a planning estimate. Check institutional rules separately.
 - **My submissions** at `/submissions` links to your current cohort work. You can filter for feedback and download your own text. A host's **Review progress** page and CSV count work shared by current members, excluding the host. Withdrawing sharing removes a submission from those counts. Your previously received feedback stays visible to you.
 - To check a GitHub screenshot, open **Admin > Running release** and paste 7 to 40 hexadecimal characters from the start of its commit ID. A match compares that prefix with the build serving your request. Use the full ID for an exact comparison. A different ID alone cannot tell you the order of two builds. Check the deployment step in the linked workflow history.
+
+## Planning a study week
+
+In **Study planner > Add personal task**, expand **Repeat task**. Choose 1 to 16 dates and an interval of one day, one week or two weeks. The first date is included. These are separate tasks. Changing one date leaves the others alone. Retrying the same form with the same dates and title does not create another set. Open a fresh form to intentionally create another set.
+
+**Next 7 days** starts today in UTC. Move through up to 12 seven-day windows. The calendar download includes all upcoming entries in the selected window, even when they span several pages. **Calendar alerts** requests a display reminder one day before each event. Your calendar app decides how to handle imported alerts. Past alarm times can be skipped. The file contains task titles and does not update after import.
+
+## Comparing your Python submissions
+
+On **PyJudge**, filter by progress, difficulty and search text. A previous solve still counts if a later attempt fails. Open a problem and choose **Submission history**. Pick A, then B. The comparison runs from A to B in the order you chose. Expand either version to see the saved code. Changing the page keeps A selected. Comparisons use your own submissions for the same available problem. The original scores are browser reports against the tests at submission time.
+
+## Scanning notes on a phone
+
+Select **Use less memory for the next photo** before choosing an image. The preview uses at most 1,280 pixels on the long side and skips automatic cropping. The browser still needs to decode the original image. If it reports at most 2 GB of device memory or data saving is enabled, LearnFlow starts in this mode and selects a single language. Choose English, Russian or both before extraction.
+
+Stop cancels insertion of a pending scan. **Undo last insertion** restores the text before the last scan or dictation segment, until you edit the form again. If the note is full, copy the extra text from the separate box before leaving. It stays on this page only.
+
+## Reviewing reminders
+
+In **Reminders**, mark a message unread to return to it later. This does not resend anything. Owners can open **Admin > Reminders > Reminder report** for the current status of entries created in the last 7 or 28 days. The CSV groups totals by channel without addresses or content. In-app counts cover posted notices. External acceptance cannot establish whether a recipient saw the message.

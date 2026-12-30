@@ -65,6 +65,7 @@
 {% if r.wpm is defined %}<p>{{t('Words per minute')}} · {{r.wpm}}<br>{{t('Accuracy')}} · {{r.accuracy}}%</p>
 {% else %}<p>{{t('Time is up' if r.expired else 'Score')}} · <strong dir="ltr">{{r.score}} / {{r.total}}</strong>{% if tab=='code' %} · {{r.elapsed}} ms{% endif %}</p>{% endif %}
 {% if tab=='study' %}<a href="/study/practice?attempt={{r.id}}#study-result">{{t('Results')}}</a>
-{% else %}<div class="row">{% if r.available %}<a href="/code/{{r.problem}}?submission={{r.id|urlencode}}#ide">{{t('Open this submission')}}</a>{% endif %}
+{% else %}<div class="row">{% if r.available %}<a href="/code/{{r.problem}}?submission={{r.id|urlencode}}#ide">{{t('Open this submission')}}</a>
+{% if user.role=='student' %}<a href="{{url_for('history',slug=r.problem,base=r.id)}}">{{t('Compare code')}}</a>{% endif %}{% endif %}
 <a href="/results/submission/{{r.id|urlencode}}.py" download>{{t('Download code')}} (.py)</a></div>{% endif %}
 {% endmacro %}

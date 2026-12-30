@@ -1,5 +1,8 @@
 """Private calendar of unfinished work. Date-only lessons stay all-day events."""
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+import hmac
+import json
+import re
 from cohorts import monday
 from core_store import field, number
 from db import Invalid, key
@@ -12,7 +15,7 @@ SQLITE_TIMED = "WITH timed AS (SELECT *,date(due,'unixepoch') utc_day FROM tasks
 PG_TIMED = """WITH timed AS (
     SELECT *,to_char(to_timestamp(due) AT TIME ZONE 'UTC','YYYY-MM-DD') utc_day FROM tasks
 )"""
-PENDING = """, pending_work AS (
+PENDING = """, all_work AS (
         SELECT 'lesson' kind,l.id,l.title,d.day,c.title parent,NULL AS due,NULL AS room,
                CASE WHEN d.day<? THEN 1 ELSE 0 END overdue
         FROM deadlines d JOIN lessons l ON l.id=d.lid JOIN modules m ON m.id=l.mid
@@ -44,10 +47,18 @@ FROM summary s LEFT JOIN ranked r ON
 ORDER BY r.overdue,CASE WHEN r.overdue=1 THEN -r.pos ELSE r.pos END"""
 
 
-def pending(t, uid, stamp, *, view="dashboard", page=0):
+def pending(t, uid, stamp, *, view="dashboard", page=0, window=None):
     today = datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()
     source = (PG_TIMED if t.pg else SQLITE_TIMED) + PENDING
     params = (today, uid, stamp, uid, today, uid)
+    if window:
+        # Limit the result before ranking, including for the matching calendar.
+        source += """, pending_work AS (
+            SELECT * FROM all_work WHERE overdue=0 AND day BETWEEN ? AND ?
+        )"""
+        params += window
+    else:
+        source += ", pending_work AS (SELECT * FROM all_work)"
     if view == "calendar":
         rows = t.all(source + EXPORT, params)
         total, late = len(rows), 0
@@ -88,7 +99,7 @@ def fold(line):
     return "".join(pieces)
 
 
-def calendar(entries, origin, stamp):
+def calendar(entries, origin, stamp, alarm=False):
     def utc(value):
         return datetime.fromtimestamp(value, timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
@@ -103,7 +114,11 @@ def calendar(entries, origin, stamp):
                       quote(item["id"], safe="") + "@learnflow", "DTSTAMP:" + utc(stamp),
                       start, "TRANSP:TRANSPARENT",
                       "SUMMARY:" + escape(item["parent"] + " · " + item["title"]),
-                      "URL:" + origin + item["url"], "END:VEVENT"])
+                      "URL:" + origin + item["url"]])
+        if alarm:
+            lines.extend(["BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P1D",
+                          "DESCRIPTION:LearnFlow", "END:VALARM"])
+        lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "\r\n".join(map(fold, lines)) + "\r\n"
 
@@ -130,24 +145,53 @@ def set_goal(t, uid, form):
         raise Invalid()
 
 
-def change_task(t, uid, task, form, stamp):
+def task_dates(first, form):
+    count = number(form.get("count", "1"), 16)
+    step = form.get("interval", "7")
+    if step not in ("1", "7", "14"):
+        raise Invalid()
+    try:
+        start = date.fromisoformat(first)
+        return [(start + timedelta(days=i*int(step))).isoformat() for i in range(count)]
+    except (OverflowError, ValueError):
+        raise Invalid() from None
+
+
+def record_series(t, uid, form, title, days, stamp, secret):
+    # Use one private receipt for the whole operation. A repeat after a lost
+    # response must not duplicate the series or recreate deleted dates.
+    nonce = form.get("series_id")
+    if nonce is None:
+        return True
+    if not re.fullmatch("[0-9a-f]{32}", nonce):
+        raise Invalid()
+    payload = json.dumps(["planner-v1", uid, nonce, title, days]).encode()
+    if isinstance(secret, str):
+        secret = secret.encode()
+    op = "planner:" + hmac.digest(secret, payload, "sha256").hex()
+    return t.run("INSERT INTO sync_receipts VALUES(?,?,?) ON CONFLICT DO NOTHING",
+                 (uid, op, stamp)).rowcount
+
+
+def change_task(t, uid, task, form, stamp, secret):
     action = form.get("action")
     if task and str(task["revision"]) != form.get("revision"):
         return None
     if action == "save":
         title = field(form, "title", 160)
-        try:
-            day = date.fromisoformat(field(form, "day", 10)).isoformat()
-        except ValueError:
-            raise Invalid() from None
+        days = task_dates(field(form, "day", 10), form)
+        day = days[0]
         if task:
+            if len(days) != 1:
+                raise Invalid()
             t.run("""UPDATE personal_tasks SET title=?,day=?,revision=revision+1
                      WHERE uid=? AND id=?""", (title, day, uid, task["id"]))
             if task["completed"] is not None:
                 return "completed"
-        else:
-            t.run("INSERT INTO personal_tasks(id,uid,title,day) VALUES(?,?,?,?)",
-                  (key(), uid, title, day))
+        elif record_series(t, uid, form, title, days, stamp, secret):
+            for due in days:
+                t.run("INSERT INTO personal_tasks(id,uid,title,day) VALUES(?,?,?,?)",
+                      (key(), uid, title, due))
     elif task and action in ("complete", "reopen"):
         completed = stamp if action == "complete" else None
         t.run("""UPDATE personal_tasks SET completed=?,revision=revision+1 WHERE uid=? AND id=?""",

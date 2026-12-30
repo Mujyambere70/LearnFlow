@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Weekly schedule')}}{% endblock %}
+{% block body %}
+<div class="between"><h1>{{t('Weekly schedule')}}</h1><a href="/planner">{{t('Study planner')}}</a></div>
+<nav class="row" aria-label="{{t('Weekly schedule')}}">
+{% if week %}<a href="?week={{week-1}}">{{t('Previous')}} · {{t('7 days')}}</a><a href="?week=0">{{t('Next 7 days')}}</a>{% endif %}
+<strong dir="ltr">{{window[0]}} – {{window[1]}} UTC</strong>
+{% if week<11 %}<a href="?week={{week+1}}">{{t('Next')}} · {{t('7 days')}}</a>{% endif %}
+</nav>
+<div class="row"><strong>{{t('Upcoming deadlines')}} · {{total}}</strong>
+<a href="/planner/task">{{t('Add personal task')}}</a>
+{% if total %}<a href="/planner.ics?week={{week}}" download>{{t('Download upcoming deadlines')}} (.ics)</a>{% endif %}</div>
+{% if total %}<p>{{t('Calendar files include personal task titles. Keep them private.')}}</p>
+{% include 'ecosystem/alarm.html' %}{% endif %}
+{% for item in rows %}
+{% if loop.changed(item.day) %}<h2><time datetime="{{item.day}}" dir="ltr">{{item.day}}</time></h2>{% endif %}
+{% include 'ecosystem/deadline.html' %}
+{% else %}<p>{{t('No records')}}</p>{% endfor %}
+<div class="row">
+{% if page %}<a href="?week={{week}}&amp;page={{page-1}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?week={{week}}&amp;page={{page+1}}">{{t('Next')}}</a>{% endif %}
+</div>
+{% endblock %}

@@ -1,9 +1,12 @@
 {% extends 'code/hub.html' %}
 {% block tool %}
 <form class="row filters"><label>{{t('Search')}}<input type="search" name="q" value="{{q}}"></label>
-<label>{{t('Difficulty')}}<select name="level"><option value="">{{t('All levels')}}</option>{% for l in levels %}<option {% if l==level %}selected{% endif %} value="{{l}}">{{t(l)}}</option>{% endfor %}</select></label>{{submit('Search')}}</form>
+<label>{{t('Difficulty')}}<select name="level"><option value="">{{t('All levels')}}</option>{% for l in levels %}<option {% if l==level %}selected{% endif %} value="{{l}}">{{t(l)}}</option>{% endfor %}</select></label>
+{% if user.role=='student' %}{{select('status','Progress',{'all':t('All'),'new':t('Not attempted'),'review':t('Needs review'),'solved':t('Solved')},status)}}{% endif %}{{submit('Search')}}</form>
+<p>{{t('Problems')}} · {{items|length}}</p>
 <div class="cards">{% for p in items %}
 <a class="panel exercise" href="/code/{{p.slug}}"><div class="between"><span class="badge">{{t(p.level)}}</span><small>{% if 'solve:'+p.slug in events %}✓ {{t('Solved')}}{% else %}+{{p.xp}} XP{% endif %}</small></div>
+{% if p.tries %}<small>{{t('Attempts')}} · {{p.tries}}</small>{% endif %}
 <h2 lang="en">{{p.title}}</h2><p lang="en">{{p.task}}</p></a>
 {% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
 {% endblock %}

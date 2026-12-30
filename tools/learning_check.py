@@ -1,6 +1,7 @@
 """Browser privacy smoke test. All requests stay on the temporary local site."""
 
 import logging
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import secrets
@@ -212,6 +213,36 @@ def check(folder):
             print(
                 "Local assistant, publication and anonymous revocation, in-app preference passed at 390px."
             )
+            p.goto(base + "/notifications")
+            with p.expect_navigation():
+                p.get_by_role("button",name="Mark as unread",exact=True).click()
+            expect(p.locator("#inbox")).to_contain_text("Mark as read")
+            p.goto(base + "/planner/task")
+            p.fill("main [name=title]","Review mathematics")
+            p.fill("main [name=day]",datetime.now(timezone.utc).date().isoformat())
+            p.get_by_text("Repeat task",exact=True).click()
+            p.fill("main [name=count]","4")
+            p.select_option("main [name=interval]","1")
+            with p.expect_navigation():
+                p.get_by_role("button",name="Save",exact=True).click()
+            p.get_by_role("link",name="Next 7 days",exact=True).click()
+            expect(p.locator("main .deadline-link")).to_have_count(4)
+            p.get_by_text("Calendar alerts",exact=True).click()
+            with p.expect_download() as alerts:
+                p.locator("main a[href*='alarm=1']").click()
+            assert alerts.value.path().read_text().count("BEGIN:VALARM")==4
+            with app.store.tx(True) as t:
+                for i in range(2):
+                    t.run("INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)",
+                          (f"compare{i}",uid,"howler",f"return {i}",i,4,11,1711111000+i))
+            p.goto(base + "/code?status=review")
+            p.click("main a.exercise[href='/code/howler']")
+            p.get_by_role("link",name="Submission history").click()
+            p.get_by_role("link",name="Compare code · A").first.click()
+            p.get_by_role("link",name="Compare code · B").first.click()
+            expect(p.locator("#code-diff")).to_contain_text("+return 0")
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            print("Unread reminder, planner repeats, calendar alarms and code comparison passed.")
             browser.close()
     finally:
         server.shutdown()
