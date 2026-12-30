@@ -426,3 +426,17 @@ The two new tables, weekly_goals and personal_tasks, are created at startup. Use
 ## Moving study materials
 
 In Notebook, filter titles or download the current editor text, including unsaved changes. In Flashcards, download a deck as JSON and import it under a new title. Each import accepts up to 500 unique pairs and 2 MB of UTF-8 JSON. Review schedules, account details and course links stay out of the file. Check the text before sharing it.
+
+## Recovering work and checking practice results
+
+In **Notebook**, choose **Save draft on this device** to keep the title and note text in this browser. Use **Load draft** to recover them. If the saved note has changed, loading the local draft makes the next save create a separate note. You can also choose **Save a separate copy** directly. Sign-out clears local drafts.
+
+In **Writing**, **Save draft** stores a private text copy on your account. Open **Saved drafts** to load, download or permanently delete a copy. Saving an edited draft creates a new entry. Saving the same text twice reuses its existing entry. The latest 30 saved drafts are included in similarity checks and can match your own work. References are excluded from saved draft text.
+
+New topic quizzes keep the topic name. **Retry missed questions** uses the current answers in that personal topic, for up to 24 hours after submission. Changing a question's answer invalidates an unfinished attempt containing the old answer. Start a fresh attempt to use the new key. Older unnamed topic scores remain available. Assigned deck quizzes still use the full sample.
+
+**Results** filters apply to both the visible pages and the CSV. StudyMate and PyJudge offer **Passed** and **Needs review**. StudyMate also separates timed-out quizzes and typing. A timed-out quiz counts as needing review. Typing has speed and accuracy rather than a quiz grade. StudyMate exports can contain your topic names.
+
+**My progress > Daily activity** shows the last 7, 28 or 84 UTC days and exports the same rows, including days with no activity. Counts cover recorded minutes, flashcard reviews, completed StudyMate attempts, submitted code and theory attempts in current published enrollments. Each retry counts. Only recorded minutes contribute to the weekly goal.
+
+In **Builder > Course progress**, select **Needs review** to put lessons with the most learners who tried without passing first. This view and its CSV include counts of failed attempts with written or multiple-choice errors. The two counts can overlap. Older receipts may lack missed choice positions.

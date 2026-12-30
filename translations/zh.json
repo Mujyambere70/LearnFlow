@@ -551,5 +551,18 @@
   "Submit review": "提交评价",
   "Unsubscribe from this channel": "取消订阅此渠道",
   "Upload and replace": "上传并替换",
-  "Calendar files include personal task titles. Keep them private.": "日历文件包含个人任务的标题。请勿分享。"
+  "Calendar files include personal task titles. Keep them private.": "日历文件包含个人任务的标题。请勿分享。",
+  "Saved drafts": "已保存的草稿",
+  "Delete draft": "删除草稿",
+  "Permanently delete this draft": "永久删除此草稿",
+  "Download": "下载",
+  "A newer note exists. Load the draft to save it as a separate copy.": "已有更新的笔记。加载草稿后可另存为副本。",
+  "Failed attempts": "未通过的尝试",
+  "Lessons with the most learners still trying appear first. Failed attempts can include both error types.": "尝试后仍未通过的学生人数最多的课程排在前面。一次未通过的尝试可能包含两种错误。",
+  "Quizzes expire after 24 hours. Drafts stay on this device until sign-out.": "测验在24小时后过期。草稿保留在此设备上，直至退出登录。",
+  "Daily activity": "每日活动",
+  "Flashcard reviews": "卡片复习次数",
+  "days": "天",
+  "Activity counts include retries. Only recorded study minutes count toward your weekly goal.": "活动次数包括重试。只有已记录的学习分钟数计入每周目标。",
+  "Saved drafts are private. Similarity checks use the last 30.": "已保存的草稿仅自己可见。相似度检查使用最近的30份草稿。"
 }

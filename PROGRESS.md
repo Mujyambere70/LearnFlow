@@ -250,3 +250,13 @@ I wanted to find unfinished work without paging through old scores. I failed the
 A 390 px browser test restored a written answer and a selected choice after reload. On a 360 px page I set a goal, added a task with a Cyrillic title, checked its calendar entry and marked it complete. I opened the printable summary, downloaded a certificate and a score file, filtered notebook titles, exported an unsaved edit and imported a downloaded deck. Invalid card pairs left no partial deck.
 
 I tested 144 views in six languages with 36 expected access denials. A separate local PostgreSQL sample ran 1,440 timed operations for 32 students. I restored the dump into a second database and compared every row across 60 tables, including goals and tasks. I added that row comparison to the automated recovery test. These measurements describe synthetic accounts on the test machine. Real mobile devices, large production classes and external delivery still need separate checks.
+
+## Recovering local notes and following up on practice
+
+I opened a note in two places, saved a local draft in one and changed the server copy in the other. After reloading the old draft, I clicked the usual Save button. The newer server text survived and the recovered text appeared in a separate note. I also downloaded a bilingual Writing draft, reopened it, and tested access with a different account.
+
+I used a personal topic containing a colon and the same prompt in another topic. Retrying the missed question used the right topic. After I changed its answer, the old open quiz could no longer grade the old key. Earlier scores stayed readable.
+
+I compared filtered result pages with their CSV files across 21 unsuccessful submissions. Another test counted two failed attempts by one student. The lesson left the instructor follow-up list after a passing retry. The daily report checks included a future minute, a different account, an unfinished quiz and two graded attempts.
+
+Seven focused tests passed on SQLite and PostgreSQL. I ran 192 focused Chromium views across six languages with 54 expected access denials. These checks used temporary accounts and simulated mobile widths.

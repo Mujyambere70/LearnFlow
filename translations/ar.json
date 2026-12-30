@@ -551,5 +551,18 @@
   "Submit review": "إرسال المراجعة",
   "Unsubscribe from this channel": "إلغاء الاشتراك في هذه القناة",
   "Upload and replace": "رفع واستبدال",
-  "Calendar files include personal task titles. Keep them private.": "تتضمن ملفات التقويم عناوين المهام الشخصية. حافظ على خصوصيتها."
+  "Calendar files include personal task titles. Keep them private.": "تتضمن ملفات التقويم عناوين المهام الشخصية. حافظ على خصوصيتها.",
+  "Saved drafts": "المسودات المحفوظة",
+  "Delete draft": "حذف المسودة",
+  "Permanently delete this draft": "حذف هذه المسودة نهائيًا",
+  "Download": "تنزيل",
+  "A newer note exists. Load the draft to save it as a separate copy.": "هناك ملاحظة أحدث. حمّل المسودة لحفظها كنسخة منفصلة.",
+  "Failed attempts": "محاولات غير ناجحة",
+  "Lessons with the most learners still trying appear first. Failed attempts can include both error types.": "تظهر أولاً الدروس التي تضم أكبر عدد من الطلاب الذين حاولوا ولم ينجحوا بعد. قد تشمل المحاولة غير الناجحة نوعي الخطأ.",
+  "Quizzes expire after 24 hours. Drafts stay on this device until sign-out.": "تنتهي صلاحية الاختبارات بعد 24 ساعة. تبقى المسودات على هذا الجهاز حتى تسجيل الخروج.",
+  "Daily activity": "النشاط اليومي",
+  "Flashcard reviews": "مراجعات البطاقات",
+  "days": "أيام",
+  "Activity counts include retries. Only recorded study minutes count toward your weekly goal.": "تشمل الأعداد المحاولات المتكررة. تُحتسب دقائق الدراسة المسجلة فقط ضمن هدفك الأسبوعي.",
+  "Saved drafts are private. Similarity checks use the last 30.": "مسوداتك خاصة. تستخدم فحوصات التشابه آخر 30 مسودة."
 }

@@ -124,6 +124,10 @@ def main(folder):
         t.run("INSERT INTO weekly_goals VALUES(?,?)",(uid,150))
         t.run("INSERT INTO personal_tasks(id,uid,title,day) VALUES(?,?,?,?)",
               ("personal",uid,"Weekly review","2099-02-02"))
+    did = s.writing(uid, dict(body="Writing · Конспект", action="save_draft"))
+    s.add_question(uid,dict(topic="Algebra",question="One plus one?",answer="2"))
+    topic_attempt = s.start_attempt(uid,dict(mode="topic",topic="Algebra"))
+    s.attempt(uid,topic_attempt,dict(answer0="3"))
     link = s.portfolio(uid)["public_id"]
     quiz = s.start_deck(uid, deck)
     course = "/course/" + cid
@@ -158,6 +162,12 @@ def main(folder):
                 "/results?tab=theory&outcome=review",
                 "/results?tab=theory&outcome=passed",
                 "/results?tab=study",
+                "/analytics/activity?days=7",
+                "/results?tab=study&outcome=typing",
+                "/results?tab=code&outcome=review",
+                "/study/writing/drafts",
+                "/study/writing?draft=" + did,
+                "/study/practice?attempt=" + topic_attempt,
                 "/results?tab=code",
                 course + "/results",
                 "/paths",
@@ -201,6 +211,7 @@ def main(folder):
                 "/builder",
                 "/builder/" + cid,
                 "/builder/" + cid + "/progress",
+                "/builder/" + cid + "/progress?view=review",
                 "/code/review/howler",
                 "/code/hello",
             ],

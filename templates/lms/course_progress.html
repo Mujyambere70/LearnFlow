@@ -1,10 +1,15 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Course progress')}}{% endblock %}
 {% block body %}
-<div class="between"><a href="/builder/{{course.id}}">{{t('Builder')}}</a><a href="/builder/{{course.id}}/progress.csv" download>{{t('Export CSV')}}</a></div>
+<div class="between"><a href="/builder/{{course.id}}">{{t('Builder')}}</a><a href="/builder/{{course.id}}/progress.csv{% if review %}?view=review{% endif %}" download>{{t('Export CSV')}}</a></div>
 <h1>{{t('Course progress')}}</h1><h2 translate="no">{{course.title}}</h2>
 <p>{{t('Active learners')}} · {{learners}} &nbsp; {{t('Certificates')}} · {{certificates}}</p>
 <p>{{t('Each learner counts once per lesson. Quiz attempts include retries.')}}</p>
+<nav class="row" aria-label="{{t('Filter')}}">
+<a href="/builder/{{course.id}}/progress" {% if not review %}aria-current="page" class="btn"{% endif %}>{{t('All lessons')}}</a>
+<a href="?view=review" {% if review %}aria-current="page" class="btn"{% endif %}>{{t('Needs review')}}</a>
+</nav>
+{% if review %}<p>{{t('Lessons with the most learners still trying appear first. Failed attempts can include both error types.')}}</p>{% endif %}
 {% for row in rows %}
 {% if loop.changed(row.mid) %}<h2 translate="no">{{row.module}}</h2>{% endif %}
 <section class="panel"><div class="between"><h3 translate="no"><a href="/lesson/{{row.id}}">{{row.title}}</a></h3>
@@ -13,5 +18,6 @@
 {% if learners %}<progress aria-label="{{t('Completed')}}" value="{{row.done}}" max="{{learners}}"></progress>{% endif %}</p>
 {% if row.tries %}
 <p>{{t('Attempts')}} · {{row.tries}} &nbsp; {{t('Passed')}} · <bdi>{{row.passed}} / {{row.attempted}}</bdi> &nbsp; {{t('Tried without passing')}} · {{row.remaining}}</p>
+{% if review %}<p>{{t('Failed attempts')}} · {{t('Written answer')}} {{row.written_errors}} · {{t('Multiple choice')}} {{row.choice_errors}}</p>{% endif %}
 {% endif %}</section>{% else %}<p>{{t('No records')}}</p>{% endfor %}
 {% endblock %}

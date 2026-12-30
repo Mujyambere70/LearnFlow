@@ -117,6 +117,32 @@ def check(folder):
             expect(p.locator("#editor")).to_have_value("Unsaved work")
             assert len(app.store.notebook(uid)["notes"]) == 2
             print("Recovered a stale notebook edit as a separate copy.")
+            p.goto(base + "/study/notes?note=" + note_id)
+            p.fill("#editor", "My local version")
+            p.locator("[data-keep]").click()
+            expect(p.locator("[data-load]")).to_be_visible()
+            app.store.save_note(uid, dict(id=note_id, title="Optics", body="Newer text", revision="2"))
+            p.reload()
+            expect(p.locator("#editor")).to_have_value("Newer text")
+            p.once("dialog", lambda dialog: dialog.accept())
+            p.locator("[data-load]").click()
+            expect(p.locator("#editor")).to_have_value("My local version")
+            with p.expect_navigation():
+                p.get_by_role("button", name="Save", exact=True).click()
+            assert app.store.notebook(uid, note_id)["note"]["body"] == "Newer text"
+            assert len(app.store.notebook(uid)["notes"]) == 3
+            expect(p.locator("#editor")).to_have_value("My local version")
+            p.goto(base + "/study/writing")
+            p.fill('textarea[name="body"]', "Практика · writing")
+            with p.expect_navigation():
+                p.click('button[value="save_draft"]')
+            p.locator('a[href="/study/writing/drafts"]').click()
+            with p.expect_download() as file:
+                p.locator("main a[download]").click()
+            assert file.value.path().read_text(encoding="utf-8") == "Практика · writing"
+            p.get_by_role("link", name="Load draft", exact=True).click()
+            expect(p.locator('textarea[name="body"]')).to_have_value("Практика · writing")
+            print("Local note recovery, private writing download and reopening passed.")
             p.goto(base + "/portfolio")
             p.fill("input[name=headline]", "Python student")
             with p.expect_navigation():

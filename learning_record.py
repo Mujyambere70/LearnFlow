@@ -6,8 +6,8 @@ import json
 
 from flask import Response, g, render_template, request
 
-from db import Missing, now
-from quiz_results import THEORY_SCOPE, unpack
+from db import Invalid, Missing, now
+from quiz_results import THEORY_SCOPE, practice_query, result_filter, unpack
 from records import safe_cell
 
 
@@ -41,26 +41,70 @@ def personal_scores(store, uid, tab, outcome):
                            r["score"] if r["total"] else "", r["total"] or "", r["written"],
                            r["passed"], r["missed"], "", "", "")
         elif tab == "code":
-            for r in t.run("""SELECT created,problem,passed,total FROM code_submissions
-                              WHERE uid=? ORDER BY created DESC,id DESC""", (uid,)):
+            for r in t.run(*practice_query(t, uid, tab, outcome)):
                 yield (stamp(r["created"]), "PyJudge (client reported)", r["problem"], "",
-                       r["passed"], r["total"], "", int(r["passed"] == r["total"]), "", "", "", "")
+                       r["score"], r["total"], "", int(r["score"] == r["total"]), "", "", "", "")
         else:
-            for r in t.run("""SELECT finished,mode,result FROM attempts
-                    WHERE uid=? AND finished IS NOT NULL ORDER BY finished DESC,id DESC""", (uid,)):
+            for r in t.run(*practice_query(t, uid, tab, outcome)):
                 data = json.loads(r["result"])
                 kind = r["mode"].split(":")[0]
                 if "wpm" in data:
-                    yield (stamp(r["finished"]), "Typing", "", "", "", "", "", "", "",
+                    yield (stamp(r["created"]), "Typing", "", "", "", "", "", "", "",
                            data["wpm"], data["accuracy"], "")
                 else:
                     passed = all(data["correct"]) and not data.get("expired")
-                    yield (stamp(r["finished"]), "StudyMate " + kind, "", "",
+                    topic = r["mode"][6:] if kind == "topic" else ""
+                    yield (stamp(r["created"]), "StudyMate " + kind, topic, "",
                            data["score"], len(data["correct"]), "", int(passed), "", "", "", int(bool(data.get("expired"))))
 
 
 def stamp(value):
     return datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+ACTIVITY_FIELDS = ("minutes","cards","study","code","theory")
+# The same course visibility predicate applies to counts and saved receipts.
+DAILY_SQL = "".join(("""WITH events AS (
+        SELECT minute/1440 d, count(*) minutes, 0 cards, 0 study, 0 code, 0 theory
+        FROM study_minutes WHERE uid=? AND minute BETWEEN ? AND ? GROUP BY 1
+        UNION ALL
+        SELECT stamp/86400,0,count(*),0,0,0 FROM recall_events
+        WHERE uid=? AND stamp BETWEEN ? AND ? GROUP BY 1
+        UNION ALL
+        SELECT finished/86400,0,0,count(*),0,0 FROM attempts
+        WHERE uid=? AND finished BETWEEN ? AND ? GROUP BY 1
+        UNION ALL
+        SELECT created/86400,0,0,0,count(*),0 FROM code_submissions
+        WHERE uid=? AND created BETWEEN ? AND ? GROUP BY 1
+        UNION ALL
+        SELECT a.created/86400,0,0,0,0,count(*)""", THEORY_SCOPE, """
+        AND a.created BETWEEN ? AND ? GROUP BY 1
+    )
+    SELECT d, sum(minutes) minutes, sum(cards) cards, sum(study) study,
+           sum(code) code, sum(theory) theory FROM events GROUP BY d"""))
+
+
+def daily_activity(store, uid, days, stamp):
+    """Count study events independently so a retry cannot multiply other totals."""
+    today = stamp // 86400
+    start = (today - days + 1) * 86400
+    bounds = (uid, start, stamp)
+    with store.tx() as t:
+        records = t.all(DAILY_SQL, (uid, start//60, stamp//60, *bounds, *bounds, *bounds, *bounds))
+    by_day = {r["d"]: r for r in records}
+    rows = []
+    for day in range(today, today-days, -1):
+        data = by_day.get(day, {})
+        dt = datetime.fromtimestamp(day*86400, timezone.utc).date().isoformat()
+        rows.append(dict(day=dt, **{k:int(data.get(k,0)) for k in ACTIVITY_FIELDS}))
+    return rows
+
+
+def activity_csv(rows):
+    yield ("Date (UTC)", "Active minutes", "Flashcard reviews", "StudyMate attempts",
+           "PyJudge submissions", "Theory attempts")
+    for r in rows:
+        yield (r["day"], *(r[k] for k in ACTIVITY_FIELDS))
 
 
 def review_list(store, uid):
@@ -90,7 +134,7 @@ def review_list(store, uid):
     return lessons, code
 
 
-def course_stats(store, user, cid):
+def course_stats(store, user, cid, *, review=False):
     with store.tx() as t:
         course = store.course(t, cid, user, edit=True)
         summary = t.one("""SELECT count(*) learners,count(c.id) certificates
@@ -108,29 +152,51 @@ def course_stats(store, user, cid):
             JOIN units l ON x.lid=l.id GROUP BY x.lid
         ), grades AS (
             SELECT l.id,count(*) tries,count(DISTINCT a.actor) attempted,
-                   count(DISTINCT CASE WHEN a.target LIKE '% pass=1' THEN a.actor END) passed
+                   count(DISTINCT CASE WHEN a.target LIKE '% pass=1' THEN a.actor END) passed,
+                   sum(CASE WHEN a.target LIKE '% written=0% pass=0' THEN 1 ELSE 0 END) written_errors,
+                   sum(CASE WHEN a.target LIKE '% missed=% pass=0' THEN 1 ELSE 0 END) choice_errors
             FROM audit a JOIN learners s ON s.id=a.actor
             JOIN units l ON substr(a.target,1,length(l.id)+1)=l.id||' '
             WHERE a.event IN ('lesson quiz','final exam') GROUP BY l.id
         )
         SELECT l.*,coalesce(f.n,0) done,coalesce(g.tries,0) tries,
-               coalesce(g.attempted,0) attempted,coalesce(g.passed,0) passed
+               coalesce(g.attempted,0) attempted,coalesce(g.passed,0) passed,
+               coalesce(g.written_errors,0) written_errors,coalesce(g.choice_errors,0) choice_errors
         FROM units l LEFT JOIN finished f ON f.lid=l.id LEFT JOIN grades g ON g.id=l.id
         ORDER BY l.module_pos,l.mid,l.pos,l.id""", (cid,cid))
         for r in rows:
             r["remaining"] = r["attempted"] - r["passed"]
-        return dict(course=course, rows=rows, **summary)
+        if review:
+            rows = [r for r in rows if r["remaining"]]
+            rows.sort(key=lambda r: -r["remaining"])
+        return dict(course=course, rows=rows, review=review, **summary)
 
 
 def course_csv(report):
+    extra = ("Failed attempts with written errors", "Failed attempts with missed choices") if report["review"] else ()
     yield ("Course","Module","Lesson","Active learners","Completed","Quiz attempts",
-           "Learners who tried","Learners who passed","Tried without passing")
+           "Learners who tried","Learners who passed","Tried without passing", *extra)
     for r in report["rows"]:
+        errors = (r["written_errors"],r["choice_errors"]) if report["review"] else ()
         yield (report["course"]["title"],r["module"],r["title"],report["learners"],
-               r["done"],r["tries"],r["attempted"],r["passed"],r["remaining"])
+               r["done"],r["tries"],r["attempted"],r["passed"],r["remaining"],*errors)
 
 
 def setup(app, store, require):
+    @app.get("/analytics/activity")
+    @app.get("/analytics/activity.csv")
+    @require("student")
+    def study_activity():
+        period = request.args.get("days", "28")
+        if period not in ("7", "28", "84"):
+            raise Invalid()
+        days = int(period)
+        rows = daily_activity(store, g.user["id"], days, now())
+        if request.path.endswith(".csv"):
+            return csv_download("LearnFlow-activity", activity_csv(rows))
+        totals = {k:sum(r[k] for r in rows) for k in ACTIVITY_FIELDS}
+        return render_template("ecosystem/activity.html", rows=rows, totals=totals, days=days)
+
     @app.get("/results/review")
     @require("student")
     def review_work():
@@ -143,9 +209,7 @@ def setup(app, store, require):
         tab = request.args.get("tab", "theory")
         if tab not in ("study","code","theory"):
             raise Missing()
-        outcome = request.args.get("outcome")
-        if outcome not in ("review","passed"):
-            outcome = ""
+        outcome = result_filter(tab, request.args.get("outcome"))
         return csv_download("LearnFlow-"+tab, personal_scores(store, g.user["id"], tab, outcome))
 
     @app.get("/results/submission/<sid>.py")
@@ -175,7 +239,7 @@ def setup(app, store, require):
     @app.get("/builder/<cid>/progress.csv")
     @require("owner","instructor")
     def course_progress(cid):
-        report = course_stats(store, g.user, cid)
+        report = course_stats(store, g.user, cid, review=request.args.get("view") == "review")
         if request.path.endswith(".csv"):
             return csv_download("LearnFlow-progress", course_csv(report))
         return render_template("lms/course_progress.html", **report)

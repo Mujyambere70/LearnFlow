@@ -36,6 +36,39 @@ THEORY_SCOPE = """
 """
 
 
+def result_filter(tab, outcome):
+    if outcome in ("passed", "review") or tab == "study" and outcome in ("typing", "expired"):
+        return outcome
+    return ""
+
+
+def practice_query(t, uid, tab, outcome):
+    """One filter for the full download and the paginated results page."""
+    outcome = result_filter(tab, outcome)
+    if tab == "code":
+        sql = """SELECT id,problem,passed score,total,elapsed,created
+                 FROM code_submissions WHERE uid=?"""
+        if outcome:
+            sql += " AND passed=total" if outcome == "passed" else " AND passed<total"
+    else:
+        sql = """SELECT id,mode,result,finished created FROM attempts
+                 WHERE uid=? AND finished IS NOT NULL"""
+        if outcome == "typing":
+            sql += " AND mode IN ('en','ru')"
+        elif outcome:
+            # Restored archives can contain scores without a matching quiz_events row.
+            expired = ("COALESCE((result::json->>'expired')::boolean,false)" if t.pg else
+                       "COALESCE(json_extract(result,'$.expired'),0)")
+            full = ("(result::json->>'score')::integer=json_array_length(result::json->'correct')" if t.pg else
+                    "json_extract(result,'$.score')=json_array_length(result,'$.correct')")
+            sql += " AND mode NOT IN ('en','ru') AND "
+            if outcome == "expired":
+                sql += expired
+            else:
+                sql += ("NOT " if outcome == "review" else "") + "(" + full + " AND NOT " + expired + ")"
+    return sql + " ORDER BY created DESC,id DESC", (uid,)
+
+
 class QuizResultsMixin:
     def theory_history(self, uid, page=0, limit=20, outcome=""):
         if outcome not in ("passed", "review"):
@@ -59,13 +92,10 @@ class QuizResultsMixin:
                 rows = t.all("""SELECT c.id,c.title FROM courses c JOIN enrollments e ON c.id=e.cid
                     WHERE e.uid=? AND c.state='published'
                     ORDER BY e.started DESC,c.id LIMIT ? OFFSET ?""", (uid, limit+1, page*limit))
-            elif tab == "code":
-                rows = t.all("""SELECT id,problem,passed score,total,elapsed,created FROM code_submissions
-                    WHERE uid=? ORDER BY created DESC,id DESC LIMIT ? OFFSET ?""", (uid, limit+1, page*limit))
-            elif tab == "study":
-                rows = t.all("""SELECT id,mode,result,finished created FROM attempts
-                    WHERE uid=? AND finished IS NOT NULL
-                    ORDER BY finished DESC,id DESC LIMIT ? OFFSET ?""", (uid, limit+1, page*limit))
+            elif tab in ("code", "study"):
+                outcome = result_filter(tab, outcome)
+                sql, args = practice_query(t, uid, tab, outcome)
+                rows = t.all(sql + " LIMIT ? OFFSET ?", (*args, limit+1, page*limit))
             else:
                 raise Missing()
         problems = self.problems() if tab == "code" else {}
@@ -77,6 +107,7 @@ class QuizResultsMixin:
                 problem = problems.get(row["problem"])
                 row["title"] = problem["title"] if problem else row["problem"]
                 row["available"] = bool(problem)
+                row["passed"] = row["score"] == row["total"]
             else:
                 data = json.loads(row.pop("result"))
                 if "wpm" in data:
@@ -85,8 +116,13 @@ class QuizResultsMixin:
                     label = {"course": "Course quiz", "topic": "Topic", "deck": "Flashcards"}.get(
                         row["mode"].split(":")[0], "Trivia")
                     row.update(label=label, score=data["score"], total=len(data["correct"]),
-                               expired=data.get("expired", False))
-        return dict(tab=tab, rows=rows[:limit], more=len(rows)>limit, page=page)
+                               expired=data.get("expired", False),
+                               passed=all(data["correct"]) and not data.get("expired"),
+                               missed=", ".join(str(i) for i, ok in enumerate(data["correct"], 1) if not ok))
+                    if row["mode"].startswith("topic:"):
+                        row["topic"] = row["mode"][6:]
+        return dict(tab=tab, rows=rows[:limit], more=len(rows)>limit, page=page,
+                    outcome=outcome if tab != "courses" else "")
 
     def quiz_results(self, user, cid, lid="", page=0, receipt="", learner=""):
         uid = user["id"]

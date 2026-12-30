@@ -1,6 +1,6 @@
 <div class="row" data-quiz-draft="{{draft_id}}" hidden data-saved="{{t('Saved')}}"
      data-error="{{t('Check failed. Try again.')}}" data-confirm="{{t('Discard this change?')}}"
-     data-loaded="{{t('Draft loaded')}}" data-changed="{{t('This draft belongs to an older quiz.')}}">
+     data-loaded="{{t('Draft loaded')}}" data-changed="{{t('A newer note exists. Load the draft to save it as a separate copy.' if tab=='notes' else 'This draft belongs to an older quiz.')}}">
 <button type="button" class="quiet" data-keep>{{t('Save draft on this device')}}</button>
 <button type="button" class="quiet" data-load hidden>{{t('Load draft')}}</button>
 <button type="button" class="quiet" data-delete hidden>{{t('Remove')}} · {{t('Draft')}}</button>

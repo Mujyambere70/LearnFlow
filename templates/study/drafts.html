@@ -1,0 +1,17 @@
+{% extends 'study/hub.html' %}
+{% block tool %}
+<div class="between"><h2>{{t('Saved drafts')}}</h2><a href="/study/writing">{{t('Writing')}}</a></div>
+<p>{{t('Saved drafts are private. Similarity checks use the last 30.')}}</p>
+<div class="cards">
+{% for item in drafts %}<section class="panel">
+<h3>{{item.created|utc}}</h3><p dir="auto" translate="no">{{item.preview}}{% if item.size>180 %}…{% endif %}</p>
+<div class="row"><a class="btn" href="/study/writing?draft={{item.id}}">{{t('Load draft')}}</a>
+<a href="/study/writing/drafts/{{item.id}}.txt" download>{{t('Download')}} (.txt)</a></div>
+<details><summary>{{t('Delete draft')}}</summary>
+<form method="post" action="/study/writing/drafts/{{item.id}}/delete">{{token()}}
+<label><input type="checkbox" name="confirm" value="yes" required>{{t('Permanently delete this draft')}}</label>
+{{submit('Delete draft')}}</form></details></section>{% else %}<p>{{t('No records')}}</p>{% endfor %}
+</div>
+<div class="row">{% if page %}<a href="?page={{page-1}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?page={{page+1}}">{{t('Next')}}</a>{% endif %}</div>
+{% endblock %}

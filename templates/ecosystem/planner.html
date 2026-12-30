@@ -10,6 +10,7 @@
 <a href="/results/review">{{t('Review list')}}</a></div>
 <section class="panel" id="weekly">
 {% include 'ecosystem/weekly.html' %}
+<a href="/analytics/activity?days=7">{{t('Daily activity')}}</a>
 <details><summary>{{t('Set weekly goal')}}</summary>
 <form class="row" method="post" action="/planner/goal">{{action('set')}}
 <label>{{t('Study minutes per week')}}<input type="number" min="1" max="10080" required name="minutes" value="{{weekly.target or ''}}"></label>{{submit()}}</form>

@@ -2,7 +2,7 @@
 
 import json
 from flask import g, request, render_template, redirect, url_for, abort, Response
-from db import Invalid
+from db import Invalid, Missing
 from study_store import BUILTIN, SCALES, NoteConflict
 
 TABS = {
@@ -64,6 +64,34 @@ def setup(app, s, require):
             raise Invalid()
         deck = s.new_deck(g.user["id"], {"title":request.form.get("title", "")}, pairs)
         return redirect(url_for("study_tab", tab="cards", deck=deck), 303)
+
+    @app.get("/study/writing/drafts")
+    @require()
+    def writing_history():
+        page = min(1000000, max(0, request.args.get("page", 0, type=int)))
+        with s.tx() as t:
+            drafts = t.all("""SELECT id,created,substr(body,1,180) preview,length(body) size
+                              FROM essays WHERE uid=? ORDER BY created DESC,id
+                              LIMIT 21 OFFSET ?""", (g.user["id"],page*20))
+        return render_template("study/drafts.html", tab="writing", page=page,
+                               drafts=drafts[:20], more=len(drafts)>20)
+
+    @app.get("/study/writing/drafts/<did>.txt")
+    @require()
+    def download_writing(did):
+        draft = s.saved_writing(g.user["id"], did)
+        return Response(draft["body"], mimetype="text/plain",
+                        headers={"Content-Disposition": 'attachment; filename="LearnFlow-draft.txt"'})
+
+    @app.post("/study/writing/drafts/<did>/delete")
+    @require()
+    def delete_writing(did):
+        if request.form.get("confirm") != "yes":
+            raise Invalid()
+        with s.tx(True) as t:
+            if not t.run("DELETE FROM essays WHERE uid=? AND id=?", (g.user["id"],did)).rowcount:
+                raise Missing()
+        return redirect(url_for("writing_history"),303)
 
     @app.get("/study")
     @require()
@@ -133,6 +161,8 @@ def setup(app, s, require):
             ctx.update(s.notebook(uid, request.args.get("note")))
         elif tab == "writing":
             if post:
+                if action == "save_draft":
+                    return go(draft=s.writing(uid,data))
                 if action not in ("generate", "summary", "compare"):
                     raise Invalid()
                 result = s.writing(uid, data)
@@ -140,6 +170,8 @@ def setup(app, s, require):
                     return go("cards", deck=result)
                 ctx.update(result)
             ctx.update(s.notebook(uid, request.args.get("note")))
+            if not post and request.args.get("draft"):
+                ctx["saved"] = s.saved_writing(uid, request.args["draft"])
         elif tab == "practice":
             if post:
                 if action == "deck":

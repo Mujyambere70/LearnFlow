@@ -357,7 +357,7 @@ class StudyMixin:
             )
 
     def save_note(self, uid, data):
-        nid = data.get("id")
+        nid = None if data.get("action") == "copy" else data.get("id")
         fields = (field(data, "title"), field(data, "body", 30000), now())
         with self.tx(True) as t:
             if nid:
@@ -379,8 +379,25 @@ class StudyMixin:
                 )
             return nid
 
+    @staticmethod
+    def archive_writing(t, uid, draft):
+        digest = hashlib.sha256(draft.encode()).hexdigest()
+        t.run("""INSERT INTO essays VALUES(?,?,?,?,?)
+                 ON CONFLICT(uid,digest) DO NOTHING""", (key(), uid, draft, now(), digest))
+        return t.one("SELECT id FROM essays WHERE uid=? AND digest=?", (uid,digest))["id"]
+
+    def saved_writing(self, uid, draft_id):
+        with self.tx() as t:
+            row = t.one("SELECT id,body,created FROM essays WHERE uid=? AND id=?", (uid,draft_id))
+            if not row:
+                raise Missing()
+            return row
+
     def writing(self, uid, data):
         draft = field(data, "body", 30000)
+        if data.get("action") == "save_draft":
+            with self.tx(True) as t:
+                return self.archive_writing(t, uid, draft)
         if not re.search(r"\w", draft):
             raise Invalid()
         if data.get("action") == "generate":
@@ -406,16 +423,7 @@ class StudyMixin:
             )
             sources.extend((("Draft", i), r["body"]) for i, r in enumerate(prior, 1))
             if data.get("archive"):
-                t.run(
-                    "INSERT INTO essays VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
-                    (
-                        key(),
-                        uid,
-                        draft,
-                        now(),
-                        hashlib.sha256(draft.encode()).hexdigest(),
-                    ),
-                )
+                self.archive_writing(t, uid, draft)
         if not sources:
             return dict(no_sources=True)
         scores, parts, original = compare(draft, sources)
@@ -431,7 +439,7 @@ class StudyMixin:
         with self.tx() as t:
             rows = t.all("""SELECT a.id,a.mode,a.started FROM attempts a
                 WHERE a.uid=? AND a.finished IS NULL AND a.started>=?
-                AND (a.mode='topic' OR a.mode LIKE 'course:%' OR a.mode LIKE 'deck:%')
+                AND (a.mode='topic' OR a.mode LIKE 'topic:%' OR a.mode LIKE 'course:%' OR a.mode LIKE 'deck:%')
                 ORDER BY a.started DESC,a.id DESC LIMIT 5""", (uid, now()-86400))
             available = []
             for row in rows:
@@ -506,13 +514,15 @@ class StudyMixin:
                 items = self.practice_items(t, uid, cid, batch)
             mode = "course:" + cid
         elif mode == "topic":
+            topic = field(data, "topic", 80)
+            mode = "topic:" + topic
             with self.tx() as t:
                 items = [
                     (r["question"], r["answer"])
                     for r in t.all(
                         """SELECT question,answer FROM questions WHERE uid=? AND topic=?
                            ORDER BY question,id LIMIT 20 OFFSET ?""",
-                        (uid, field(data, "topic", 80), batch*20),
+                        (uid, topic, batch*20),
                     )
                 ]
         elif mode in TRIVIA:
@@ -533,6 +543,14 @@ class StudyMixin:
         return attempt
 
     def attempt_material(self, t, uid, mode, items):
+        if mode.startswith("topic:"):
+            prompts = [q for q, _ in items]
+            if not 1 <= len(prompts) <= 20:
+                raise Missing()
+            pairs = t.all("""SELECT question,answer FROM questions WHERE uid=? AND topic=?
+                         AND question IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                          (uid, mode[6:], *prompts, *([None] * (20-len(prompts)))))
+            return {(r["question"],r["answer"]) for r in pairs}
         if mode.startswith("course:"):
             return set(self.practice_items(t, uid, mode.split(":", 1)[1],
                                            prompts=[q for q, _ in items]))
@@ -544,11 +562,11 @@ class StudyMixin:
         raise Missing()
 
     def retry_missed(self, uid, aid):
-        # Only written course practice may be shortened. Lesson decks must
+        # Only written course and personal topic sets may be shortened. Lesson decks must
         # always use the complete assigned sample to earn completion credit.
         with self.tx(True) as t:
             row = t.one("""SELECT mode,payload,result FROM attempts
-                         WHERE uid=? AND id=? AND finished>=? AND mode LIKE 'course:%'""",
+                         WHERE uid=? AND id=? AND finished>=? AND (mode LIKE 'course:%' OR mode LIKE 'topic:%')""",
                         (uid, aid, now()-86400))
             if not row:
                 raise Missing()
@@ -588,7 +606,7 @@ class StudyMixin:
             elapsed = now() - a["started"]
             if a["finished"] is None and elapsed > 86400:
                 raise Missing()
-            if items and (mode == "course" or mode.startswith(("course:", "deck:"))):
+            if items and (mode == "course" or mode.startswith(("course:", "deck:", "topic:"))):
                 try:
                     current = self.attempt_material(t, uid, mode, items)
                     if a["finished"] is None:
@@ -603,7 +621,7 @@ class StudyMixin:
                     items = []
             result = json.loads(a["result"]) if a["result"] else None
             retryable = False
-            if items and result and mode.startswith("course:") and a["finished"] >= now()-86400:
+            if items and result and mode.startswith(("course:", "topic:")) and a["finished"] >= now()-86400:
                 counts = Counter(q for q, _ in current)
                 missed = [q for (q, _), ok in zip(items, result["correct"]) if not ok]
                 retryable = bool(missed) and all(counts[q] == 1 for q in missed)

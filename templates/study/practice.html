@@ -16,6 +16,7 @@
 {% if attempt %}
 <section class="panel narrow" {% if attempt.result %}id="study-result" tabindex="-1"{% endif %}>
 <h2>{{t('Results' if attempt.result else 'Practice')}}</h2>
+{% if attempt.mode.startswith('topic:') %}<p dir="auto" translate="no">{{attempt.mode[6:]}}</p>{% endif %}
 {% if attempt.result %}<a href="/results?tab=study">{{t('Results')}} · StudyMate</a>{% endif %}
 {% if attempt.mode.startswith('deck:') and attempt.questions %}<p>{{t('Server-checked quiz')}} · {{t('Answer with the back of each card.')}}</p>
 {% set deck,lesson=attempt.mode.split(':')[1:] %}
@@ -30,9 +31,10 @@
 {% if r.spans %}<p class="matches" translate="no" dir="ltr">{% for piece,wrong in r.spans %}{% if wrong %}<mark>{{piece|replace(' ', '␣')}}</mark>{% else %}{{piece}}{% endif %}{% endfor %}</p>{% endif %}<div class="row">{% for ch,count in r.errors %}<span class="heat {{'hot' if count>2 else ''}}" translate="no">{{ch if ch.strip() else '␣'}} × {{count}}</span>{% else %}{{t('No errors')}}{% endfor %}</div>
 {% endif %}{% else %}
 <h3>{{t('Score')}} · <bdi dir="ltr">{{r.score}} / {{r.correct|length}} ({{(100*r.score/r.correct|length)|round|int}}%)</bdi></h3>
+<strong class="badge">{{t('Passed' if not r.expired and r.score==r.correct|length else 'Needs review')}}</strong>
 {% if r.expired %}<p>{{t('Time is up')}}</p>{% else %}
 {% if not attempt.questions %}<p>{{t('Only the score is available for this attempt.')}}</p>{% endif %}
-{% for q in attempt.questions %}<p>{{t('Correct') if r.correct[loop.index0] else t('Try again')}} · <span translate="no">{{t(q) if attempt.timed else q}}</span></p>{% endfor %}
+{% for q in attempt.questions %}<p>{{loop.index}}. {{t('Correct') if r.correct[loop.index0] else t('Try again')}} · <span translate="no">{{t(q) if attempt.timed else q}}</span></p>{% endfor %}
 {% endif %}{% endif %}
 {% else %}
 <form method="post" id="attempt">{{action('finish')}}<input type="hidden" name="id" value="{{attempt.id}}">
@@ -53,7 +55,7 @@
 {% if topics %}{{sets(topics,'topic')}}{% endif %}
 {% if unfinished %}
 <details><summary>{{t('Recent unfinished quizzes')}}</summary>
-<p>{{t('Quizzes expire after 24 hours. Only submitted answers are saved.')}}</p>
+<p>{{t('Quizzes expire after 24 hours. Drafts stay on this device until sign-out.')}}</p>
 {% for row in unfinished %}<p><a href="/study/practice?attempt={{row.id}}">{{t({'course':'Course quiz','deck':'Flashcards','topic':'Topic'}[row.mode.split(':')[0]])}} · {{row.started|utc}} · <span translate="no" dir="auto">{{row.prompt}}</span></a></p>{% endfor %}
 </details>
 {% endif %}

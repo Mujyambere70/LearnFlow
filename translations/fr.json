@@ -551,5 +551,18 @@
   "Submit review": "Envoyer l’avis",
   "Unsubscribe from this channel": "Se désabonner de ce canal",
   "Upload and replace": "Importer et remplacer",
-  "Calendar files include personal task titles. Keep them private.": "Les fichiers de calendrier contiennent les titres de vos tâches personnelles. Gardez-les privés."
+  "Calendar files include personal task titles. Keep them private.": "Les fichiers de calendrier contiennent les titres de vos tâches personnelles. Gardez-les privés.",
+  "Saved drafts": "Brouillons enregistrés",
+  "Delete draft": "Supprimer le brouillon",
+  "Permanently delete this draft": "Supprimer définitivement ce brouillon",
+  "Download": "Télécharger",
+  "A newer note exists. Load the draft to save it as a separate copy.": "Une note plus récente existe. Chargez le brouillon pour en enregistrer une copie séparée.",
+  "Failed attempts": "Tentatives échouées",
+  "Lessons with the most learners still trying appear first. Failed attempts can include both error types.": "Les leçons où le plus d’élèves ont essayé sans réussir apparaissent en premier. Un échec peut inclure les deux types d’erreurs.",
+  "Quizzes expire after 24 hours. Drafts stay on this device until sign-out.": "Les quiz expirent après 24 heures. Les brouillons restent sur cet appareil jusqu’à la déconnexion.",
+  "Daily activity": "Activité quotidienne",
+  "Flashcard reviews": "Révisions de cartes",
+  "days": "jours",
+  "Activity counts include retries. Only recorded study minutes count toward your weekly goal.": "Les tentatives répétées sont incluses. Seules les minutes d’étude enregistrées comptent pour votre objectif hebdomadaire.",
+  "Saved drafts are private. Similarity checks use the last 30.": "Vos brouillons sont privés. Les vérifications de similarité utilisent les 30 derniers."
 }

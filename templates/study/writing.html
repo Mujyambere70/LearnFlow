@@ -1,10 +1,14 @@
 {% extends 'study/hub.html' %}
 {% block tool %}
-<div class="split"><section class="panel"><h2>{{t('Writing')}}</h2>
+<div class="split"><section class="panel"><div class="between"><h2>{{t('Writing')}}</h2>
+<a href="/study/writing/drafts">{{t('Saved drafts')}}</a></div>
+{% if saved %}<p role="status">{{t('Saved')}} · {{saved.created|utc}}</p>{% endif %}
 {% if notes %}<form method="get" class="row"><label>{{t('Notebook')}}<select name="note">{% for n in notes %}<option value="{{n.id}}" translate="no" {% if note.id==n.id %}selected{% endif %}>{{n.title}}</option>{% endfor %}</select></label>{{submit('Load')}}</form>{% endif %}
 <form method="post" action="/study/writing#results">{{token()}}
-<label>{{t('Your text')}}<textarea name="body" translate="no" dir="auto" rows="11" maxlength="30000" required>{{request.form.get('body',note.body)}}</textarea></label>
-<button name="action" value="summary">{{t('Summarize')}}</button>
+<label>{{t('Your text')}}<textarea name="body" translate="no" dir="auto" rows="11" maxlength="30000" required>{{request.form.get('body',saved.body if saved else note.body)}}</textarea></label>
+<div class="row"><button name="action" value="summary">{{t('Summarize')}}</button>
+<button name="action" value="save_draft" class="quiet">{{t('Save draft')}}</button></div>
+<small>{{t('Saved drafts are private. Similarity checks use the last 30.')}}</small>
 <h3>{{t('Similarity')}}</h3><p>{{t('Checks supplied references, a selected course and your last 30 saved drafts. No web search.')}}</p>
 {{course_picker()}}{{area('reference','References (blank line between texts)',request.form.get('reference',''),false)}}
 <label><input name="archive" type="checkbox"> {{t('Keep this draft for future checks')}}</label>

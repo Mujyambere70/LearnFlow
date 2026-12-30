@@ -551,5 +551,18 @@
   "Submit review": "Отправить отзыв",
   "Unsubscribe from this channel": "Отписаться от канала",
   "Upload and replace": "Загрузить и заменить",
-  "Calendar files include personal task titles. Keep them private.": "Файлы календаря содержат названия личных задач. Не передавайте файлы другим людям."
+  "Calendar files include personal task titles. Keep them private.": "Файлы календаря содержат названия личных задач. Не передавайте файлы другим людям.",
+  "Saved drafts": "Сохранённые черновики",
+  "Delete draft": "Удалить черновик",
+  "Permanently delete this draft": "Удалить этот черновик навсегда",
+  "Download": "Скачать",
+  "A newer note exists. Load the draft to save it as a separate copy.": "Есть более новая заметка. Загрузите черновик, чтобы сохранить его отдельно.",
+  "Failed attempts": "Неудачные попытки",
+  "Lessons with the most learners still trying appear first. Failed attempts can include both error types.": "Сначала идут уроки, где больше всего студентов ещё не сдали тест. В одной неудачной попытке возможны ошибки обоих типов.",
+  "Quizzes expire after 24 hours. Drafts stay on this device until sign-out.": "Тесты доступны 24 часа. Черновики остаются на этом устройстве до выхода из аккаунта.",
+  "Daily activity": "Активность по дням",
+  "Flashcard reviews": "Повторения карточек",
+  "days": "дн.",
+  "Activity counts include retries. Only recorded study minutes count toward your weekly goal.": "Учитываются повторные попытки. В недельную цель входят только записанные минуты учёбы.",
+  "Saved drafts are private. Similarity checks use the last 30.": "Черновики видны только вам. При проверке на совпадения используются последние 30."
 }

@@ -17,7 +17,11 @@
 <label>{{t('Take a photo')}}<input type="file" id="camera" accept="image/*" capture="environment"></label>
 <div id="preview" hidden><canvas id="page"></canvas><div class="row"><button id="read" type="button">{{t('Extract text')}}</button><button class="outline" type="button" id="clear">{{t('Remove photo')}}</button></div></div>
 <p role="status" id="ocr-status" data-busy="{{t('Reading…')}}" data-error="{{t('Cannot read this image')}}" data-local="{{t('On-device dictation unavailable')}}" data-ok="{{t('Text added')}}"></p>
-<form method="post">{{token()}}<input type="hidden" name="id" value="{{note.id}}"><input type="hidden" name="revision" value="{{note.revision}}">
-{{input('title','Title',note.title,extra='translate="no"')}}<label>{{t('Notes')}}<textarea required name="body" id="editor" dir="auto" translate="no" maxlength="30000" rows="12">{{note.body}}</textarea></label>
-<div class="row"><button type="button" class="quiet" id="export-note" hidden>{{t('Download note')}} (.txt)</button>{% if newer %}{{submit('Save a separate copy')}}{% else %}{{submit()}}<button name="action" value="quick">{{t('Summary → cards → quiz')}}</button><button name="action" value="write" class="outline">{{t('Save and open in Writing')}}</button>{% endif %}</div></form></section></div>
+<form id="note-form" method="post">{{token()}}<input type="hidden" name="id" value="{{note.id}}"><input type="hidden" name="revision" value="{{note.revision}}">
+{{input('title','Title',note.title,extra='translate="no" maxlength="120"')}}<label>{{t('Notes')}}<textarea required name="body" id="editor" dir="auto" translate="no" maxlength="30000" rows="12">{{note.body}}</textarea></label>
+<div class="row"><button type="button" class="quiet" id="export-note" hidden>{{t('Download note')}} (.txt)</button>{% if newer %}{{submit('Save a separate copy')}}{% else %}{{submit()}}{% if note.id %}<button name="action" value="copy" class="quiet">{{t('Save a separate copy')}}</button>{% endif %}<button name="action" value="quick">{{t('Summary → cards → quiz')}}</button><button name="action" value="write" class="outline">{{t('Save and open in Writing')}}</button>{% endif %}</div></form>
+{% if not newer %}
+{% set draft_id='note:' ~ (note.id or 'new') %}
+{% include 'lms/draft.html' %}
+{% endif %}</section></div>
 {% endblock %}

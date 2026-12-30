@@ -551,5 +551,18 @@
   "Submit review": "Submit review",
   "Unsubscribe from this channel": "Unsubscribe from this channel",
   "Upload and replace": "Upload and replace",
-  "Calendar files include personal task titles. Keep them private.": "Calendar files include personal task titles. Keep them private."
+  "Calendar files include personal task titles. Keep them private.": "Calendar files include personal task titles. Keep them private.",
+  "Saved drafts": "Saved drafts",
+  "Delete draft": "Delete draft",
+  "Permanently delete this draft": "Permanently delete this draft",
+  "Download": "Download",
+  "A newer note exists. Load the draft to save it as a separate copy.": "A newer note exists. Load the draft to save it as a separate copy.",
+  "Failed attempts": "Failed attempts",
+  "Lessons with the most learners still trying appear first. Failed attempts can include both error types.": "Lessons with the most learners still trying appear first. Failed attempts can include both error types.",
+  "Quizzes expire after 24 hours. Drafts stay on this device until sign-out.": "Quizzes expire after 24 hours. Drafts stay on this device until sign-out.",
+  "Daily activity": "Daily activity",
+  "Flashcard reviews": "Flashcard reviews",
+  "days": "days",
+  "Activity counts include retries. Only recorded study minutes count toward your weekly goal.": "Activity counts include retries. Only recorded study minutes count toward your weekly goal.",
+  "Saved drafts are private. Similarity checks use the last 30.": "Saved drafts are private. Similarity checks use the last 30."
 }

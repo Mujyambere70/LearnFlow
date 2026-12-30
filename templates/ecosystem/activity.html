@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Daily activity')}}{% endblock %}
+{% macro counts(r) %}
+<div class="row">
+<b>{{t('Minutes')}} · {{r.minutes}}</b>
+<span>{{t('Flashcard reviews')}} · {{r.cards}}</span>
+<span>StudyMate · {{r.study}}</span>
+<span>PyJudge · {{r.code}}</span>
+<span>{{t('Theory quiz')}} · {{r.theory}}</span>
+</div>
+{% endmacro %}
+{% block body %}
+<div class="between"><a href="/analytics?days={{days}}">{{t('My progress')}}</a>
+<a href="/analytics/activity.csv?days={{days}}" download>{{t('Export CSV')}}</a></div>
+<h1>{{t('Daily activity')}}</h1>
+<nav class="row" aria-label="{{t('Daily activity')}}">{% for n in (7,28,84) %}
+<a href="?days={{n}}" {% if days==n %}aria-current="page" class="btn"{% endif %}>{{n}} {{t('days')}}</a>
+{% endfor %}</nav>
+<section class="panel"><h2 dir="ltr">{{rows[-1].day}} – {{rows[0].day}} UTC</h2>
+<p>{{t('Activity counts include retries. Only recorded study minutes count toward your weekly goal.')}}</p>
+{{counts(totals)}}</section>
+{% for r in rows %}<section class="panel"><h2><time datetime="{{r.day}}" dir="ltr">{{r.day}}</time></h2>
+{% if r.minutes or r.cards or r.study or r.code or r.theory %}{{counts(r)}}{% else %}<p>{{t('No records')}}</p>{% endif %}
+</section>{% endfor %}
+{% endblock %}

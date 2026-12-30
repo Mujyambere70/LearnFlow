@@ -3,7 +3,7 @@
 {% block body %}
 {% if admin %}<a href="/admin">Back office</a>{% endif %}
 <div class="between"><h1>{{t('Learning overview' if admin else 'My progress')}}</h1>
-{% if not admin %}<a href="/planner#weekly">{{t("Weekly goal")}}</a><a href="/results">{{t('Results')}}</a>{% endif %}
+{% if not admin %}<a href="/analytics/activity?days={{days}}">{{t('Daily activity')}}</a><a href="/planner#weekly">{{t("Weekly goal")}}</a><a href="/results">{{t('Results')}}</a>{% endif %}
 <nav class="row" aria-label="Period">{% for n in (7,28,84) %}<a {% if days==n %}aria-current="page" class="btn"{% endif %} href="?days={{n}}">{{n}} days</a>{% endfor %}</nav></div>
 <p>UTC · Includes today. Missing counts appear as zero. Rates without observations show no data. {% if admin %}Only active student accounts are included.{% endif %}</p>
 <div class="split">{% for chart in charts %}<article class="panel"><h2>{{t(chart.title)}}</h2><p>{{t(chart.description)}}</p>

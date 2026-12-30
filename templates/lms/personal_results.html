@@ -18,10 +18,11 @@
 {% for key,label in [('courses','All courses'),('theory','Theory quiz'),('code','PyJudge'),('study','StudyMate')] %}
 <a href="/results?tab={{key}}" {% if key==tab %}aria-current="page" class="btn"{% endif %}>{{t(label)}}</a>
 {% endfor %}</nav>
-{% if tab=='theory' %}
-<nav class="row" aria-label="{{t('Theory quiz')}}">
-{% for key,label in [('', 'All attempts'),('review', 'Needs review'),('passed','Passed')] %}
-<a href="?tab=theory{% if key %}&amp;outcome={{key}}{% endif %}" {% if outcome==key %}aria-current="page" class="btn quiet"{% endif %}>{{t(label)}}</a>
+{% if tab!='courses' %}
+<nav class="row" aria-label="{{t('Filter')}}">
+{% set extra=[('expired','Time is up'),('typing','Typing speed')] if tab=='study' else [] %}
+{% for key,label in [('', 'All attempts'),('review', 'Needs review'),('passed','Passed')] + extra %}
+<a href="?tab={{tab}}{% if key %}&amp;outcome={{key}}{% endif %}" {% if outcome==key %}aria-current="page" class="btn quiet"{% endif %}>{{t(label)}}</a>
 {% endfor %}
 </nav>
 {% endif %}
@@ -56,6 +57,9 @@
 {% macro practice(r,tab) %}
 <small dir="ltr">{{r.date}}</small>
 <h2>{{r.title if tab=='code' else t(r.label)}}</h2>
+{% if r.topic %}<p dir="auto" translate="no">{{r.topic}}</p>{% endif %}
+{% if r.passed is defined %}<strong class="badge">{{t('Passed' if r.passed else 'Needs review')}}</strong>{% endif %}
+{% if r.missed and not r.expired %}<p>{{t('Missed questions on this attempt')}} · <bdi dir="ltr">{{r.missed}}</bdi></p>{% endif %}
 {% if r.source=='code' %}<small>PyJudge · {{t('Client-reported practice')}}</small>
 {% elif r.source=='study' %}<small>StudyMate</small>{% endif %}
 {% if r.wpm is defined %}<p>{{t('Words per minute')}} · {{r.wpm}}<br>{{t('Accuracy')}} · {{r.accuracy}}%</p>

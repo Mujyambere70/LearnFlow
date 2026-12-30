@@ -551,5 +551,18 @@
   "Submit review": "Enviar reseña",
   "Unsubscribe from this channel": "Cancelar la suscripción a este canal",
   "Upload and replace": "Subir y reemplazar",
-  "Calendar files include personal task titles. Keep them private.": "Los archivos de calendario incluyen los títulos de tus tareas personales. No los compartas."
+  "Calendar files include personal task titles. Keep them private.": "Los archivos de calendario incluyen los títulos de tus tareas personales. No los compartas.",
+  "Saved drafts": "Borradores guardados",
+  "Delete draft": "Eliminar borrador",
+  "Permanently delete this draft": "Eliminar este borrador para siempre",
+  "Download": "Descargar",
+  "A newer note exists. Load the draft to save it as a separate copy.": "Existe una nota más reciente. Carga el borrador para guardar una copia aparte.",
+  "Failed attempts": "Intentos fallidos",
+  "Lessons with the most learners still trying appear first. Failed attempts can include both error types.": "Primero aparecen las lecciones con más estudiantes que lo han intentado sin aprobar. Un intento fallido puede incluir ambos tipos de error.",
+  "Quizzes expire after 24 hours. Drafts stay on this device until sign-out.": "Los cuestionarios caducan a las 24 horas. Los borradores se guardan en este dispositivo hasta que cierres sesión.",
+  "Daily activity": "Actividad diaria",
+  "Flashcard reviews": "Repasos de tarjetas",
+  "days": "días",
+  "Activity counts include retries. Only recorded study minutes count toward your weekly goal.": "Los recuentos incluyen los reintentos. Solo cuentan para la meta semanal los minutos de estudio registrados.",
+  "Saved drafts are private. Similarity checks use the last 30.": "Tus borradores son privados. Las comprobaciones de similitud usan los últimos 30."
 }
