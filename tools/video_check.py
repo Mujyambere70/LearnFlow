@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import time
+from flask import Response
 from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server
 
@@ -23,6 +24,20 @@ def check(folder):
     )
     pwd = secrets.token_urlsafe(18)
     seed(app.store, pwd)
+    release_last = threading.Event()
+    cues = [
+        f"00:{i//60:02}:{i%60:02}.000 --> 00:{(i+1)//60:02}:{(i+1)%60:02}.000\nSegment {i}"
+        for i in range(115)
+    ]
+
+    @app.get("/test-split.vtt")
+    def split_track():
+        def stream():
+            yield "WEBVTT\n\n" + "\n\n".join(cues[:-1]) + "\n\n"
+            if release_last.wait(30):
+                yield cues[-1] + "\n"
+        return Response(stream(), mimetype="text/vtt")
+
     server = make_server("127.0.0.1", 0, app, threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = "http://127.0.0.1:" + str(server.server_port)
@@ -193,9 +208,33 @@ def check(folder):
             form.locator("[data-undo]").click()
             expect(field).to_have_value("Edited captions")
             student.unroute("**/captions")
-            body = "WEBVTT\n\n" + "\n\n".join(
-                f"00:{i//60:02}:{i%60:02}.000 --> 00:{(i+1)//60:02}:{(i+1)%60:02}.000\nSegment {i}"
-                for i in range(115))
+            # Hold the final cue back while the learner searches the plain text.
+            student.route("**/captions", lambda route: route.continue_(url=base+"/test-split.vtt"))
+            student.reload(wait_until="domcontentloaded")
+            try:
+                student.wait_for_function("""() => {
+                    const el = document.querySelector('track');
+                    return el.readyState === 1 && el.track.cues?.length === 114;
+                }""", timeout=10000)
+                # Open after partial cues have arrived, not only before the request.
+                reader = student.locator("[data-reader]")
+                expect(reader).to_have_js_property("open", True)
+                reader.locator("summary").click()
+                expect(reader).to_have_js_property("open", False)
+                reader.locator("summary").click()
+                student.locator("[data-reader] input").fill("minutes")
+                expect(student.locator("[data-cues] div").first).to_contain_text("minutes", ignore_case=True)
+                expect(student.locator("[data-cues] button")).to_have_count(0)
+                student.locator("[data-reader] input").fill("Segment 114")
+            finally:
+                release_last.set()
+            expect(student.locator("track")).to_have_js_property("readyState", 2)
+            expect(student.locator("[data-cues] button")).to_have_count(1)
+            expect(student.locator("[data-cues] div").first).to_contain_text("Segment 114")
+            expect(student.locator("[data-reader] input")).to_have_value("Segment 114")
+            print("Partial caption stream upgraded to the final cue without losing the query")
+            student.unroute("**/captions")
+            body = "WEBVTT\n\n" + "\n\n".join(cues)
             student.route("**/captions", lambda route: route.fulfill(content_type="text/vtt", body=body))
             student.reload()
             expect(student.locator("[data-cues] button")).to_have_count(50)

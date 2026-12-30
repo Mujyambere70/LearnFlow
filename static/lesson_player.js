@@ -61,17 +61,15 @@ for (const video of document.querySelectorAll('article video')) {
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 5000);
     };
-    let fallback;
-    function build(plain = false) {
-        if (!details.open || tools.hidden === false) return;
-        const cues = captions?.track.cues;
-        if (captions && !cues?.length && !plain && captions.readyState !== 3) {
-            if (captions.track.mode === 'disabled') captions.track.mode = 'hidden';
-            clearTimeout(fallback);
-            fallback = setTimeout(()=>build(true), 5000);
-            return;
-        }
-        clearTimeout(fallback);
+    let timed = false;
+    function build() {
+        if (!details.open || timed) return;
+        if (captions?.track.mode === 'disabled') captions.track.mode = 'hidden';
+        // Browsers expose partial cues while streaming. Keep the complete plain
+        // transcript searchable until the load event makes all timestamps available.
+        const cues = captions?.readyState === 2 ? captions.track.cues : null;
+        if (!tools.hidden && !cues?.length) return;
+        timed = Boolean(cues?.length);
         const rows = cues?.length ? Array.from(cues, cue => ({
             time: cue.startTime, title: cue.getCueAsHTML().textContent
         })) : text.textContent.split('\n').map(title => ({title}));
@@ -140,15 +138,9 @@ for (const video of document.querySelectorAll('article video')) {
         tools.hidden = false;
         search.oninput();
     }
-    details.addEventListener('toggle', () => build());
-    captions?.addEventListener('error', () => build(true));
-    captions?.addEventListener('load', () => {
-        if (captions.track.cues?.length && !tools.hidden && !list.querySelector('button')) {
-            list.replaceChildren();
-            tools.hidden = true;
-        }
-        build();
-    });
+    details.addEventListener('toggle', build);
+    captions?.addEventListener('error', build);
+    captions?.addEventListener('load', build);
     function openFromSearch() {
         if (location.hash === '#transcript') {
             details.open = true;

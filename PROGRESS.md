@@ -280,3 +280,9 @@ I compared two saved Python attempts and checked that changing the account or th
 The scanner test read an English and Russian page in the full mode. With the browser reporting 1 GB of memory it used a 1,280 pixel preview for a 2,100 pixel image, skipped OpenCV and read English. I cancelled a simulated late response and checked that the note kept its original text. This measures browser behavior with simulated device settings. It does not measure peak memory on a phone.
 
 Nine focused tests passed on SQLite and PostgreSQL. The browser checks covered 156 student and instructor views and 36 Owner views across six languages at 320 and 390 pixels. I also tested creating a schedule, downloading its alarms and comparing two attempts interactively at 390 pixels.
+
+## A missing caption on the last page
+
+Run 40 passed the database and browser suites. The packaged video test expected 15 timestamps on the last page and got 14. I reproduced it with a local HTTP response that sent 114 complete cues and held the final one back. The browser eventually had 115 cues while the transcript still counted 114.
+
+The player now offers the plain text immediately. It builds the timestamp list once the track finishes loading and reapplies the current search. I kept the original page-size check and added a split response to the browser test. Searching for the last segment during the delay now finds it without another keystroke when the track completes.
