@@ -62,7 +62,10 @@ class PortfolioMixin:
             action = d.get("action")
             if "version" in d or action in ("share", "preview", "selected_pdf", "publish"):
                 data = personal(t, uid)
-                if action != "publish" and d.get("version") != data["version"]:
+                # A pre-upgrade form must not replace a newer selective link.
+                if action == "publish" and (data["public_id"] or data["expires"] is not None):
+                    raise PortfolioConflict()
+                if (action != "publish" or "version" in d) and d.get("version") != data["version"]:
                     raise PortfolioConflict()
             if action in ("share", "preview", "selected_pdf", "publish"):
                 if not data["headline"]:
@@ -72,15 +75,20 @@ class PortfolioMixin:
                     snapshot = {k: data[k] for k in ("name","headline",*SECTIONS)}
                     days = 30
                 else:
+                    if d.get("keep_link") and (not data["public_id"] or data["expires"] is not None):
+                        raise PortfolioConflict()
                     snapshot = selection(data, d)
                     days = int(d["days"])
                 if action in ("preview", "selected_pdf"):
                     return snapshot
+                # Existing recipients keep access only when the learner chooses this explicitly.
+                keep = action == "share" and d.get("keep_link") == "1"
+                code = data["public_id"] if keep else key()
                 t.run("UPDATE portfolios SET public_id=NULL WHERE uid=?", (uid,))
                 t.run("""INSERT INTO portfolio_links(uid,code,expires,snapshot) VALUES(?,?,?,?)
                       ON CONFLICT(uid) DO UPDATE SET code=excluded.code,expires=excluded.expires,
                       snapshot=excluded.snapshot""",
-                      (uid, key(), now()+days*86400, json.dumps(snapshot,ensure_ascii=False)))
+                      (uid, code, now()+days*86400, json.dumps(snapshot,ensure_ascii=False)))
             elif action == "save":
                 t.run(
                     """INSERT INTO portfolios VALUES(?,?,?,?,NULL) ON CONFLICT(uid) DO UPDATE SET

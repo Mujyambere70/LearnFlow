@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Question analysis')}}{% endblock %}
+{% block body %}
+<div class="between"><a href="/builder/{{course.id}}/progress">{{t('Course progress')}}</a>
+<a href="/builder/{{course.id}}/progress/{{lid}}/questions.csv" download>{{t('Export CSV')}}</a></div>
+<h1>{{t('Question analysis')}}</h1>
+<h2 translate="no">{{course.title}} · {{title}}</h2>
+<a href="/builder/{{course.id}}#lesson-{{lid}}">{{t('Edit lesson')}}</a>
+<p>{{t('Only attempts recorded with the current quiz version count. Retries count separately.')}}</p>
+<p>{{t('Attempts')}} · {{rows[0].tries}} &nbsp; {{t('Active learners')}} · {{rows[0].learners}}</p>
+{% for row in rows %}
+<section class="panel">
+<h3>{{row.n or t('Written answer')}} · <bdi translate="no">{{row.prompt}}</bdi></h3>
+<p>{{t('Incorrect attempts')}} · <bdi>{{row.missed}} / {{row.tries}}</bdi></p>
+{% if row.tries %}<progress aria-label="{{t('Incorrect attempts')}}" max="{{row.tries}}" value="{{row.missed}}"></progress>{% endif %}
+<p>{{t('Learners who missed this question')}} · <bdi>{{row.affected}} / {{row.learners}}</bdi></p>
+</section>
+{% endfor %}
+{% endblock %}

@@ -4,6 +4,7 @@ import json
 import re
 
 from roles import authorize
+from course_quiz import review_prompts
 from db import Missing
 
 
@@ -169,5 +170,10 @@ class QuizResultsMixin:
             """, (cid, int(owner), uid, lid, lid, learner,
                   "%" + learner.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%",
                   receipt, receipt, receipt, receipt, page * 20))
+            results = list(filter(None, map(unpack, rows[:20])))
+            if receipt and not owner and results:
+                result = results[0]
+                if result["missed"] or not result["written"]:
+                    result["review"] = review_prompts(t, self.quiz_key, uid, cid, result)
             return dict(c=course, selected=selected, learner=learner, lessons=lessons, lid=lid, page=page, more=len(rows)>20,
-                        results=list(filter(None, map(unpack, rows[:20]))), owner=owner)
+                        results=results, owner=owner)

@@ -9,6 +9,10 @@ from cms_store import timestamp
 from paths import author
 
 
+class DeadlineConflict(Invalid):
+    """The assignment changed while a host was editing it."""
+
+
 class SubmissionConflict(Invalid):
     """The student needs to recover their text before retrying."""
 
@@ -119,7 +123,9 @@ class CohortMixin:
             for s in shares:
                 if s["kind"] == "deck":
                     s["cards"] = json.loads(s.pop("body"))
-            assignments = t.all("SELECT * FROM tasks WHERE room=? ORDER BY due", (rid,))
+            assignments = t.all("""SELECT a.*,x.previous_due FROM tasks a
+                LEFT JOIN task_extensions x ON x.task=a.id
+                WHERE a.room=? ORDER BY a.due,a.id""", (rid,))
             works = t.all(
                 """SELECT w.*,u.name FROM work w JOIN tasks a ON a.id=w.task JOIN users u ON u.id=w.uid
                 WHERE a.room=? AND u.active=1 AND (w.uid=? OR w.shared=1)""",
@@ -181,7 +187,7 @@ class CohortMixin:
             host = access(t, rid, uid, True)
             if (
                 action
-                in ("issue", "revoke", "block", "assign", "moderate", "hide_review")
+                in ("issue", "revoke", "block", "assign", "extend", "moderate", "hide_review")
                 and not host
             ):
                 raise PermissionError()
@@ -242,6 +248,27 @@ class CohortMixin:
                     "INSERT INTO tasks VALUES(?,?,?,?,?)",
                     (key(), rid, field(d, "title"), field(d, "brief", 4000), due),
                 )
+            elif action == "extend":
+                task = field(d, "task")
+                current = t.one("SELECT due FROM tasks WHERE room=? AND id=?", (rid, task), True)
+                if not current:
+                    raise Missing()
+                due = timestamp(d.get("due"))
+                previous = current["due"]
+                if d.get("previous") != str(previous):
+                    raise DeadlineConflict()
+                if due <= max(now(), previous):
+                    raise Invalid()
+                t.run("UPDATE tasks SET due=? WHERE id=?", (due,task))
+                t.run("""INSERT INTO task_extensions(task,previous_due) VALUES(?,?)
+                         ON CONFLICT(task) DO UPDATE SET previous_due=excluded.previous_due""",
+                      (task,previous))
+                # The next reminder is keyed to the new deadline. Keep sent history.
+                t.run("""UPDATE outbox SET state='cancelled',lease=NULL
+                         WHERE event IN (?,?) AND state IN ('pending','sending')""",
+                      ("task:"+task, f"task:{task}:{previous}"))
+                t.log(uid, "cohort extend", f"{rid} {task} {previous} {due}")
+                return
             elif action == "submit":
                 task = field(d, "task")
                 assignment = t.one("SELECT due FROM tasks WHERE room=? AND id=?", (rid, task))

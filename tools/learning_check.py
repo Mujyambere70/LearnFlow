@@ -77,6 +77,8 @@ def check(folder):
             with p.expect_navigation():
                 p.get_by_role("link", name="Saved result", exact=True).click()
             expect(p.locator("#quiz-result")).to_contain_text("Missed questions")
+            expect(p.locator('#quiz-result a[href$="#choice1"]')).to_contain_text("First")
+            expect(p.locator("#quiz-result")).not_to_contain_text("option A")
             with p.expect_navigation():
                 p.locator("#quiz-result").get_by_role("link", name="Try again").click()
             p.fill("#written-answer", lesson["answer"])
@@ -222,6 +224,7 @@ def check(folder):
             assert guest.reload().status == 404
             p.goto(base + "/notifications")
             p.check("input[value=inapp]")
+            p.check('input[name=planner]')
             with p.expect_navigation():
                 p.click("#channels button")
             assert p.is_checked("input[value=inapp]")
@@ -252,6 +255,16 @@ def check(folder):
                 p.get_by_role("button",name="Save",exact=True).click()
             p.get_by_role("link",name="Next 7 days",exact=True).click()
             expect(p.locator("main .deadline-link")).to_have_count(4)
+            app.store.schedule()
+            p.goto(base + "/notifications")
+            reminder = p.locator('#inbox a[href^="/planner?day="]')
+            expect(reminder).to_have_count(1)
+            with p.expect_navigation():
+                reminder.click()
+            expect(p.locator('main .deadline-link')).to_have_count(1)
+            expect(p.locator('main .deadline-link')).to_contain_text("Review mathematics")
+            print("Daily alert opened the matching day. Missed quiz prompt matched the receipt.")
+            p.goto(base + "/planner?week=0")
             p.get_by_text("Calendar alerts",exact=True).click()
             with p.expect_download() as alerts:
                 p.locator("main a[href*='alarm=1']").click()

@@ -5,6 +5,15 @@
 {% if result %}<section class="panel" id="quiz-result" tabindex="-1" role="status">
 <h2>{{t('Quiz results')}}</h2>
 {% include 'lms/score.html' %}
+{% if result.review is defined %}
+{% if result.review %}
+<details class="milestone" open><summary>{{t('Questions to review')}}</summary>
+<ul>{% for position,prompt in result.review %}<li>
+<a href="/lesson/{{result.lid}}#{{'choice' ~ position if position else 'written-answer'}}">
+{{position or t('Written answer')}} · <bdi translate="no">{{prompt}}</bdi></a></li>{% endfor %}</ul>
+</details>
+{% else %}<p>{{t('Question details are unavailable for this attempt.')}}</p>{% endif %}
+{% endif %}
 <div class="row"><a href="#resume">{{t('Progress')}} ↓</a>
 <a href="/lesson/{{result.lid}}#assessment">{{t('Review' if result.passed else 'Try again')}}</a>
 <a href="/results?tab=theory">{{t('Results')}}</a></div></section>

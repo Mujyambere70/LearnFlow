@@ -1,5 +1,6 @@
 """Disposable SQLite or CI-only PostgreSQL load and recovery sample."""
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
@@ -29,6 +30,7 @@ def sample(url, readers):
     room = store.enter(teacher, dict(action="create", title="Load rehearsal"))
     invite = store.room_action(teacher, room, dict(action="issue"))
     stamp = now()
+    today = datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()
     with store.tx(True) as tx:
         for n in range(100):
             # Outside the reminder window so the number of sends is deterministic.
@@ -52,19 +54,19 @@ def sample(url, readers):
                                                 version=store.portfolio(uid)["version"])))
         client.public_page = "/p/" + store.portfolio(uid)["public_id"]
         clients.append(client)
-        store.preferences(uid, MultiDict({"channel":"inapp"}))
+        store.preferences(uid, MultiDict({"channel":"inapp", "planner":"1"}))
         with store.tx(True) as tx:
             tx.run("INSERT INTO weekly_goals VALUES(?,?)", (uid, 120))
             tx.run("INSERT INTO personal_tasks(id,uid,title,day) VALUES(?,?,?,?)",
-                   (f"private{i}", uid, f"Private revision {i}", "2099-01-01"))
-            tx.run("INSERT INTO study_reviews VALUES(?,?,?,?,?,?)",(uid,"sample",now(),1,1,250))
+                   (f"private{i}", uid, f"Private revision {i}", today))
+            tx.run("INSERT INTO study_reviews VALUES(?,?,?,?,?,?)",(uid,"sample",stamp,1,1,250))
 
     def browse(client):
         times = []
         with client.session_transaction() as session:
             session["csrf"] = csrf = secrets.token_hex(32)
         for url in ("/", "/study/notes/library", client.public_page, "/analytics", "/paths", "/notifications", "/lesson/"+lid,
-                    "/planner?page=1", "/planner?view=overdue&page=1",
+                    "/planner?page=1", "/planner?view=overdue&page=1", "/planner?day="+today,
                     "/study/practice", "/results", "/course/"+cid+"/results", "/code/howler") * 4:
             start = perf_counter()
             result = client.get(url)
@@ -75,7 +77,7 @@ def sample(url, readers):
                 raise RuntimeError("Notebook isolation failed")
             if result.status_code != 200:
                 raise RuntimeError(url)
-            if url.startswith("/planner") and result.text.count('class="deadline-link"') != 20:
+            if url.startswith(("/planner?page=", "/planner?view=")) and result.text.count('class="deadline-link"') != 20:
                 raise RuntimeError("Missing deadlines")
             times.append(1000 * (perf_counter()-start))
         # Include a graded write and the redirected receipt in the same workload.
@@ -88,7 +90,8 @@ def sample(url, readers):
         return times
 
     start = perf_counter()
-    store.schedule()
+    store.schedule(stamp)
+    store.schedule(stamp)
     queued = perf_counter()
     with ThreadPoolExecutor(readers) as pool:
         tasks = [pool.submit(browse, client) for client in clients]
@@ -99,6 +102,11 @@ def sample(url, readers):
     with store.tx() as tx:
         if tx.one("SELECT count(*) n FROM completions WHERE lid=?", (lid,))["n"] != readers:
             raise RuntimeError("Missing or repeated completion")
+        if tx.one("SELECT count(*) n FROM quiz_editions WHERE lid=?", (lid,))["n"] != readers:
+            raise RuntimeError("Missing or repeated quiz receipt")
+        if tx.one("""SELECT count(*) n FROM outbox WHERE channel='inapp'
+                     AND state='sent' AND event=?""", ("planner:"+today,))["n"] != readers:
+            raise RuntimeError("Missing or repeated planner alert")
     if len(delays) != len(clients):
         raise RuntimeError("Unexpected reminder count")
     print(f"{len(clients)} students, {len(times)} timed operations, {perf_counter()-start:.2f} s")

@@ -28,15 +28,20 @@
 <p>{{t('Path verification can show related course certificates and coding tasks.')}}</p>
 {{select('days','Link duration',{'7':t('7 days'),'30':'30 ' ~ t('days'),'90':'90 ' ~ t('days')},'30')}}
 <p>{{t('Anyone with the link can view this copy. A new link replaces the previous one.')}}</p>
+{% if data.public_id and not data.expires %}
+<label><input type="checkbox" name="keep_link" value="1"> {{t('Keep the old address and stop live updates')}}</label>
+<p>{{t('Everyone with the old link will see only this copy until it expires.')}}</p>
+{% endif %}
 <div class="row"><button name="action" value="preview" class="quiet">{{t('Private preview')}}</button>
 <button name="action" value="selected_pdf" class="quiet">{{t('Selected sections')}} · PDF</button>
 <button name="action" value="share">{{t('Publish public link')}}</button></div></form>
 {% endif %}
 {% elif preview %}
 <h1>{{t('Private preview')}}</h1>
-<p>{{t('Anyone with the link can view this copy. A new link replaces the previous one.')}}</p>
+<p>{{t('Everyone with the old link will see only this copy until it expires.' if keep_link else 'Anyone with the link can view this copy. A new link replaces the previous one.')}}</p>
 <form method="post">{{token()}}<input type="hidden" name="version" value="{{version}}">
 <input type="hidden" name="days" value="{{days}}">
+{% if keep_link %}<input type="hidden" name="keep_link" value="1">{% endif %}
 {% for field in sections %}<input type="hidden" name="section" value="{{field}}">{% endfor %}
 <div class="row"><a href="/portfolio">{{t('Edit portfolio')}}</a>
 <button name="action" value="selected_pdf" class="quiet">{{t('Selected sections')}} · PDF</button>

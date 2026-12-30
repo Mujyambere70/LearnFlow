@@ -34,6 +34,11 @@ PENDING = """, all_work AS (
         FROM personal_tasks p WHERE p.uid=? AND p.completed IS NULL
     )"""
 EXPORT = """ SELECT * FROM pending_work WHERE overdue=0 ORDER BY day,kind DESC,due,id"""
+DAY = """
+, summary AS (SELECT count(*) total,coalesce(sum(overdue),0) late FROM pending_work)
+SELECT s.*,p.* FROM summary s LEFT JOIN (
+    SELECT * FROM pending_work ORDER BY overdue,kind DESC,due,id LIMIT 20 OFFSET ?
+) p ON 1=1 ORDER BY overdue,kind DESC,due,id"""
 WINDOW = """, summary AS (
     SELECT count(*) total,coalesce(sum(overdue),0) late FROM pending_work
 ), ranked AS (
@@ -51,7 +56,11 @@ def pending(t, uid, stamp, *, view="dashboard", page=0, window=None):
     today = datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()
     source = (PG_TIMED if t.pg else SQLITE_TIMED) + PENDING
     params = (today, uid, stamp, uid, today, uid)
-    if window:
+    if view == "day":
+        # Keep unfinished items on their original date after the deadline passes.
+        source += ", pending_work AS (SELECT * FROM all_work WHERE day=?)"
+        params += (window[0],)
+    elif window:
         # Limit the result before ranking, including for the matching calendar.
         source += """, pending_work AS (
             SELECT * FROM all_work WHERE overdue=0 AND day BETWEEN ? AND ?
@@ -59,7 +68,12 @@ def pending(t, uid, stamp, *, view="dashboard", page=0, window=None):
         params += window
     else:
         source += ", pending_work AS (SELECT * FROM all_work)"
-    if view == "calendar":
+    if view == "day":
+        rows = t.all(source + DAY, (*params, page*20))
+        total, late = rows[0]["total"], rows[0]["late"]
+        if rows[0]["id"] is None:
+            rows = []
+    elif view == "calendar":
         rows = t.all(source + EXPORT, params)
         total, late = len(rows), 0
     else:

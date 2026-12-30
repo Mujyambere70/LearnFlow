@@ -60,7 +60,33 @@ def read(t, lesson, uid):
                        options=[(q, sorted(answers)) for q, *answers in items])
 
 
-def grade(t, uid, lid, items, final, form, written, receipt=None):
+def edition(secret, lesson, items, final):
+    # Unlike a form revision this is shared across learners and stays on the server.
+    return revision(secret, "", lesson, items, final)
+
+
+def prompts(lesson, items):
+    return [lesson["question"]] + [item[0] for item in items]
+
+
+def review_prompts(t, secret, uid, cid, result):
+    saved = t.one("SELECT edition,mistakes FROM quiz_editions WHERE receipt=? AND lid=?",
+                  (result["id"], result["lid"]))
+    if not saved:
+        return None
+    lesson = t.one("""SELECT l.id,l.question,l.answer,l.lab,m.cid FROM lessons l
+                      JOIN modules m ON m.id=l.mid WHERE l.id=? AND m.cid=?""",
+                   (result["lid"], cid))
+    if not lesson:
+        return None
+    items, quiz = read(t, lesson, uid)
+    if quiz["locked"] or saved["edition"] != edition(secret, lesson, items, quiz["final"]):
+        return None
+    return [(i, prompt) for i, prompt in enumerate(prompts(lesson, items))
+            if saved["mistakes"][i] == "1"]
+
+
+def grade(t, uid, lid, items, final, form, written, receipt=None, *, edition_id):
     missed = [i for i, (_, correct, *_) in enumerate(items, 1)
               if form.get("choice" + str(i)) != correct]
     score = len(items) - len(missed)
@@ -71,6 +97,11 @@ def grade(t, uid, lid, items, final, form, written, receipt=None):
     event_id = t.log(uid, "final exam" if final else "lesson quiz",
           f"{lid} {score}/{len(items)} written={int(written)}{positions} pass={int(passed)}",
           event_id=receipt.get("key") if receipt else None)
+    # Position zero is the written question. No answers or prompt text are saved.
+    mistakes = ("0" if written else "1") + "".join(
+        "1" if i in missed else "0" for i in range(1, len(items)+1))
+    t.run("INSERT INTO quiz_editions(receipt,lid,edition,mistakes) VALUES(?,?,?,?)",
+          (event_id, lid, edition_id, mistakes))
     if receipt is not None:
         receipt["id"] = event_id
     if not passed:

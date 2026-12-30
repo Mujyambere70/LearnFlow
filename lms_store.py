@@ -516,7 +516,9 @@ class LmsMixin:
                         ):
                             receipt["id"] = receipt["key"]
                             return cid
-                        feedback = course_quiz.grade(t, uid, lid, items, quiz["final"], data, written, receipt)
+                        feedback = course_quiz.grade(
+                            t, uid, lid, items, quiz["final"], data, written, receipt,
+                            edition_id=course_quiz.edition(self.quiz_key, l, items, quiz["final"]))
                         if feedback:
                             return feedback
                     t.run(

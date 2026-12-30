@@ -1,10 +1,10 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import os
 from flask import abort, g, render_template, request, redirect, Response, flash
 from db import Invalid, key, now, Missing
 from planner import pending, calendar, weekly_progress, change_task, set_goal
 from assistant_search import ask
-from cohorts import SubmissionConflict, access
+from cohorts import DeadlineConflict, SubmissionConflict, access
 from learning_record import csv_download, stamp as utc_stamp
 from certificates import pdf
 from portfolio import resume, PortfolioConflict
@@ -87,10 +87,13 @@ def setup(app, s, require):
         if request.method == "POST":
             try:
                 code = s.room_action(uid, rid, request.form)
+            except DeadlineConflict:
+                return render_template("ecosystem/room.html", invite=None,
+                                       deadline_conflict=True, **s.room(uid, rid)), 409
             except SubmissionConflict:
                 return render_template("ecosystem/room.html", invite=None,
                                        conflict=request.form, **s.room(uid, rid)), 409
-            if request.form.get("action") == "submit":
+            if request.form.get("action") in ("submit", "extend"):
                 return redirect(request.path + "#task-" + request.form["task"].strip(), 303)
             if not code:
                 return redirect(
@@ -151,7 +154,20 @@ def setup(app, s, require):
         completed = not download and request.args.get("view") == "completed"
         week = None
         window = None
-        if "week" in request.args:
+        if "day" in request.args:
+            if "week" in request.args:
+                raise Invalid()
+            selected = request.args["day"]
+            if selected == "today":
+                selected = datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()
+            try:
+                if date.fromisoformat(selected).isoformat() != selected:
+                    raise Invalid()
+            except ValueError:
+                raise Invalid() from None
+            window = (selected, selected)
+            view = "calendar" if download else "day"
+        elif "week" in request.args:
             week = request.args.get("week", type=int)
             if week is None or not 0 <= week < 12:
                 raise Invalid()
@@ -172,6 +188,9 @@ def setup(app, s, require):
         if download:
             return Response(calendar(rows, origin, stamp, request.args.get("alarm") == "1"), mimetype="text/calendar",
                             headers={"Content-Disposition": "attachment; filename=LearnFlow.ics"})
+        if view == "day":
+            return render_template("ecosystem/day.html", rows=rows, page=page, day=selected,
+                                   total=total, late=late, more=total>(page+1)*20)
         if window:
             return render_template("ecosystem/week.html", rows=rows, page=page, week=week,
                                    window=window, total=total, more=total>(page+1)*20)
@@ -258,7 +277,8 @@ def setup(app, s, require):
             if request.form.get("action") == "preview":
                 return render_template("ecosystem/portfolio.html", data=selected, private=False,
                                        preview=True, version=request.form["version"],
-                                       days=request.form["days"], sections=request.form.getlist("section"))
+                                       days=request.form["days"], sections=request.form.getlist("section"),
+                                       keep_link=request.form.get("keep_link") == "1")
             return redirect("/portfolio", 303)
         return render_template(
             "ecosystem/portfolio.html",
@@ -313,7 +333,10 @@ def setup(app, s, require):
                     )
             elif request.form.get("action") == "preferences":
                 s.preferences(uid, request.form, available=configured_channels())
-                flash("Saved", "preferences")
+                if request.form.get("planner") and "inapp" not in request.form.getlist("channel"):
+                    flash("Planner alert off. Select In-app to enable it.", "preferences")
+                else:
+                    flash("Saved", "preferences")
                 return redirect("/notifications#channels", 303)
             else:
                 raise Invalid()

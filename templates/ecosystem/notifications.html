@@ -18,9 +18,12 @@
 {% if user.unread %}<form method="post">{{action('read')}}{{submit('Mark all read')}}</form>{% endif %}
 </div>
 {% for m in messages %}<article class="milestone">
-<small>{{m.created|utc}} {% if not m.seen %}· {{t("New")}}{% endif %}</small><p>{{m.body}}</p>
+<small>{{m.created|utc}} {% if not m.seen %}· {{t("New")}}{% endif %}</small>{% if m.event.startswith('planner:') %}
+<p>{{t('A lesson or personal task was due on this date.')}} <bdi>{{m.event[8:]}}</bdi> UTC</p>
+{% else %}<p>{{m.body}}</p>{% endif %}
 <div class="row">
 {% if m.event.startswith('cards:') %}<a href="/study/cards">{{t('Flashcards')}}</a>
+{% elif m.event.startswith('planner:') and user.role=='student' %}<a href="/planner?day={{m.event[8:]|urlencode}}">{{t('Study planner')}}</a>
 {% elif m.event.startswith('task:') and user.role=='student' %}<a href="/planner">{{t('Study planner')}}</a>
 {% elif m.event.startswith('task:') %}<a href="/cohorts">{{t('Cohorts')}}</a>
 {% elif m.event.startswith('owner:') %}<a href="/admin/analytics">{{t('Progress')}}</a>{% endif %}
@@ -51,9 +54,14 @@
 {% if request.args.get('sent') %}<p role="status">{{t('Enter your chat ID and code below within five minutes.')}}</p>{% endif %}</form>{% endif %}
 <form class="panel" id="channels" data-vapid="{{vapid}}" method="post">{{action('preferences')}}
 <h2>{{t('Delivery settings')}}</h2>
-{% if get_flashed_messages(category_filter=['preferences']) %}<p role="status">{{t('Saved')}}</p>{% endif %}
+{% for message in get_flashed_messages(category_filter=['preferences']) %}<p role="status">{{t(message)}}</p>{% endfor %}
 <p>{{t('Choose reminders for flashcards and cohort deadlines.')}}</p>
 {% for channel in channels if (channel!='telegram' or telegram_ready or channel in enabled) and (channel!='email' or not user.email.endswith('@sso.invalid')) %}<label><input type="checkbox" name="channel" value="{{channel}}" {% if channel in enabled %}checked{% elif channel not in configured %}disabled{% endif %}> {{t({'inapp':'In-app','email':'Email','telegram':'Telegram','push':'Web Push'}[channel])}}{% if channel not in configured %} · {{t("Not configured")}}{% endif %}</label>{% endfor %}
+{% if user.role=='student' %}
+<input type="hidden" name="planner_form" value="1">
+<label><input type="checkbox" name="planner" value="1"{% if planner %} checked{% endif %}> {{t('Daily planner alert')}}</label>
+<small>{{t('Requires In-app. One private alert on each UTC day with unfinished lessons or personal tasks due that day.')}}</small>
+{% endif %}
 {% if telegram_ready %}{{input('chat','Telegram private chat ID · leave blank to keep existing','','text',false)}}
 {{ input('chat_code','Telegram verification code','','text',false,'inputmode="numeric" autocomplete="one-time-code"') }}{% endif %}
  {% if 'push' in configured and 'push' in enabled %}<label><input type="checkbox" name="replace_push"> {{t('Move push notifications to this browser')}}</label>{% endif %}

@@ -9,6 +9,7 @@ from flask import Response, g, render_template, request
 from db import Invalid, Missing, now
 from quiz_results import THEORY_SCOPE, practice_query, result_filter, unpack
 from records import safe_cell
+import course_quiz
 
 
 def csv_download(name, rows):
@@ -145,7 +146,8 @@ def course_stats(store, user, cid, *, review=False):
             SELECT u.id FROM users u JOIN enrollments e ON e.uid=u.id
             WHERE e.cid=? AND u.active=1 AND u.role='student'
         ), units AS (
-            SELECT l.id,l.title,m.title module,m.pos module_pos,m.id mid,l.pos
+            SELECT l.id,l.title,m.title module,m.pos module_pos,m.id mid,l.pos,
+                   CASE WHEN l.question<>'' THEN 1 ELSE 0 END has_quiz
             FROM lessons l JOIN modules m ON m.id=l.mid WHERE m.cid=?
         ), finished AS (
             SELECT x.lid,count(*) n FROM completions x JOIN learners s ON x.uid=s.id
@@ -182,7 +184,54 @@ def course_csv(report):
                r["done"],r["tries"],r["attempted"],r["passed"],r["remaining"],*errors)
 
 
+def question_stats(store, user, cid, lid):
+    with store.tx() as t:
+        course = store.course(t, cid, user, edit=True)
+        lesson = t.one("""SELECT l.id,l.title,l.question,l.answer,l.lab,f.content
+                       FROM lessons l JOIN modules m ON m.id=l.mid
+                       LEFT JOIN files f ON f.lid=l.id AND f.kind='assessment'
+                       WHERE m.cid=? AND l.id=? AND l.question<>''""", (cid,lid))
+        if not lesson:
+            raise Missing()
+        final, items = course_quiz.parse(lesson["content"])
+        edition = course_quiz.edition(store.quiz_key, lesson, items, final)
+        prompts = course_quiz.prompts(lesson, items)
+        rows = t.all("""WITH RECURSIVE positions(n) AS (
+                SELECT 0 UNION ALL SELECT n+1 FROM positions WHERE n<?
+            ), attempts AS (
+                SELECT a.actor,q.mistakes FROM quiz_editions q JOIN audit a ON a.id=q.receipt
+                JOIN enrollments e ON e.uid=a.actor AND e.cid=?
+                JOIN users u ON u.id=e.uid AND u.active=1 AND u.role='student'
+                WHERE q.lid=? AND q.edition=?
+            )
+            SELECT n,count(actor) tries,count(DISTINCT actor) learners,
+                   count(CASE WHEN substr(mistakes,n+1,1)='1' THEN 1 END) missed,
+                   count(DISTINCT CASE WHEN substr(mistakes,n+1,1)='1' THEN actor END) affected
+            FROM positions LEFT JOIN attempts ON 1=1 GROUP BY n ORDER BY missed DESC,n""",
+            (len(items),cid,lid,edition))
+        for row in rows:
+            row["prompt"] = prompts[row["n"]]
+        return dict(course=course, title=lesson["title"], lid=lid, rows=rows)
+
+
+def question_csv(rows):
+    yield ("Position", "Question", "Attempts", "Incorrect attempts", "Active learners",
+           "Learners who missed this question")
+    for row in rows:
+        yield (row["n"] or "Written", row["prompt"], row["tries"], row["missed"],
+               row["learners"], row["affected"])
+
+
 def setup(app, store, require):
+    @app.get("/builder/<cid>/progress/<lid>/questions")
+    @app.get("/builder/<cid>/progress/<lid>/questions.csv")
+    @require("owner", "instructor")
+    def question_report(cid, lid):
+        report = question_stats(store, g.user, cid, lid)
+        if request.path.endswith(".csv"):
+            return csv_download("LearnFlow-questions", question_csv(report["rows"]))
+        return render_template("lms/questions.html", **report)
+
     @app.get("/analytics/activity")
     @app.get("/analytics/activity.csv")
     @require("student")

@@ -294,3 +294,13 @@ I added a preview so learners can check exactly which sections they want to shar
 I tested editing a path in two tabs, moving stages and trying to change the published order. I checked the progress report and its CSV with different roles and grants. The notebook check found saved text, downloaded a ZIP and rejected a stale selection after a note changed. I also checked that the Owner can see missing sign-in settings without revealing their values.
 
 All 11 focused tests passed locally on SQLite and PostgreSQL. In a separate PostgreSQL run, 64 simulated learners completed 7,488 operations. Only 32 shared their work and the instructor report counted 32. I checked that private notes stayed out of public copies and compared all rows across 61 tables after restoring the database. These timings and counts came from a test environment.
+
+## Quiz review, daily planning and cohort deadlines
+
+I connected a saved score to the questions the learner missed. I tested a second submission of the same form and checked that the report counted one attempt. After I changed the answer key, the score was still readable and the old mistake no longer appeared against the new question. The Builder report separates retries from the number of learners who missed a question.
+
+I added a date picker and an optional private inbox alert for lessons and personal tasks. I tested the day boundary in UTC and checked that a second worker run created no duplicate. I extended a cohort deadline from one tab, tried another change from an older tab and checked that the earlier work and feedback were still available. I also converted an old portfolio link to a fixed copy at the same address, then checked what an anonymous visitor could read before and after expiry.
+
+The local SQLite suite passed 306 tests. I checked 120 views at 320 and 390 pixels across six languages and ran 12 mobile quiz flows with JavaScript on and off. The initial load test used a scheduler timestamp earlier than the creation time of some due cards. I used the same clock for the test cards and scheduler. The eight-student SQLite check then passed.
+
+In a separate local PostgreSQL sample, 80 simulated learners completed 9,680 timed operations. The median was 779 ms and the 95th percentile was 1,467 ms. The instructor report counted the 40 shared submissions. I restored the test database and compared all rows in 64 tables. These are test results from this machine. Live response times depend on the network and available resources.

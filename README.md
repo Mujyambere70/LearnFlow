@@ -493,3 +493,23 @@ Use **StudyMate > Notebook > Search and export notes**. Search matches the saved
 ## Sign-in settings
 
 Owners can open **Admin > Sign-in methods** to see each callback URL and the names of missing settings. An empty or whitespace-only value does not enable a provider. The page never prints credential values. A configured provider still needs a real sign-in test with the registered callback.
+
+## Reviewing missed questions
+
+Open **Results > Theory quiz > Saved result**. For new attempts, **Questions to review** lists missed prompts and links each one to the matching field in the lesson. An old score stays available when questions change. LearnFlow hides the prompts if the saved quiz version no longer matches or the exam is locked.
+
+In **Builder > Course progress > Question analysis**, an instructor can see which questions learners missed most often. The CSV and the page show both incorrect attempts and the number of distinct learners who missed a question. The report covers active students enrolled in the course. It includes retries and mistakes on passing exams. It omits raw responses and answer keys. Older scores without a version stay out of this report. A change to the lesson quiz, practice requirement or application secret can change which attempts match.
+
+## Daily schedule and alerts
+
+Open **Study planner > Today** and choose a date in UTC. The schedule lists unfinished personal tasks, lessons and cohort assignments, including closed assignments. Downloads include upcoming items on the selected day across all pages.
+
+To receive a daily alert, select both **In-app** and **Daily planner alert** in **Reminders** and save. The scheduled worker adds one private inbox entry per UTC date when a personal task or lesson is due and unfinished. The entry links to the date and contains no task titles. It stays in the inbox after completion. The current schedule reflects any changes. The worker must run during that day for the entry to appear. This option sends nothing to email, Telegram or web push.
+
+Cohort hosts can choose **Extend deadline** on an assignment, including one that has closed. Choose a later UTC date in the future. Submissions, feedback and sharing choices stay in place. LearnFlow cancels queued reminders for the former date. An external message already being sent can still arrive. Each new deadline has its own reminder window for members who have yet to submit. Download a new calendar to get the changed time.
+
+## Restricting an older portfolio link
+
+Under **My portfolio**, choose the sections and expiry, select **Keep the old address and stop live updates**, then preview and publish. Existing recipients can use the same link until expiry. It now shows a fixed copy. Leave the box clear to create a different address and invalidate the old one. If you take no action, older live links retain their previous behavior.
+
+The new quiz_editions, planner_alerts and task_extensions tables are installed on startup. Use a native database backup for full recovery. The content archive does not include these tables.

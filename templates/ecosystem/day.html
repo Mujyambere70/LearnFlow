@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Study planner')}} · {{day}}{% endblock %}
+{% block body %}
+<div class="between"><h1>{{t('Daily schedule')}}</h1><a href="/planner">{{t('Study planner')}}</a></div>
+<form class="row" method="get">
+<label>{{t('Choose a date')}} · UTC<input name="day" type="date" required value="{{day}}"></label>
+{{submit('Filter')}}<a href="?day=today">{{t('Today')}}</a>
+</form>
+<p>{{t('Upcoming deadlines')}} · {{total-late}} &nbsp; {{t('Overdue')}} · {{late}}</p>
+{% if total>late %}
+<a href="/planner.ics?day={{day}}" download>{{t('Download upcoming deadlines')}} (.ics)</a>
+<p>{{t('Calendar files include personal task titles. Keep them private.')}}</p>
+{% endif %}
+{% for item in rows %}
+{% if loop.changed(item.overdue) %}<h2>{{t('Overdue' if item.overdue else 'Upcoming deadlines')}}</h2>{% endif %}
+{% include 'ecosystem/deadline.html' %}
+{% else %}<p>{{t('No records')}}</p>{% endfor %}
+<div class="row">
+{% if page %}<a href="?day={{day}}&amp;page={{page-1}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?day={{day}}&amp;page={{page+1}}">{{t('Next')}}</a>{% endif %}
+</div>
+{% endblock %}

@@ -1,6 +1,7 @@
 """Durable delivery. A lease is a fencing token, not a held network transaction."""
 
 import json
+from datetime import datetime, timezone
 import secrets
 import hashlib
 import os
@@ -84,7 +85,7 @@ class Reminders:
                 raise Invalid()
         with self.tx(True) as t:
             user = t.one(
-                "SELECT email FROM users WHERE id=? AND active=1", (uid,), True
+                "SELECT email,role FROM users WHERE id=? AND active=1", (uid,), True
             )
             if not user:
                 raise PermissionError()
@@ -148,6 +149,11 @@ class Reminders:
                         key(),
                     ),
                 )
+            if "inapp" in selected and user["role"] == "student" and d.get("planner") == "1":
+                t.run("""INSERT INTO planner_alerts(uid,channel) VALUES(?,'inapp')
+                         ON CONFLICT DO NOTHING""", (uid,))
+            elif "planner_form" in d or user["role"] != "student":
+                t.run("DELETE FROM planner_alerts WHERE uid=?", (uid,))
             t.log(uid, "notification preferences")
 
     def unsubscribe(self, token):
@@ -172,12 +178,16 @@ class Reminders:
     def alerts(self, uid, page=0, unread=False, history=0):
         with self.tx() as t:
             # A former Owner loses access to previous private summaries too.
-            rows = t.all("""SELECT o.id,o.created,o.seen,o.body,o.event
+            inbox = """SELECT o.id,o.created,o.seen,o.body,o.event
                 FROM outbox o JOIN users u ON u.id=o.uid
                 WHERE o.uid=? AND u.active=1 AND o.state='sent' AND o.channel='inapp'
                 AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')
-                AND (?=0 OR o.seen=0) ORDER BY o.created DESC,o.id DESC LIMIT 21 OFFSET ?""",
-                (uid, int(unread), page*20))
+                AND (?=0 OR o.seen=0) ORDER BY o.created DESC,o.id DESC LIMIT 21 OFFSET ?"""
+            rows = t.all(inbox, (uid, int(unread), page*20))
+            if unread and page and not rows:
+                # Marking the last unread message on a page can empty it.
+                page = 0
+                rows = t.all(inbox, (uid, 1, 0))
             deliveries = t.all("""SELECT o.channel,o.state,o.attempts,o.created,o.available
                 FROM outbox o JOIN users u ON u.id=o.uid
                 WHERE o.uid=? AND u.active=1 AND o.channel<>'inapp'
@@ -186,6 +196,7 @@ class Reminders:
                 ORDER BY o.created DESC,o.id DESC LIMIT 11 OFFSET ?""", (uid, history*10))
             enabled = {r["channel"] for r in t.all(
                 "SELECT channel FROM preferences WHERE uid=?", (uid,))}
+            planner = bool(t.one("SELECT 1 FROM planner_alerts WHERE uid=?", (uid,)))
             # Show live counts when scheduled delivery falls behind. Reading the
             # inbox never enqueues or sends messages.
             fallback = None
@@ -201,7 +212,7 @@ class Reminders:
                      AND NOT EXISTS (SELECT 1 FROM work w WHERE w.task=a.id AND w.uid=m.uid)) tasks""",
                     (uid, stamp, uid, stamp, stamp+86400))
             return dict(
-                enabled=enabled, fallback=fallback,
+                enabled=enabled, fallback=fallback, planner=planner,
                 messages=rows[:20], page=page, more=len(rows)>20, unread_only=unread,
                 deliveries=deliveries[:10], history=history, more_history=len(deliveries)>10,
                 failed=t.all("""SELECT o.id,o.channel,o.created FROM outbox o
@@ -214,6 +225,23 @@ class Reminders:
         stamp = now() if stamp is None else stamp
         day = stamp // 86400
         with self.tx(True) as t:
+            # A private inbox entry needs no lease or external transport. Keep titles
+            # and identifiers out of the message, even for users with email enabled.
+            today = datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()
+            t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                SELECT ? || CAST(row_number() OVER () AS TEXT),p.uid,'inapp',?,?,
+                       'sent',1,?,?
+                FROM planner_alerts p JOIN users u ON u.id=p.uid
+                WHERE u.role='student' AND u.active=1 AND (
+                    EXISTS (SELECT 1 FROM personal_tasks a WHERE a.uid=p.uid AND a.day=?
+                            AND a.completed IS NULL)
+                    OR EXISTS (SELECT 1 FROM deadlines d JOIN lessons l ON l.id=d.lid
+                        JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
+                        JOIN enrollments e ON e.cid=c.id
+                        WHERE e.uid=p.uid AND c.state='published' AND d.day=?
+                        AND NOT EXISTS (SELECT 1 FROM completions x WHERE x.uid=p.uid AND x.lid=l.id)))
+                ON CONFLICT DO NOTHING""",
+                (key(), "planner:"+today, "Study planner", stamp, stamp, today, today))
             # One insert per event family, independent of the number of recipients.
             # A random batch prefix keeps external message IDs free of account IDs.
             t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
@@ -224,10 +252,12 @@ class Reminders:
                 WHERE u.active=1 ON CONFLICT DO NOTHING""",
                 (key(), "cards:" + str(day), stamp, stamp, stamp))
             t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
-                SELECT ? || CAST(row_number() OVER () AS TEXT),p.uid,p.channel,'task:' || a.id,
+                SELECT ? || CAST(row_number() OVER () AS TEXT),p.uid,p.channel,
+                       'task:' || a.id || CASE WHEN x.task IS NULL THEN '' ELSE ':' || CAST(a.due AS TEXT) END,
                        'A cohort assignment is due within 24 hours. Open Cohorts for details.',
                        'pending',0,?,?
                 FROM tasks a JOIN members m ON m.room=a.room JOIN preferences p ON p.uid=m.uid
+                LEFT JOIN task_extensions x ON x.task=a.id
                 JOIN users u ON u.id=p.uid
                 JOIN rooms r ON r.id=m.room
                 WHERE u.active=1 AND m.blocked=0 AND a.due>? AND a.due<=? AND r.host<>m.uid
@@ -291,9 +321,11 @@ class Reminders:
                 and not t.one(
                     """SELECT 1 FROM tasks a JOIN members m ON m.room=a.room
                 JOIN rooms r ON r.id=m.room
+                LEFT JOIN task_extensions x ON x.task=a.id
                 WHERE a.id=? AND m.uid=? AND m.blocked=0 AND a.due>? AND a.due<=? AND r.host<>m.uid
+                AND ?='task:' || a.id || CASE WHEN x.task IS NULL THEN '' ELSE ':' || CAST(a.due AS TEXT) END
                 AND NOT EXISTS (SELECT 1 FROM work w WHERE w.task=a.id AND w.uid=m.uid)""",
-                    (job["event"][5:], job["uid"], stamp, stamp + 86400),
+                    (job["event"][5:].split(":",1)[0], job["uid"], stamp, stamp + 86400, job["event"]),
                 )
             ):
                 pref = None

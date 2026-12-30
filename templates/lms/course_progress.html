@@ -16,6 +16,7 @@
 <a href="/builder/{{course.id}}#lesson-{{row.id}}">{{t('Edit lesson')}}</a></div>
 <p>{{t('Completed')}} · <bdi>{{row.done}} / {{learners}}</bdi>
 {% if learners %}<progress aria-label="{{t('Completed')}}" value="{{row.done}}" max="{{learners}}"></progress>{% endif %}</p>
+{% if row.has_quiz %}<a href="/builder/{{course.id}}/progress/{{row.id}}/questions">{{t('Question analysis')}}</a>{% endif %}
 {% if row.tries %}
 <p>{{t('Attempts')}} · {{row.tries}} &nbsp; {{t('Passed')}} · <bdi>{{row.passed}} / {{row.attempted}}</bdi> &nbsp; {{t('Tried without passing')}} · {{row.remaining}}</p>
 {% if review %}<p>{{t('Failed attempts')}} · {{t('Written answer')}} {{row.written_errors}} · {{t('Multiple choice')}} {{row.choice_errors}}</p>{% endif %}

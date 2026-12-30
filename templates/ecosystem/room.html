@@ -3,6 +3,7 @@
 {% block title %}{{room.title}}{% endblock %}
 {% block body %}
 <a href="/cohorts">All cohorts</a><h1>{{room.title}}</h1>
+{% if deadline_conflict %}<p class="panel" role="alert">{{t('The deadline changed. Check the new date before trying again.')}}</p>{% endif %}
 {% if conflict %}
 <section class="panel" role="alert">
 <h2>{{t('Your changes were not saved')}}</h2>
@@ -17,7 +18,17 @@
 <details class="panel"><summary>New assignment</summary><form method="post">{{action('assign')}}{{input('title','Assignment title')}}{{area('brief','Instructions')}}{{input('due','Deadline UTC','','datetime-local')}}{{submit('Assign')}}</form></details>
 {% else %}<details><summary>Leave cohort</summary>{{control('leave','Leave and withdraw shared work')}}</details>{% endif %}
 <div class="split"><div><h2>Peer review</h2>
-{% for task in tasks %}<article class="panel" id="task-{{task.id}}" tabindex="-1"><h3>{{task.title}}</h3><p>{{task.brief}}</p><p>{{task.due|utc}}</p>
+{% for task in tasks %}<article class="panel" id="task-{{task.id}}" tabindex="-1"><h3>{{task.title}}</h3><p>{{task.brief}}</p><p>{{t('Deadline')}} · {{task.due|utc}}</p>
+{% if task.previous_due %}<p>{{t('Previous deadline')}} · {{task.previous_due|utc}}</p>{% endif %}
+{% if host %}
+<details><summary>{{t('Extend deadline')}}</summary>
+<form method="post">{{action('extend')}}
+<input type="hidden" name="task" value="{{task.id}}">
+<input type="hidden" name="previous" value="{{task.due}}">
+<p>{{t('Choose a later date to extend or reopen this assignment. Existing work and reviews stay in place.')}}</p>
+{{input('due','Deadline UTC','','datetime-local')}}{{submit('Extend deadline')}}
+</form></details>
+{% endif %}
 {% set own=works|selectattr('task','equalto',task.id)|selectattr('uid','equalto',user.id)|first %}
 {% if own %}<strong class="badge">{{t('Submitted')}}</strong>
 <a download href="/cohorts/{{room.id}}/submission/{{own.id}}.txt">{{t('Download')}} (.txt)</a>{% endif %}

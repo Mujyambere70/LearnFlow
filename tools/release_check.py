@@ -144,6 +144,10 @@ def main(folder):
     link = s.portfolio(uid)["public_id"]
     quiz = s.start_deck(uid, deck)
     course = "/course/" + cid
+    receipt = {}
+    s.lesson(u, lessons[0]["id"], {"answer":"miss"}, receipt=receipt)
+    review_url = course + "?result=" + receipt["id"]
+    question_url = "/builder/" + cid + "/progress/" + lessons[0]["id"] + "/questions"
     server = make_server("127.0.0.1", 0, app, threaded=True)
     base = "http://127.0.0.1:" + str(server.server_port)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -168,6 +172,8 @@ def main(folder):
                 "/results",
                 "/planner",
                 "/planner/task",
+                "/planner?day=2099-01-01",
+                review_url,
                 "/planner?week=0",
                 "/code?status=solved",
                 "/code/howler/history",
@@ -238,6 +244,7 @@ def main(folder):
                 "/cohorts/" + rid + "/reviews",
                 "/builder/" + cid + "/progress",
                 "/builder/" + cid + "/progress?view=review",
+                question_url,
                 "/code/review/howler",
                 "/code/hello",
             ],

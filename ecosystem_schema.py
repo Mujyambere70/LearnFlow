@@ -1,6 +1,10 @@
 """Private tables stay outside the legacy admin preview and CSV allowlist."""
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS quiz_editions(
+ receipt TEXT PRIMARY KEY REFERENCES audit(id) ON DELETE CASCADE,
+ lid TEXT NOT NULL, edition TEXT NOT NULL, mistakes TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS quiz_edition ON quiz_editions(lid,edition);
 CREATE TABLE IF NOT EXISTS tracks(id TEXT PRIMARY KEY, author TEXT NOT NULL REFERENCES users, title TEXT NOT NULL, published INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS stages(id TEXT PRIMARY KEY, track TEXT NOT NULL REFERENCES tracks, pos INTEGER NOT NULL, title TEXT NOT NULL, requirements TEXT NOT NULL, UNIQUE(track,pos));
 CREATE TABLE IF NOT EXISTS journeys(uid TEXT REFERENCES users, track TEXT REFERENCES tracks, started BIGINT NOT NULL, PRIMARY KEY(uid,track));
@@ -10,6 +14,9 @@ CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,host TEXT NOT NULL REFERENC
 CREATE TABLE IF NOT EXISTS members(room TEXT REFERENCES rooms,uid TEXT REFERENCES users,joined BIGINT NOT NULL,blocked INTEGER NOT NULL, PRIMARY KEY(room,uid));
 CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY,room TEXT REFERENCES rooms,uid TEXT REFERENCES users,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,room TEXT REFERENCES rooms,title TEXT NOT NULL,brief TEXT NOT NULL,due BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS task_extensions(
+ task TEXT PRIMARY KEY REFERENCES tasks ON DELETE CASCADE, previous_due BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS assignments_due ON tasks(due,room);
 CREATE TABLE IF NOT EXISTS work(id TEXT PRIMARY KEY,task TEXT REFERENCES tasks,uid TEXT REFERENCES users,body TEXT NOT NULL,shared INTEGER NOT NULL,UNIQUE(task,uid));
 CREATE TABLE IF NOT EXISTS feedback(work_id TEXT REFERENCES work ON DELETE CASCADE,uid TEXT REFERENCES users,accuracy INTEGER,clarity INTEGER,evidence INTEGER,comment TEXT NOT NULL,PRIMARY KEY(work_id,uid));
 CREATE TABLE IF NOT EXISTS weekly_goals(
@@ -34,6 +41,9 @@ CREATE TABLE IF NOT EXISTS reminder_status(
  id INTEGER PRIMARY KEY CHECK(id=1), run_id TEXT NOT NULL, started BIGINT NOT NULL,
  completed BIGINT, processed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS preferences(uid TEXT REFERENCES users,channel TEXT NOT NULL,destination TEXT NOT NULL,token TEXT NOT NULL UNIQUE, PRIMARY KEY(uid,channel));
+CREATE TABLE IF NOT EXISTS planner_alerts(
+ uid TEXT PRIMARY KEY, channel TEXT NOT NULL CHECK(channel='inapp'),
+ FOREIGN KEY(uid,channel) REFERENCES preferences(uid,channel) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,channel TEXT NOT NULL,event TEXT NOT NULL,body TEXT NOT NULL,state TEXT NOT NULL,attempts INTEGER NOT NULL,available BIGINT NOT NULL,lease TEXT,created BIGINT NOT NULL,seen INTEGER DEFAULT 0, UNIQUE(uid,channel,event));
 CREATE INDEX IF NOT EXISTS unread_inbox ON outbox(uid,created,id)
  WHERE channel='inapp' AND state='sent' AND seen=0;
