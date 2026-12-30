@@ -1,0 +1,25 @@
+{% extends 'study/hub.html' %}
+{% block title %}{{t('Search and export notes')}}{% endblock %}
+{% block tool %}
+<div class="between"><h2>{{t('Search and export notes')}}</h2><a href="/study/notes">{{t('Notebook')}}</a></div>
+<form class="row" method="post">{{token()}}
+<label>{{t('Search titles and text')}}<input type="search" name="q" value="{{q}}" maxlength="100" dir="auto"></label>
+{{submit('Search')}}</form>
+{% if error %}<p role="alert">{{t(error)}}</p>{% endif %}
+<form method="post">{{action('export')}}<input type="hidden" name="q" value="{{q}}"><input type="hidden" name="page" value="{{page}}">
+{% if rows %}<p>{{t('Select up to 15 notes.')}} {{t('Keep the downloaded file private.')}}</p>
+{{submit('Download selected notes')}} (.zip){% endif %}
+<div class="cards">{% for row in rows %}
+<section class="panel">
+<h3><label><input type="checkbox" name="selected" value="{{row.id}}:{{row.revision}}"> <bdi translate="no">{{row.title}}</bdi></label></h3>
+<small>{{row.updated|utc}}</small>
+<p class="preline" dir="auto" translate="no">{{row.excerpt}}</p>
+<a href="{{url_for('study_tab',tab='notes',note=row.id)}}">{{t('Notebook')}}</a> ·
+<a href="{{url_for('study_tab',tab='writing',note=row.id)}}">{{t('Writing')}}</a>
+</section>{% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
+</form>
+<form method="post" class="row">{{token()}}<input type="hidden" name="q" value="{{q}}">
+{% if page %}<button class="quiet" name="page" value="{{page-1}}">{{t('Previous')}}</button>{% endif %}
+{% if more %}<button class="quiet" name="page" value="{{page+1}}">{{t('Next')}}</button>{% endif %}
+</form>
+{% endblock %}

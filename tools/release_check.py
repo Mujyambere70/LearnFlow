@@ -94,6 +94,11 @@ def main(folder):
               (uid,))
     s.path_action(uid, dict(action="join", track=path))
     track_code = next(iter(s.paths(u)["tracks"]))["cert"]
+    draft = s.path_action(teacher,dict(action="create",title="Data science"))
+    s.path_action(teacher,MultiDict(dict(action="stage",track=draft,title="Start",courses=cid)))
+    s.path_action(teacher,MultiDict(dict(action="stage",track=draft,title="Practice",problems="howler")))
+    with s.tx() as t:
+        step = t.one("SELECT id FROM stages WHERE track=? AND pos=1",(draft,))["id"]
     rid = s.enter(teacher, dict(action="create", title="Backend team"))
     invite = s.room_action(teacher, rid, dict(action="issue"))
     s.enter(uid, dict(action="join", code=invite))
@@ -209,6 +214,7 @@ def main(folder):
                 "/study/practice?attempt=" + quiz,
                 "/study/cards?deck=" + deck,
                 "/study/notes?note=" + note,
+                "/study/notes/library",
                 "/study/writing?note=" + note,
                 "/study/practice?attempt=" + attempt,
                 "/code",
@@ -224,6 +230,8 @@ def main(folder):
             ],
             "instructor": [
                 "/paths",
+                "/paths?edit=" + step,
+                "/paths/" + path + "/progress",
                 "/cohorts/" + rid,
                 "/builder",
                 "/builder/" + cid,

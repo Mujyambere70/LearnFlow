@@ -11,6 +11,7 @@ from decimal import Decimal, ROUND_HALF_UP, ROUND_CEILING
 from difflib import SequenceMatcher
 from pathlib import Path
 from core_store import field
+from sql_params import postgres_sql
 from db import Invalid, Missing, key, now
 from similarity import compare
 
@@ -380,6 +381,62 @@ class StudyMixin:
                 (key(), uid, now(), int(data["grade"])),
             )
         return deck
+
+    def search_notes(self, uid, query, page):
+        # Use a server cursor on PostgreSQL so a search through long notes
+        # does not buffer every private document in the web process.
+        needle = query.casefold().replace("ё", "е")
+        matches = []
+        offset = page * 15
+        with self.tx() as t:
+            sql = """SELECT id,title,body,updated,revision FROM notes WHERE uid=?
+                     ORDER BY updated DESC,id"""
+            if t.pg:
+                cursor = t.conn.cursor(name="note_search")
+                cursor.itersize = 25
+                cursor.execute(postgres_sql(sql)[0], (uid,))
+            else:
+                cursor = t.run(sql, (uid,))
+            try:
+                for record in cursor:
+                    row = dict(record)
+                    body = row.pop("body")
+                    index = body.casefold().replace("ё", "е").find(needle)
+                    if index < 0 and needle not in row["title"].casefold().replace("ё", "е"):
+                        continue
+                    if offset:
+                        offset -= 1
+                        continue
+                    start = max(0, index-45)
+                    row["excerpt"] = ("…" if start else "") + body[start:start+200]
+                    if start+200 < len(body):
+                        row["excerpt"] += "…"
+                    matches.append(row)
+                    if len(matches) == 16:
+                        break
+            finally:
+                cursor.close()
+        return matches[:15], len(matches)>15
+
+    def selected_notes(self, uid, choices):
+        if not 1 <= len(choices) <= 15:
+            raise Invalid()
+        selected = []
+        seen = set()
+        with self.tx() as t:
+            for choice in choices:
+                nid, _, revision = choice.rpartition(":")
+                if not nid or len(nid)>64 or "\x00" in nid or nid in seen:
+                    raise Invalid()
+                seen.add(nid)
+                row = t.one("SELECT title,body,revision FROM notes WHERE id=? AND uid=?",
+                            (nid,uid))
+                if not row:
+                    raise Missing()
+                if str(row["revision"]) != revision:
+                    raise NoteConflict()
+                selected.append(row)
+        return selected
 
     def notebook(self, uid, nid=None):
         with self.tx() as t:

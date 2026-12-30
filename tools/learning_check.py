@@ -8,6 +8,7 @@ import secrets
 import sys
 import tempfile
 import threading
+from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server
 
@@ -182,16 +183,40 @@ def check(folder):
             expect(p.locator("main article")).to_have_count(1)
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             print("Partial last flashcard set, edit and back search passed.")
+            p.goto(base + "/study/notes/library")
+            p.fill('main [name=q]',"Newer text")
+            with p.expect_navigation():
+                p.locator("main").get_by_role("button",name="Search",exact=True).click()
+            expect(p.locator('input[name=selected]')).to_have_count(1)
+            p.check('input[name=selected]')
+            with p.expect_download() as saved_notes:
+                p.get_by_role("button",name="Download selected notes").click()
+            with ZipFile(saved_notes.value.path()) as archive:
+                assert archive.read("LearnFlow-01.txt").decode().endswith("Newer text")
             p.goto(base + "/portfolio")
             p.fill("input[name=headline]", "Python student")
+            p.fill("textarea[name=languages]", "Private score")
+            p.fill("textarea[name=projects]", "My first project")
             with p.expect_navigation():
                 p.get_by_text("Save privately", exact=True).click()
+            p.check("main [value=projects]")
             with p.expect_navigation():
-                p.get_by_text("Publish public link", exact=True).click()
+                p.get_by_role("button",name="Private preview").click()
+            expect(p.locator("main")).not_to_contain_text("Private score")
+            expect(p.locator("main")).to_contain_text("My first project")
+            assert app.store.portfolio(uid)["public_id"] is None
+            with p.expect_download() as selected_pdf:
+                p.get_by_role("button",name="Selected sections").click()
+            assert selected_pdf.value.path().read_bytes().startswith(b"%PDF")
+            with p.expect_navigation():
+                p.get_by_role("button",name="Publish public link").click()
             url = base + p.locator('a[href^="/p/"]').get_attribute("href")
             guest = browser.new_page()
             assert guest.goto(url).status == 200
             assert "Python student" in guest.inner_text("main")
+            assert "Private score" not in guest.inner_text("main")
+            assert "My first project" in guest.inner_text("main")
+            print("Private notebook ZIP, portfolio preview, selective PDF and public copy passed.")
             with p.expect_navigation():
                 p.get_by_text("Revoke public sharing", exact=True).click()
             assert guest.reload().status == 404

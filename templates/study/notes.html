@@ -1,6 +1,7 @@
 {% extends 'study/hub.html' %}
 {% block tool %}
-<div class="columns"><aside class="panel"><h2>{{t('Notebook')}}</h2><a href="/study/notes">{{t('New note')}}</a>
+<div class="columns"><aside class="panel"><h2>{{t('Notebook')}}</h2>
+<p><a href="/study/notes/library">{{t('Search and export notes')}}</a></p><a href="/study/notes">{{t('New note')}}</a>
 {% if notes %}<label hidden data-note-search>{{t('Find a note by title')}}<input type="search" dir="auto"></label>
 <small role="status" id="note-count"></small>{% endif %}
 {% for n in notes %}<a translate="no" class="deck" href="?note={{n.id}}" {% if note.id==n.id %}aria-current="page"{% endif %}>{{n.title}}</a>{% endfor %}</aside>

@@ -1,6 +1,7 @@
 """Freeze published paths. Progress is a contiguous prefix of completed stages."""
 
 import json
+import hashlib
 from db import Invalid, Missing, key, now
 from core_store import field
 from cms_store import catalog_problems
@@ -15,6 +16,12 @@ def author(t, uid, ability):
         authorize(t, uid, ability)
 
 
+def report_access(t, uid):
+    author(t, uid, "paths.manage")
+    if t.one("SELECT 1 FROM users WHERE id=? AND role='manager'", (uid,)):
+        authorize(t, uid, path="/admin/analytics")
+
+
 def student(t, uid):
     if not t.one(
         "SELECT id FROM users WHERE id=? AND active=1 AND role='student'", (uid,), True
@@ -22,19 +29,7 @@ def student(t, uid):
         raise PermissionError()
 
 
-def progress(t, uid):
-    if not t.one("SELECT 1 FROM journeys WHERE uid=?", (uid,)):
-        return
-    t.one("SELECT id FROM users WHERE id=?", (uid,), True)
-    rows = t.all(
-        """SELECT s.*,p.title path_title,u.name FROM journeys j JOIN tracks p ON j.track=p.id
-        JOIN stages s ON s.track=p.id JOIN users u ON u.id=j.uid
-        LEFT JOIN track_certs c ON c.uid=j.uid AND c.track=p.id
-        WHERE j.uid=? AND c.id IS NULL AND u.active=1 AND u.role='student' ORDER BY p.id,s.pos""",
-        (uid,),
-    )
-    if not rows:
-        return
+def completed_requirements(t, uid):
     courses = {
         r["cid"]: r["id"]
         # Legacy certificates stay available to their owners. A coding course
@@ -56,6 +51,32 @@ def progress(t, uid):
             "SELECT event FROM rewards WHERE uid=? AND event LIKE 'solve:%'", (uid,)
         )
     }
+    return courses, solved
+
+
+def draft_version(steps):
+    state = [[r["id"],r["pos"],r["title"],r["requirements"]] for r in steps]
+    return hashlib.sha256(json.dumps(state).encode()).hexdigest()
+
+
+class PathConflict(Invalid):
+    pass
+
+
+def progress(t, uid):
+    if not t.one("SELECT 1 FROM journeys WHERE uid=?", (uid,)):
+        return
+    t.one("SELECT id FROM users WHERE id=?", (uid,), True)
+    rows = t.all(
+        """SELECT s.*,p.title path_title,u.name FROM journeys j JOIN tracks p ON j.track=p.id
+        JOIN stages s ON s.track=p.id JOIN users u ON u.id=j.uid
+        LEFT JOIN track_certs c ON c.uid=j.uid AND c.track=p.id
+        WHERE j.uid=? AND c.id IS NULL AND u.active=1 AND u.role='student' ORDER BY p.id,s.pos""",
+        (uid,),
+    )
+    if not rows:
+        return
+    courses, solved = completed_requirements(t, uid)
     from itertools import groupby
 
     for track, steps in groupby(rows, lambda r: r["track"]):
@@ -105,24 +126,41 @@ class PathMixin:
                 manage = False
             else:
                 manage = True
+            reports = manage
+            if manage and u["role"] == "manager":
+                try:
+                    report_access(t, uid)
+                except PermissionError:
+                    reports = False
             rows = t.all(
                 """SELECT p.*,j.started,c.id cert FROM tracks p
             LEFT JOIN journeys j ON j.track=p.id AND j.uid=? LEFT JOIN track_certs c ON c.uid=j.uid AND c.track=p.id
             WHERE p.published=1 OR (p.author=? AND ?=1) ORDER BY p.title""",
                 (uid, uid, int(manage)),
             )
-            paths = {r["id"]: dict(r, steps=[]) for r in rows}
+            paths = {r["id"]: dict(r, steps=[], current=None) for r in rows}
             for step in t.all(
                 """SELECT s.*,b.earned FROM stages s JOIN tracks p ON p.id=s.track
             LEFT JOIN badges b ON b.stage=s.id AND b.uid=? WHERE p.published=1 OR (p.author=? AND ?=1)
-            ORDER BY s.pos""",
+            ORDER BY s.pos,s.id""",
                 (uid, uid, int(manage)),
             ):
-                step.update(json.loads(step.pop("requirements")))
-                paths[step["track"]]["steps"].append(step)
+                # A draft may have been published between the two reads.
+                track = paths.get(step["track"])
+                if track is None:
+                    continue
+                step.update(json.loads(step["requirements"]))
+                if track["started"] and not track["current"] and not step["earned"]:
+                    track["current"] = step["id"]
+                track["steps"].append(step)
+            for track in paths.values():
+                if not track["published"]:
+                    track["version"] = draft_version(track["steps"])
+            passed, solved = completed_requirements(t, uid) if u["role"] == "student" else ({},set())
             return dict(
+                passed=passed, solved=solved,
                 tracks=paths.values(),
-                manage=manage,
+                manage=manage, reports=reports,
                 courses={
                     r["id"]: r["title"]
                     for r in t.all(
@@ -131,6 +169,35 @@ class PathMixin:
                 },
                 exercises=catalog_problems(t),
             )
+
+    def path_report(self, uid, pid):
+        with self.tx() as t:
+            report_access(t, uid)
+            track = t.one("""SELECT p.id,p.title FROM tracks p JOIN users u ON u.id=?
+                            WHERE p.id=? AND p.published=1 AND (p.author=u.id OR u.role='owner')""",
+                          (uid,pid))
+            if not track:
+                raise Missing()
+            rows = t.all("""WITH active AS (
+                    SELECT j.uid FROM journeys j JOIN users u ON u.id=j.uid
+                    WHERE j.track=? AND u.active=1 AND u.role='student'
+                ), totals AS (
+                    SELECT count(*) learners,count(c.id) certificates FROM active a
+                    LEFT JOIN track_certs c ON c.uid=a.uid AND c.track=?
+                ), earned AS (
+                    SELECT b.stage,count(*) n FROM badges b JOIN active a ON a.uid=b.uid
+                    JOIN stages s ON s.id=b.stage WHERE s.track=? GROUP BY b.stage
+                )
+                SELECT s.title,s.pos,t.learners,t.certificates,coalesce(e.n,0) completed
+                FROM stages s CROSS JOIN totals t LEFT JOIN earned e ON e.stage=s.id
+                WHERE s.track=? ORDER BY s.pos""", (pid,pid,pid,pid))
+        # Badges are awarded in order. Learners who finished the previous
+        # stage but not this one are currently working toward this badge.
+        previous = rows[0]["learners"] if rows else 0
+        for row in rows:
+            row["current"] = previous - row["completed"]
+            previous = row["completed"]
+        return track, rows
 
     def path_action(self, uid, d):
         action = field(d, "action")
@@ -160,13 +227,19 @@ class PathMixin:
                     True,
                 ):
                     raise PermissionError()
-                stages = t.all("SELECT requirements FROM stages WHERE track=?", (pid,))
+                stages = t.all("SELECT id,pos,title,requirements FROM stages WHERE track=? ORDER BY pos", (pid,))
+                if ("version" in d or action in ("edit", "up", "down")) and d.get("version") != draft_version(stages):
+                    raise PathConflict()
+                if action in ("edit","up","down"):
+                    step = next((r for r in stages if r["id"] == d.get("stage")), None)
+                    if not step:
+                        raise Missing()
                 valid = {
                     c["id"]
                     for c in t.all("SELECT id FROM courses WHERE state='published'")
                 }
                 problems = catalog_problems(t)
-                if action == "stage":
+                if action in ("stage","edit"):
                     req = {
                         k: list(dict.fromkeys(d.getlist(k)))
                         for k in ("courses", "problems")
@@ -177,16 +250,21 @@ class PathMixin:
                         or not set(req["problems"]) <= problems.keys()
                     ):
                         raise Invalid()
-                    t.run(
-                        "INSERT INTO stages VALUES(?,?,?,?,?)",
-                        (
-                            key(),
-                            pid,
-                            len(stages) + 1,
-                            field(d, "title"),
-                            json.dumps(req),
-                        ),
-                    )
+                    values = (field(d,"title"), json.dumps(req))
+                    if action == "edit":
+                        t.run("UPDATE stages SET title=?,requirements=? WHERE track=? AND id=?",
+                              (*values, pid, step["id"]))
+                    else:
+                        t.run("INSERT INTO stages VALUES(?,?,?,?,?)",
+                              (key(), pid, len(stages)+1, *values))
+                elif action in ("up","down"):
+                    old = step["pos"]
+                    target = old + (1 if action == "down" else -1)
+                    if not 1 <= target <= len(stages):
+                        raise Invalid()
+                    # Position zero is temporary, inside the locked draft transaction.
+                    for source, dest in ((old,0),(target,old),(0,target)):
+                        t.run("UPDATE stages SET pos=? WHERE track=? AND pos=?", (dest,pid,source))
                 elif action == "publish":
                     requirements = [json.loads(r["requirements"]) for r in stages]
                     if len(stages) < 2 or not any(r["courses"] for r in requirements):

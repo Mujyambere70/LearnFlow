@@ -1,23 +1,60 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Learning paths')}}{% endblock %}
+{% macro draft(track) %}
+{{token()}}<input type="hidden" name="track" value="{{track.id}}"><input type="hidden" name="version" value="{{track.version}}">
+{% endmacro %}
+{% macro stage_form(track,stage=none) %}
+<form method="post">{{draft(track)}}
+{% if stage %}<input type="hidden" name="stage" value="{{stage.id}}">{% endif %}
+<input type="hidden" name="action" value="{{'edit' if stage else 'stage'}}">
+{{input('title','Stage name',stage.title if stage else '',extra='maxlength="120"')}}
+<details><summary>{{t('Choose courses')}}</summary>
+{% for k,v in courses.items() %}<label><input type="checkbox" name="courses" value="{{k}}" {% if stage and k in stage.courses %}checked{% endif %}><bdi translate="no">{{v}}</bdi></label>{% endfor %}</details>
+<details><summary>{{t('Choose coding problems')}}</summary>
+{% for k,v in exercises.items() %}<label><input type="checkbox" name="problems" value="{{k}}" {% if stage and k in stage.problems %}checked{% endif %}><bdi translate="no">{{v.title}}</bdi></label>{% endfor %}</details>
+{{submit('Save' if stage else 'Append stage')}}
+{% if stage %}<a href="/paths#track-{{track.id}}">{{t('Cancel')}}</a>{% endif %}
+</form>
+{% endmacro %}
 {% block body %}
 <div class="between"><h1>{{t('Learning paths')}}</h1><a href="/cohorts">{{t('Study cohorts')}} ↗</a></div>
+{% if conflict %}<p role="alert">{{t('The path changed. Review the latest stages before editing again.')}}</p>{% endif %}
 <p>{{t('Finish stages in order to earn badges. Course certificates verify completion records. Python passes come from your browser and count as practice.')}}</p>
-{% if manage %}<form class="panel row" method="post">{{action('create')}}{{input('title','Track title',extra='placeholder="Python Backend Engineer Track"')}}{{submit('Start a roadmap')}}</form>{% endif %}
+<form class="panel row" method="get">
+<label>{{t('Search paths and stages')}}<input type="search" name="q" value="{{q}}" maxlength="100" dir="auto"></label>
+{% if user.role=='student' %}{{select('status','Filter',{'all':t('All'),'new':t('Not joined'),'active':t('Active'),'finished':t('Completed')},status)}}
+{% elif manage %}{{select('status','Filter',{'all':t('All'),'draft':t('Draft'),'new':t('Published')},status)}}{% endif %}
+{{submit('Search')}}</form>
+{% if manage %}<form class="panel row" method="post">{{action('create')}}{{input('title','Track title',extra='maxlength="120"')}}{{submit('Start a roadmap')}}</form>{% endif %}
 <div class="cards">{% for track in tracks %}
-<article class="panel" id="track-{{track.id}}"><small>{{'Published' if track.published else 'Draft'}} · {{track.steps|length}} stages</small>
-<h2>{{track.title}}</h2>
-{% if track.started %}<progress value="{{track.steps|selectattr('earned')|list|length}}" max="{{track.steps|length}}" aria-label="Completed stages"></progress>{% endif %}
-{% for stage in track.steps %}<section class="milestone"><strong>{{stage.pos}} · {{stage.title}}</strong>
-{% if stage.earned %}<p class="badge">✓ Badge earned · {{date(stage.earned)}}</p>{% endif %}
-{% for k in stage.courses %}<p>Course · <a href="/course/{{k}}">{{courses.get(k,'Unavailable')}}</a></p>{% endfor %}
-{% for k in stage.problems %}<p>Practice · <a href="/code/{{k}}">{{exercises[k].title if k in exercises else k}}</a></p>{% endfor %}</section>{% endfor %}
-{% if track.cert %}<a class="btn" href="/paths/certificate/{{track.cert}}.pdf">Track certificate · PDF</a> <a href="/verify/track/{{track.cert}}">Verify</a>
+<article class="panel" id="track-{{track.id}}"><small>{{t('Published' if track.published else 'Draft')}} · {{t('Stages')}} · {{track.steps|length}}</small>
+<h2 dir="auto" translate="no">{{track.title}}</h2>
+{% if track.started %}<p>{{t('Completed')}} · <bdi>{{track.steps|selectattr('earned')|list|length}} / {{track.steps|length}}</bdi></p>
+<progress value="{{track.steps|selectattr('earned')|list|length}}" max="{{track.steps|length}}" aria-label="{{t('Completed')}}"></progress>
+{% if track.current %}<p><a href="#stage-{{track.current}}">{{t('Current stage')}}</a></p>{% endif %}{% endif %}
+{% if track.published and reports and (user.role=='owner' or track.author==user.id) %}
+<a href="/paths/{{track.id}}/progress">{{t('Path progress')}}</a>{% endif %}
+{% for stage in track.steps %}<section class="milestone" id="stage-{{stage.id}}">
+<h3>{{stage.pos}} · <bdi translate="no">{{stage.title}}</bdi></h3>
+{% if stage.earned %}<p class="badge">✓ {{t('Badge earned')}} · {{date(stage.earned)}}</p>
+{% elif track.current==stage.id %}<p class="badge">{{t('Current stage')}}</p>{% endif %}
+{% for k in stage.courses %}<p>{{t('Course')}} · {% if k in courses %}<a href="/course/{{k}}" translate="no">{{courses[k]}}</a>{% else %}{{t('Unavailable')}}{% endif %}
+{% if track.started and k in passed %} · <a href="/verify/{{passed[k]}}">✓ {{t('Verify')}}</a>{% endif %}</p>{% endfor %}
+{% for k in stage.problems %}<p>{{t('Practice')}} · {% if k in exercises %}<a href="/code/{{k}}" translate="no">{{exercises[k].title}}</a>{% else %}{{t('Unavailable')}}{% endif %}
+{% if track.started and k in solved %} · ✓ {{t('Solved')}}{% endif %}</p>{% endfor %}
+{% if not track.published and manage %}
+{% if edit==stage.id %}{{stage_form(track,stage)}}{% else %}
+<form class="row" method="post">{{draft(track)}}<input type="hidden" name="stage" value="{{stage.id}}">
+<a href="/paths?edit={{stage.id}}#stage-{{stage.id}}">{{t('Edit stage')}}</a>
+{% if not loop.first %}<button class="quiet" name="action" value="up">{{t('Move up')}}</button>{% endif %}
+{% if not loop.last %}<button class="quiet" name="action" value="down">{{t('Move down')}}</button>{% endif %}</form>
+{% endif %}{% endif %}</section>{% endfor %}
+{% if track.cert %}<a class="btn" href="/paths/certificate/{{track.cert}}.pdf">{{t('Download certificate')}} · PDF</a> <a href="/verify/track/{{track.cert}}">{{t('Verify')}}</a>
 {% elif track.published and not track.started and user.role=='student' %}<form method="post">{{action('join')}}<input type="hidden" name="track" value="{{track.id}}">{{submit('Join path')}}</form>
-{% elif not track.published and manage %}<form method="post">{{action('stage')}}<input type="hidden" name="track" value="{{track.id}}">
-{{input('title','Stage name')}}<details><summary>Choose courses</summary>{% for k,v in courses.items() %}<label><input type="checkbox" name="courses" value="{{k}}">{{v}}</label>{% endfor %}</details>
-<details><summary>Choose coding problems</summary>{% for k,v in exercises.items() %}<label><input type="checkbox" name="problems" value="{{k}}">{{v.title}}</label>{% endfor %}</details>
-{{submit('Append stage')}}</form><p>Include at least two stages and one course. Publication locks the stage list.</p>
-<form method="post" class="row">{{token()}}<input type="hidden" name="track" value="{{track.id}}"><button class="quiet" name="action" value="undo">Undo last</button><button name="action" value="publish">Publish</button></form>
-{% endif %}</article>{% else %}<p>{{t('No paths published yet.')}}</p>{% endfor %}</div>
+{% elif not track.published and manage %}
+{{stage_form(track)}}<p>{{t('Add at least two stages and one course. Publishing locks the stages.')}}</p>
+<form method="post" class="row">{{draft(track)}}
+{% if track.steps %}<button class="quiet" name="action" value="undo">{{t('Undo last')}}</button>{% endif %}
+<button name="action" value="publish">{{t('Publish')}}</button></form>
+{% endif %}</article>{% else %}<p>{{t('No records' if q or status!='all' else 'No paths published yet.')}}</p>{% endfor %}</div>
 {% endblock %}

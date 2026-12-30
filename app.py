@@ -31,7 +31,7 @@ def create_app(config=None):
         SESSION_COOKIE_SECURE=prod,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE=(
-            "None" if prod and os.getenv("APPLE_CLIENT_ID") else "Lax"
+            "None" if prod and all(sso.credentials("Apple")) else "Lax"
         ),
         MAX_CONTENT_LENGTH=32 * 1024 * 1024,
         MAX_FORM_MEMORY_SIZE=128000,

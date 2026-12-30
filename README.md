@@ -471,3 +471,25 @@ Stop cancels insertion of a pending scan. **Undo last insertion** restores the t
 ## Reviewing reminders
 
 In **Reminders**, mark a message unread to return to it later. This does not resend anything. Owners can open **Admin > Reminders > Reminder report** for the current status of entries created in the last 7 or 28 days. The CSV groups totals by channel without addresses or content. In-app counts cover posted notices. External acceptance cannot establish whether a recipient saw the message.
+
+## Choosing what appears in a portfolio
+
+Open **Portfolio**, save your headline privately and select the sections to share. A new public copy includes your name and headline. Projects, language results, course certificates, learning paths and Python practice are optional. Learning path verification can reveal the courses and programming problems in that path.
+
+**Private preview** shows the selected content before publication. **Selected sections · PDF** downloads that selection without publishing it. **Download PDF resume** still exports the complete private resume. If you change a saved portfolio, the previous link stops working. A published copy does not pick up later profile changes, awards or solves. You can replace or revoke it at any time. Copies downloaded by other people remain on their devices.
+
+New links last 7, 30 or 90 days, with 30 days selected initially. The server checks the deadline on every request. The reminder worker removes expired copies. Older live links still include all sections and future updates. The portfolio page identifies these links so their owners can replace them. Public copies are stored outside the general database preview and the application content archive. Include the new `portfolio_links` table when making a native database backup.
+
+## Managing learning paths
+
+Students can search path and stage titles, filter by enrollment or completion, and jump to the next stage. A check on an individual requirement does not skip the earlier stages. Badge order and the evidence required for a certificate remain unchanged.
+
+Draft authors can edit stage names and requirements or move a stage up and down. If another tab changed the draft, review the current order before resubmitting. Publishing locks the stages. **Path progress** and its CSV show active learner totals, badges earned and the number working toward each next badge. Owners can view every published path. Instructors can view their own. Managers need their own path, active path management and analytics grants, and any additional analytics page permission.
+
+## Finding and downloading notes
+
+Use **StudyMate > Notebook > Search and export notes**. Search matches the saved title or body. Select up to 15 notes on one page to download a private ZIP with numbered UTF-8 text files. Each file starts with the original title. Refresh your selection if a saved revision changes. Local drafts and unsynced edits are not included.
+
+## Sign-in settings
+
+Owners can open **Admin > Sign-in methods** to see each callback URL and the names of missing settings. An empty or whitespace-only value does not enable a provider. The page never prints credential values. A configured provider still needs a real sign-in test with the registered callback.

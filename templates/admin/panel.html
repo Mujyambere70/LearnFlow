@@ -4,7 +4,7 @@
 {% if items %}<div class="scroll" tabindex="0" role="region" aria-label="{{t('Records')}}"><table><thead><tr>{% for k in items[0] %}<th>{{k}}</th>{% endfor %}</tr></thead><tbody>
 {% for r in items %}<tr>{% for v in r.values() %}<td translate="no">{{v|string|truncate(160)}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>{{t('No records')}}</p>{% endif %}
 {% endmacro %}
-{% block work %}<nav class="row">{% for k,v in [('queue','Approval queue'),('users','Accounts'),('release','Running release'),('delivery','Reminders'),('settings','Settings'),('audit','Audit log'),('database','Database'),('backup','Backup')] %}<a href="#{{k}}">{{t(v)}}</a>{% endfor %}</nav>
+{% block work %}<nav class="row">{% for k,v in [('queue','Approval queue'),('users','Accounts'),('release','Running release'),('delivery','Reminders'),('providers','Sign-in methods'),('settings','Settings'),('audit','Audit log'),('database','Database'),('backup','Backup')] %}<a href="#{{k}}">{{t(v)}}</a>{% endfor %}</nav>
 <section class="panel" id="queue"><h2>{{t('Approval queue')}}</h2>
 {% for item in queue %}<form class="row" method="post">{{token()}}<input type="hidden" name="id" value="{{item.id}}"><a href="/course/{{item.id}}" translate="no">{{item.title}}</a>{{input('current_password','Current password','','password')}}<button name="action" value="approve">{{t('Approve')}}</button><button name="action" value="reject" class="outline">{{t('Reject')}}</button></form>{% else %}{{t('No records')}}{% endfor %}</section>
 <section class="panel" id="release">
@@ -34,6 +34,15 @@
 {% for channel in channels %}<p>{{channel}} · {{t('Configured' if channel in configured else 'Not configured')}}</p>{% endfor %}
 <h3>{{t('Pending, sending and failed deliveries')}}</h3>{{grid(deliveries)}}
 </section>
+<section class="panel" id="providers">
+<h2>{{t('Sign-in methods')}}</h2>
+<p>{{t('These checks show which settings are present. Test sign-in separately with each provider.')}}</p>
+<div class="cards">{% for item in sign_in_settings %}
+<section class="panel"><h3 translate="no">{{item.name}}</h3>
+<p>{{t('Missing settings' if item.missing else 'Configured')}}</p>
+{% for name in item.missing %}<p><code dir="ltr" translate="no">{{name}}</code></p>{% endfor %}
+<p>{{t('Callback URL')}}</p><code dir="ltr" translate="no">{{item.callback}}</code>
+</section>{% endfor %}</div></section>
 <section class="panel" id="users"><h2>{{t('Accounts')}}</h2>
 <a href="/admin/team">Manage team</a></section>
 <form method="post" enctype="multipart/form-data" id="settings" class="panel">{{action('settings')}}<h2>{{t('Settings')}}</h2>{{input('brand','Brand',site.brand)}}{{input('accent','Accent',site.accent,'color')}}{{input('logo','Logo',type='file',required=false)}}<div class="row">{% for k,name in langs.items() %}<label><input type="checkbox" value="{{k}}" name="languages" {% if k in site.languages.split(',') %}checked{% endif %}>{{name}}</label>{% endfor %}</div>{{input('current_password','Current password','','password')}}{{submit()}}</form>

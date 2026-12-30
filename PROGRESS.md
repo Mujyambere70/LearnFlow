@@ -286,3 +286,11 @@ Nine focused tests passed on SQLite and PostgreSQL. The browser checks covered 1
 Run 40 passed the database and browser suites. The packaged video test expected 15 timestamps on the last page and got 14. I reproduced it with a local HTTP response that sent 114 complete cues and held the final one back. The browser eventually had 115 cues while the transcript still counted 114.
 
 The player now offers the plain text immediately. It builds the timestamp list once the track finishes loading and reapplies the current search. I kept the original page-size check and added a split response to the browser test. Searching for the last segment during the delay now finds it without another keystroke when the track completes.
+
+## Portfolio privacy, path progress and notebook exports
+
+I added a preview so learners can check exactly which sections they want to share or save as a PDF. I tested a published copy after the learner changed their work. The copy stayed the same. I also checked expiry, replacement and revocation. The portfolio page warns learners when an older link still shows live updates.
+
+I tested editing a path in two tabs, moving stages and trying to change the published order. I checked the progress report and its CSV with different roles and grants. The notebook check found saved text, downloaded a ZIP and rejected a stale selection after a note changed. I also checked that the Owner can see missing sign-in settings without revealing their values.
+
+All 11 focused tests passed locally on SQLite and PostgreSQL. In a separate PostgreSQL run, 64 simulated learners completed 7,488 operations. Only 32 shared their work and the instructor report counted 32. I checked that private notes stayed out of public copies and compared all rows across 61 tables after restoring the database. These timings and counts came from a test environment.

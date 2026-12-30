@@ -38,13 +38,22 @@ OAUTH = {
 }
 
 
+def credentials(name):
+    prefix = name.upper()
+    return tuple(os.getenv(prefix+suffix, "").strip() for suffix in ("_CLIENT_ID","_CLIENT_SECRET"))
+
+
 def setup(app, store, signin):
     oauth = OAuth(app)
     enabled = {}
+    settings = []
+    app.extensions["sign_in_settings"] = settings
     for name in [*OIDC, *OAUTH]:
-        prefix = name.upper()
-        client = os.getenv(prefix + "_CLIENT_ID")
-        secret = os.getenv(prefix + "_CLIENT_SECRET")
+        client, secret = credentials(name)
+        missing = [name.upper()+suffix for suffix, value in
+                   (("_CLIENT_ID",client),("_CLIENT_SECRET",secret)) if not value]
+        settings.append(dict(name=name,missing=missing,
+                             callback=app.config["ORIGIN"] + "/auth/" + name + "/callback"))
         if not (client and secret):
             continue
         if name in OIDC:

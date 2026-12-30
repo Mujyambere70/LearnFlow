@@ -2,17 +2,50 @@
 {% block title %}{{data.name}} · {{t('Portfolio')}}{% endblock %}
 {% block body %}
 <article class="narrow">
-{% if private %}<div class="between"><h1>{{t('My portfolio')}}</h1><a href="/achievements">{{t('My certificates')}}</a><a class="btn" href="/portfolio/resume.pdf">{{t('Download PDF resume')}}</a></div>
-<details class="panel" {% if not data.headline %}open{% endif %}><summary>{{t('Edit portfolio')}}</summary>
-<form method="post">{{action('save')}}{{input('headline','Skill headline',data.headline or '')}}{{area('projects','Projects and skills',data.projects or '',false)}}{{area('languages','Language results, test and score',data.languages or '',false)}}
-<p>Saving makes your profile private and invalidates the previous link.</p>{{submit('Save privately')}}</form></details>
-{% if data.public_id %}<div class="panel"><a href="/p/{{data.public_id}}">{{origin}}/p/{{data.public_id}}</a>
-<form method="post">{{action('revoke')}}{{submit('Revoke public sharing')}}</form></div>
-{% elif data.headline %}<form class="panel" method="post">{{action('publish')}}<p>Anyone with the link can see your name, profile, projects, scores, course and track certificates, and current and future Python solves.</p>{{submit('Publish public link')}}</form>{% endif %}{% endif %}
-<section class="panel"><small>LearnFlow · Skills portfolio</small><h2>{{data.name}}</h2><p>{{data.headline or ''}}</p>
-{% if data.projects %}<h3>Projects and skills · Self-reported</h3><p class="preline">{{data.projects}}</p>{% endif %}
-{% if data.languages %}<h3>Language scores · Self-reported</h3><p class="preline">{{data.languages}}</p>{% endif %}
-<h3>Recorded course completions</h3>{% for c in data.courses %}<p><a href="/verify/{{c.id}}">{{c.title}} ↗</a></p>{% else %}<p>None yet</p>{% endfor %}
-{% for c in data.tracks %}<p>Track · <a href="/verify/track/{{c.id}}">{{c.title}} ↗</a></p>{% endfor %}
-<h3>Python · Browser-reported practice only</h3><p>{{data.solved|join(', ') or 'No solves yet'}}</p>
+{% if private %}
+<div class="between"><h1>{{t('My portfolio')}}</h1><a href="/achievements">{{t('My certificates')}}</a><a href="/portfolio/resume.pdf">{{t('Download PDF resume')}}</a></div>
+{% if invalid %}<section class="panel" role="alert"><p>{{t('Your changes were not saved')}}</p>
+<p>{{t('The portfolio changed. Review the latest version before trying again.' if conflict else 'Check your entries and try again.')}}</p>
+{% if typed %}<p>{{t('Your draft')}}</p>{% for k in ('headline','projects','languages') %}<p class="preline" dir="auto" translate="no">{{typed.get(k,'')}}</p>{% endfor %}{% endif %}</section>{% endif %}
+<details class="panel" {% if not data.headline or invalid %}open{% endif %}><summary>{{t('Edit portfolio')}}</summary>
+{% set form=typed if typed and not conflict else data %}
+<form method="post">{{action('save')}}<input type="hidden" name="version" value="{{data.version}}">
+{{input('headline','Skill headline',form.headline or '',extra='maxlength="130"')}}
+{{area('projects','Projects and skills',form.projects or '',false)}}{{area('languages','Language results, test and score',form.languages or '',false)}}
+<p>{{t('Saving makes your profile private and invalidates the previous link.')}}</p>{{submit('Save privately')}}</form></details>
+{% if data.public_id %}<section class="panel"><h2>{{t('Public link')}}</h2>
+<a dir="ltr" href="/p/{{data.public_id}}">{{origin}}/p/{{data.public_id}}</a>
+<p>{% if data.expires %}{{t('Expires')}} · {{data.expires|utc}}{% else %}{{t('This older link shares all sections and future updates.')}}{% endif %}</p>
+<form method="post">{{action('revoke')}}<input type="hidden" name="version" value="{{data.version}}">{{submit('Revoke public sharing')}}</form></section>
+{% elif data.expires %}<p role="status">{{t('Link expired')}}</p>{% endif %}
+{% if data.headline %}
+<form class="panel" method="post">{{token()}}<input type="hidden" name="version" value="{{data.version}}">
+<h2>{{t('Choose what to share')}}</h2>
+<p>{{t('Your name and headline are included. New achievements stay private until you publish again.')}}</p>
+{% for k,label in [('projects','Projects and skills'),('languages','Language results, test and score'),('courses','Course certificates'),('tracks','Learning paths'),('solved','Python practice')] %}
+<label><input type="checkbox" name="section" value="{{k}}"> {{t(label)}}</label>
+{% endfor %}
+<p>{{t('Path verification can show related course certificates and coding tasks.')}}</p>
+{{select('days','Link duration',{'7':t('7 days'),'30':'30 ' ~ t('days'),'90':'90 ' ~ t('days')},'30')}}
+<p>{{t('Anyone with the link can view this copy. A new link replaces the previous one.')}}</p>
+<div class="row"><button name="action" value="preview" class="quiet">{{t('Private preview')}}</button>
+<button name="action" value="selected_pdf" class="quiet">{{t('Selected sections')}} · PDF</button>
+<button name="action" value="share">{{t('Publish public link')}}</button></div></form>
+{% endif %}
+{% elif preview %}
+<h1>{{t('Private preview')}}</h1>
+<p>{{t('Anyone with the link can view this copy. A new link replaces the previous one.')}}</p>
+<form method="post">{{token()}}<input type="hidden" name="version" value="{{version}}">
+<input type="hidden" name="days" value="{{days}}">
+{% for field in sections %}<input type="hidden" name="section" value="{{field}}">{% endfor %}
+<div class="row"><a href="/portfolio">{{t('Edit portfolio')}}</a>
+<button name="action" value="selected_pdf" class="quiet">{{t('Selected sections')}} · PDF</button>
+<button name="action" value="share">{{t('Publish public link')}} · {{days}} {{t('days')}}</button></div></form>
+{% else %}<h1>{{t('Portfolio')}}</h1>{% endif %}
+<section class="panel"><h2 translate="no" dir="auto">{{data.name}}</h2><p dir="auto" translate="no">{{data.headline or ''}}</p>
+{% if data.projects %}<h3>{{t('Projects and skills')}} · {{t('Self-reported')}}</h3><p class="preline" dir="auto" translate="no">{{data.projects}}</p>{% endif %}
+{% if data.languages %}<h3>{{t('Language results, test and score')}} · {{t('Self-reported')}}</h3><p class="preline" dir="auto" translate="no">{{data.languages}}</p>{% endif %}
+{% if data.courses %}<h3>{{t('Course certificates')}}</h3>{% for c in data.courses %}<p><a href="/verify/{{c.id}}" translate="no">{{c.title}} ↗</a></p>{% endfor %}{% endif %}
+{% if data.tracks %}<h3>{{t('Learning paths')}}</h3>{% for c in data.tracks %}<p><a href="/verify/track/{{c.id}}" translate="no">{{c.title}} ↗</a></p>{% endfor %}{% endif %}
+{% if data.solved is defined %}<h3>Python · {{t('Client-reported practice')}}</h3><p translate="no">{{data.solved|join(', ') or t('No records')}}</p>{% endif %}
 </section></article>{% endblock %}

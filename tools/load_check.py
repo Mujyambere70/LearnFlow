@@ -44,6 +44,13 @@ def sample(url, readers):
             session["sid"] = sid
         store.join(store.current(sid), cid, {})
         store.enter(uid, dict(action="join", code=invite))
+        client.notebook_marker = f"private-notebook-{i:04}"
+        store.save_note(uid,dict(title="Study note",body=client.notebook_marker))
+        store.save_portfolio(uid,dict(action="save",headline=f"Student {i}",
+                                      projects=f"Portfolio project {i}",languages=client.notebook_marker))
+        store.save_portfolio(uid,MultiDict(dict(action="share",section="projects",days="7",
+                                                version=store.portfolio(uid)["version"])))
+        client.public_page = "/p/" + store.portfolio(uid)["public_id"]
         clients.append(client)
         store.preferences(uid, MultiDict({"channel":"inapp"}))
         with store.tx(True) as tx:
@@ -56,11 +63,16 @@ def sample(url, readers):
         times = []
         with client.session_transaction() as session:
             session["csrf"] = csrf = secrets.token_hex(32)
-        for url in ("/", "/analytics", "/paths", "/notifications", "/lesson/"+lid,
+        for url in ("/", "/study/notes/library", client.public_page, "/analytics", "/paths", "/notifications", "/lesson/"+lid,
                     "/planner?page=1", "/planner?view=overdue&page=1",
                     "/study/practice", "/results", "/course/"+cid+"/results", "/code/howler") * 4:
             start = perf_counter()
             result = client.get(url)
+            if url == client.public_page and "private-notebook-" in result.text:
+                raise RuntimeError("Unselected section appeared in a public copy")
+            if url == "/study/notes/library" and (
+                    result.text.count("private-notebook-") != 1 or client.notebook_marker not in result.text):
+                raise RuntimeError("Notebook isolation failed")
             if result.status_code != 200:
                 raise RuntimeError(url)
             if url.startswith("/planner") and result.text.count('class="deadline-link"') != 20:

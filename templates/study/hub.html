@@ -2,7 +2,7 @@
 {% block head %}
 <link rel="stylesheet" href="/static/study.css">
 <script defer src="/static/study.js"></script>
-{% if tab=='notes' %}<script defer src="/static/lecture_ocr.js"></script>{% endif %}
+{% if tab=='notes' and request.endpoint=='study_tab' %}<script defer src="/static/lecture_ocr.js"></script>{% endif %}
 {% endblock %}
 {% block title %}{{t(study_tabs[tab])}} · StudyMate{% endblock %}
 {% macro course_picker(optional=true) %}

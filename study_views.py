@@ -1,6 +1,8 @@
 """One study hub, with shareable tab URLs and private records."""
 
 import json
+from io import BytesIO
+from zipfile import ZipFile, ZIP_DEFLATED
 from flask import g, request, render_template, redirect, url_for, abort, Response
 from db import Invalid, Missing, now
 from study_store import BUILTIN, SCALES, NoteConflict, SemesterConflict, grade_target
@@ -24,6 +26,33 @@ TERMS = {
 
 def setup(app, s, require):
     app.jinja_env.globals.update(study_tabs=TABS, study_terms=TERMS)
+
+    @app.route("/study/notes/library", methods=["GET", "POST"])
+    @require()
+    def note_library():
+        uid = g.user["id"]
+        # Keep the search phrase out of URLs and request logs.
+        query = request.form.get("q", "").strip()[:100]
+        page = max(0, min(request.form.get("page", 0, type=int), 100000))
+        error = None
+        if request.form.get("action") == "export":
+            try:
+                notes = s.selected_notes(uid, request.form.getlist("selected"))
+            except NoteConflict:
+                error = "A note changed. Check the list and select it again."
+            except Invalid:
+                error = "Select up to 15 notes."
+            else:
+                buffer = BytesIO()
+                with ZipFile(buffer,"w",compression=ZIP_DEFLATED) as archive:
+                    for i, note in enumerate(notes, 1):
+                        # Titles are untrusted text and never become paths.
+                        archive.writestr(f"LearnFlow-{i:02}.txt", note["title"]+"\n\n"+note["body"])
+                return Response(buffer.getvalue(), mimetype="application/zip",
+                                headers={"Content-Disposition":"attachment; filename=LearnFlow-notes.zip"})
+        rows, more = s.search_notes(uid, query, page)
+        return render_template("study/library.html", tab="notes", rows=rows, more=more,
+                               page=page, q=query, error=error), 409 if error else 200
 
     @app.get("/study/deck/<deck>/cards")
     @require()

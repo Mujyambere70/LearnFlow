@@ -7,7 +7,8 @@ from assistant_search import ask
 from cohorts import SubmissionConflict, access
 from learning_record import csv_download, stamp as utc_stamp
 from certificates import pdf
-from portfolio import resume
+from portfolio import resume, PortfolioConflict
+from paths import PathConflict
 from reminders import CHANNELS, configured_channels
 
 
@@ -21,9 +22,38 @@ def setup(app, s, require):
     @require()
     def paths():
         if request.method == "POST":
-            pid = s.path_action(g.user["id"], request.form)
+            try:
+                pid = s.path_action(g.user["id"], request.form)
+            except PathConflict:
+                return render_template("ecosystem/paths.html", conflict=True, **s.paths(g.user)), 409
             return redirect("/paths#track-" + pid, 303)
-        return render_template("ecosystem/paths.html", **s.paths(g.user))
+        context = s.paths(g.user)
+        term = request.args.get("q","").strip()[:100]
+        status = request.args.get("status", "all")
+        if status not in ("all","active","finished","new","draft"):
+            raise Invalid()
+        def matches(track):
+            state = ("draft" if not track["published"] else "finished" if track["cert"]
+                     else "active" if track["started"] else "new")
+            titles = [track["title"]] + [step["title"] for step in track["steps"]]
+            return status in ("all",state) and any(term.casefold() in v.casefold() for v in titles)
+        context["tracks"] = [track for track in context["tracks"] if matches(track)]
+        return render_template("ecosystem/paths.html", q=term, status=status,
+                               edit=request.args.get("edit"), **context)
+
+    @app.get("/paths/<pid>/progress")
+    @app.get("/paths/<pid>/progress.csv")
+    @require("owner","instructor","manager")
+    def path_progress(pid):
+        track, rows = s.path_report(g.user["id"], pid)
+        if request.path.endswith(".csv"):
+            def export():
+                yield ("Learning path","Position","Stage","Active learners","Badge earned","Current stage")
+                for row in rows:
+                    yield (track["title"],row["pos"],row["title"],row["learners"],
+                           row["completed"],row["current"])
+            return csv_download("LearnFlow-path",export())
+        return render_template("ecosystem/path_progress.html",track=track,rows=rows)
 
     @app.get("/verify/track/<code>")
     def verify_track(code):
@@ -206,12 +236,29 @@ def setup(app, s, require):
             )
         return "", 204
 
+    def portfolio_pdf(data):
+        return Response(resume(data, origin), mimetype="application/pdf",
+                        headers={"Content-Disposition": "attachment; filename=LearnFlow-resume.pdf"})
+
     @app.route("/portfolio", methods=["GET", "POST"])
     @require("student")
     def portfolio():
         uid = g.user["id"]
         if request.method == "POST":
-            s.save_portfolio(uid, request.form)
+            try:
+                selected = s.save_portfolio(uid, request.form)
+            except Invalid as error:
+                return render_template("ecosystem/portfolio.html", data=s.portfolio(uid),
+                                       private=True, origin=origin, invalid=True,
+                                       conflict=isinstance(error, PortfolioConflict),
+                                       typed=request.form if request.form.get("action") == "save" else None
+                                       ), 409 if isinstance(error, PortfolioConflict) else 400
+            if request.form.get("action") == "selected_pdf":
+                return portfolio_pdf(selected)
+            if request.form.get("action") == "preview":
+                return render_template("ecosystem/portfolio.html", data=selected, private=False,
+                                       preview=True, version=request.form["version"],
+                                       days=request.form["days"], sections=request.form.getlist("section"))
             return redirect("/portfolio", 303)
         return render_template(
             "ecosystem/portfolio.html",
@@ -232,13 +279,7 @@ def setup(app, s, require):
     @app.get("/portfolio/resume.pdf")
     @require("student")
     def resume_pdf():
-        return Response(
-            resume(s.portfolio(g.user["id"]), origin),
-            mimetype="application/pdf",
-            headers={
-                "Content-Disposition": "attachment; filename=LearnFlow-resume.pdf"
-            },
-        )
+        return portfolio_pdf(s.portfolio(g.user["id"]))
 
     @app.post("/api/ask")
     @require()
