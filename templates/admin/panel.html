@@ -41,6 +41,8 @@
 <section class="panel"><h3 translate="no">{{item.name}}</h3>
 <p>{{t('Missing settings' if item.missing else 'Configured')}}</p>
 {% for name in item.missing %}<p><code dir="ltr" translate="no">{{name}}</code></p>{% endfor %}
+{% if item.name in verified_providers %}<p>{{t('Last successful provider sign-in or connection')}} · {{verified_providers[item.name]|utc}}</p>
+{% elif not item.missing %}<p>{{t('No completed sign-in recorded yet')}}</p>{% endif %}
 <p>{{t('Callback URL')}}</p><code dir="ltr" translate="no">{{item.callback}}</code>
 </section>{% endfor %}</div></section>
 <section class="panel" id="users"><h2>{{t('Accounts')}}</h2>

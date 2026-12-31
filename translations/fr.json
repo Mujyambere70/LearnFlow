@@ -710,5 +710,18 @@
   "Download extra text": "Télécharger le texte en surplus",
   "Automatic cropping failed. You can still read the original preview.": "Le recadrage a échoué. Vous pouvez lire le texte de l’image initiale.",
   "A lesson, review or personal task was due on this date.": "Une leçon, une révision ou une tâche personnelle était prévue ce jour-là.",
-  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "Activez les notifications dans l’application. Un rappel privé par jour UTC pour les leçons, révisions et tâches personnelles à terminer ce jour-là."
+  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "Activez les notifications dans l’application. Un rappel privé par jour UTC pour les leçons, révisions et tâches personnelles à terminer ce jour-là.",
+  "Sample recognized": "Exemple reconnu",
+  "Sample not recognized. Try one language.": "Exemple non reconnu. Essayez une langue.",
+  "Test scanner on this device": "Tester le scanner sur cet appareil",
+  "Uses a sample image. Your notes stay unchanged.": "Une image de test est utilisée. Vos notes restent intactes.",
+  "Test Web Push": "Tester les notifications web",
+  "Receipt confirmed": "Réception confirmée",
+  "Notification code (valid for 10 minutes)": "Code de notification (valable 10 minutes)",
+  "Confirm receipt": "Confirmer la réception",
+  "Send test to my subscribed browser": "Envoyer un test à mon navigateur abonné",
+  "Check failed. Wait a minute before retrying.": "Échec de la vérification. Réessayez dans une minute.",
+  "Last successful provider sign-in or connection": "Dernière connexion ou association réussie",
+  "No completed sign-in recorded yet": "Aucune connexion enregistrée",
+  "profile updated by Owner": "Profil modifié par le propriétaire"
 }

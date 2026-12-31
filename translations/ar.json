@@ -710,5 +710,18 @@
   "Download extra text": "تنزيل النص الإضافي",
   "Automatic cropping failed. You can still read the original preview.": "تعذر القص التلقائي. يمكنك قراءة النص من المعاينة الأصلية.",
   "A lesson, review or personal task was due on this date.": "كان موعد درس أو مراجعة أو مهمة شخصية في هذا التاريخ.",
-  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "فعّل الإشعارات داخل التطبيق. تذكير خاص واحد يوميًا بالتوقيت العالمي للدروس والمراجعات والمهام الشخصية المستحقة في ذلك اليوم."
+  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "فعّل الإشعارات داخل التطبيق. تذكير خاص واحد يوميًا بالتوقيت العالمي للدروس والمراجعات والمهام الشخصية المستحقة في ذلك اليوم.",
+  "Sample recognized": "تم التعرف على العينة",
+  "Sample not recognized. Try one language.": "تعذر التعرف على العينة. جرّب لغة واحدة.",
+  "Test scanner on this device": "اختبار الماسح على هذا الجهاز",
+  "Uses a sample image. Your notes stay unchanged.": "يستخدم صورة تجريبية. لن تتغير ملاحظاتك.",
+  "Test Web Push": "اختبار إشعارات الويب",
+  "Receipt confirmed": "تم تأكيد الاستلام",
+  "Notification code (valid for 10 minutes)": "رمز الإشعار (صالح لمدة 10 دقائق)",
+  "Confirm receipt": "تأكيد الاستلام",
+  "Send test to my subscribed browser": "إرسال اختبار إلى متصفحي المشترك",
+  "Check failed. Wait a minute before retrying.": "فشل التحقق. أعد المحاولة بعد دقيقة.",
+  "Last successful provider sign-in or connection": "آخر تسجيل دخول أو ربط ناجح",
+  "No completed sign-in recorded yet": "لم يتم تسجيل دخول ناجح بعد",
+  "profile updated by Owner": "عدّل المالك الملف الشخصي"
 }

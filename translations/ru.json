@@ -710,5 +710,18 @@
   "Download extra text": "Скачать оставшийся текст",
   "Automatic cropping failed. You can still read the original preview.": "Не удалось обрезать фото. Можно распознать текст на исходном изображении.",
   "A lesson, review or personal task was due on this date.": "На эту дату был запланирован урок, повторение или личное задание.",
-  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "Включите уведомления в приложении. Одно личное напоминание в день по UTC для незавершённых уроков, повторений и личных заданий на этот день."
+  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "Включите уведомления в приложении. Одно личное напоминание в день по UTC для незавершённых уроков, повторений и личных заданий на этот день.",
+  "Sample recognized": "Образец распознан",
+  "Sample not recognized. Try one language.": "Образец не распознан. Выберите один язык.",
+  "Test scanner on this device": "Проверить сканер на этом устройстве",
+  "Uses a sample image. Your notes stay unchanged.": "Используется пример изображения. Заметки не изменятся.",
+  "Test Web Push": "Проверка веб-уведомлений",
+  "Receipt confirmed": "Получение подтверждено",
+  "Notification code (valid for 10 minutes)": "Код из уведомления (действует 10 минут)",
+  "Confirm receipt": "Подтвердить получение",
+  "Send test to my subscribed browser": "Отправить тест в подключённый браузер",
+  "Check failed. Wait a minute before retrying.": "Проверка не удалась. Повторите через минуту.",
+  "Last successful provider sign-in or connection": "Последний успешный вход или привязка",
+  "No completed sign-in recorded yet": "Успешных входов пока нет",
+  "profile updated by Owner": "Владелец изменил профиль"
 }

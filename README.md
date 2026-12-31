@@ -531,3 +531,21 @@ For a sideways photo, select **Rotate right** before extracting text. You can st
 Reload any Builder tabs opened before the upgrade to get the new edit check. If another editor changes the course first, Builder keeps their save and shows your submitted text on a conflict page. Copy what you need, open the latest version, and select any files again. The check applies to the whole course, even when two editors work in different modules. Moderation, confirmed CSV edits and content restores also invalidate open forms.
 
 The application creates review_plans, course_edits, note_history_settings and note_versions at startup. Use a native database backup for full recovery. These tables are outside the content archive. Restoring content keeps existing history for matching notes with the same owner and advances their revision. Notes missing from the archive and their histories are removed.
+
+## Editing another member
+
+Under **Admin > Team**, search by name, role or email. Open the member and choose **Edit personal details**. The Owner can correct the name, phone, learning goals or bio, replace or remove a photo, change the activity filter for staff and correct an existing password account's login email. The page also supports clearing a temporary login lock and signing a member out on all devices. Role, activation and deletion controls remain in Team. Managers cannot edit another member's profile.
+
+Confirm with your own Owner password. A concurrent change returns the latest details for review. Changes end the member's sessions and pending account connections. An email change cancels pending email reminders and removes the old subscription. The member can subscribe again. Audit events record field names without copying their private contents. The member can see the change in recent sign-in activity.
+
+Passwords, two-step verification and provider links remain under the member's control. Someone using only a provider can set up email in **Sign-in methods** after proving control of their existing identity.
+
+## Checking live integrations
+
+**Admin > Sign-in methods** shows the last completed sign-in or connection per provider since this feature was installed. An attempted redirect, a cancelled login and a pending choice do not count. To connect an existing account, start from **Sign-in methods** while signed in. Use the exact callback addresses in the table above. Client IDs and secrets belong in the host's secret settings. Leave unregistered providers disabled. Do not purchase memberships or enable billable plans for this configuration.
+
+**Reminders > Delivery settings** offers Web Push on the production HTTPS site. With no VAPID environment settings, the app generates an identity once, encrypts the private key in the database and shares it with the scheduled worker. Existing operator settings take priority. Partial settings disable automatic setup. Preserve the application secret and a native database backup together in secure storage. Changing the secret without migrating encrypted data can disable push and other features.
+
+Select Web Push, save, grant browser permission and choose **Send test to my subscribed browser**. Enter the eight digits shown in the notification within ten minutes. Only that confirmation marks receipt. Each account can request one test per minute. Changing the subscription clears the previous confirmation. Tests use the saved browser destination. They send no course data. Email and Telegram still need their own operator settings.
+
+**StudyMate > Notebook > Test scanner on this device** runs a local OCR sample with the selected language. It shows the elapsed time in milliseconds and leaves the note and preview intact. The first run may include model loading. A sample result cannot measure the memory needed for a particular camera photo. Use the smaller preview for large photos.

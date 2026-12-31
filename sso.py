@@ -1,6 +1,7 @@
 """Only operators can set OAuth endpoints and credentials. Never link accounts by email."""
 
 import os
+import requests
 from account_links import ConnectionConflict
 from authlib.integrations.flask_client import OAuth
 from authlib.integrations.base_client.errors import OAuthError
@@ -117,14 +118,22 @@ def setup(app, store, signin):
                 profile = token["userinfo"]
                 subject = profile["sub"]
             else:
-                resp = client.get(OAUTH[name][2], token=token, timeout=10)
+                if name == "Yandex":
+                    # Yandex ID requires the OAuth authorization scheme.
+                    resp = requests.get(OAUTH[name][2],
+                                        headers={"Authorization":"OAuth " + token["access_token"]},
+                                        timeout=10, allow_redirects=False)
+                else:
+                    resp = client.get(OAUTH[name][2], token=token, timeout=10, allow_redirects=False)
+                if resp.is_redirect is True:
+                    raise Invalid()
                 resp.raise_for_status()
                 profile = resp.json()
                 subject = profile["id"]
             if (not subject or not isinstance(subject, (str, int)) or isinstance(subject, bool)
                     or len(str(subject)) > 512 or "\0" in str(subject)):
                 raise Invalid()
-            display = str(profile.get("name") or profile.get("login") or name)[:64].replace("\0", "")
+            display = str(profile.get("name") or profile.get("display_name") or profile.get("login") or name)[:64].replace("\0", "")
         except (OAuthError, RequestException, ValueError, KeyError, TypeError, AttributeError):
             return render_template("public/connection_error.html", conflict=False), 400
         try:

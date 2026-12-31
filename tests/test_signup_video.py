@@ -28,7 +28,8 @@ class SignupVideo(PlatformCase):
         names = [*OAUTH, *OIDC]
         env = {n.upper()+"_CLIENT_"+k: key() for n in names for k in ("ID","SECRET")}
         clients = {n: MagicMock() for n in names}
-        with patch.dict(os.environ, env, clear=True), patch("sso.OAuth") as oauth:
+        with (patch.dict(os.environ, env, clear=True), patch("sso.OAuth") as oauth,
+              patch("sso.requests.get") as yandex):
             oauth.return_value.register.side_effect = lambda name, **opts: clients[name]
             self.app = create_app(dict(DATABASE_URL=self.s.url, TESTING=True, SECRET_KEY=key()))
             self.c = self.app.test_client()
@@ -38,7 +39,9 @@ class SignupVideo(PlatformCase):
                     self.assertIn('/auth/'+n+'"', self.c.get(path).text)
                 client = clients[n]
                 info = dict(sub="42", id=42, name="Learner", email="admin@learnflow.demo")
-                client.authorize_access_token.return_value = {"userinfo": info}
+                client.authorize_access_token.return_value = {"userinfo": info, "access_token": "local"}
+                if n == "Yandex":
+                    yandex.return_value.json.return_value = info
                 client.get.return_value.json.return_value = info
                 client.authorize_redirect.return_value = redirect("/mock")
                 ids = []
@@ -65,6 +68,8 @@ class SignupVideo(PlatformCase):
                 self.assertEqual(ids[0], ids[1])
                 seen.add(ids[0])
             self.assertEqual(len(seen), len(names))
+            self.assertEqual(yandex.call_count,2)
+            self.assertEqual(yandex.call_args.kwargs["headers"]["Authorization"], "OAuth local")
 
     def test_clips_and_caption_files(self):
         for slug in CLIPS:

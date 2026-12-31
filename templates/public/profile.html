@@ -2,6 +2,7 @@
 {% block title %}{{t('Profile')}}{% endblock %}
 {% block body %}<section class="narrow"><h1>{{t('Profile')}}</h1><p>{% if not user.email.endswith("@sso.invalid") %}{{user.email}} ·{% endif %} {{t(user.role)}}</p>
 <a class="btn" href="/connections">{{t('Sign-in methods')}}</a>
+{% if details.avatar %}<img width="80" alt="" src="data:image/png;base64,{{details.avatar}}">{% endif %}
 <form class="panel" method="post">{{ action('profile') }}{{ input('name','Name',user.name) }}{% include "public/details.html" %}{{ submit() }}</form>
 <form class="panel" method="post">{{ action('otp') }}<h2>{{t('Two-step verification')}}</h2>
 {% if not user.secured %}<p>{{t('Add this key to your authenticator app, then enter its code.')}}</p><code dir="ltr">{{ session.seed }}</code>{% endif %}

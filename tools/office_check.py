@@ -53,6 +53,24 @@ def check(folder):
                 assert commit.inner_text() == "a"*12
                 assert commit.get_attribute("href").endswith("/commit/"+"a"*40)
                 assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            owner.goto(base + "/admin/team")
+            owner.fill("#member-filter input","student@learnflow.demo")
+            assert owner.locator("[data-member]:visible").count() == 1
+            owner.locator("[data-member]:visible > summary").click()
+            with owner.expect_navigation():
+                owner.locator("[data-member]:visible a.btn").click()
+            owner.fill('input[name=full_name]',"Updated student")
+            owner.fill('textarea[name=bio]',"New learning goals")
+            owner.fill('input[name=current_password]',pwd)
+            with owner.expect_navigation():
+                owner.get_by_role("button",name="Save member details").click()
+            assert owner.input_value("input[name=full_name]") == "Updated student"
+            assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            student = signin("student@learnflow.demo")
+            student.goto(base + "/profile")
+            assert student.input_value("textarea[name=bio]") == "New learning goals"
+            student.close()
+            print("Owner search, member edits and learner profile passed at 390px.")
             owner.goto(base + "/admin/abilities")
             owner.check('input[value="cms.manage"]')
             f = owner.locator("#manager-" + uid)

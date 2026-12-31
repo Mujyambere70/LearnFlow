@@ -314,3 +314,13 @@ I added optional history for individual notes and used the same save logic for t
 I checked 84 views at 320 and 390 pixels in six languages with axe and verified 36 access denials. I tested English and Russian OCR, photo rotation, saving extra text and a simulated crop failure. These were browser checks. Physical phone memory limits and camera behavior still need device testing.
 
 In a local PostgreSQL run, 80 simulated learners completed 5,200 timed operations. The median was 829 ms and the 95th percentile was 1,558 ms. I restored the database into a second local database and compared all 68 tables, including 80 earlier note versions. The timings apply to this test machine.
+
+## Member editing and integration checks
+
+I added a searchable Team page and an Owner form for the account and profile fields. I tested a stale edit, duplicate email, invalid phone number, photo removal, an expired access path and a Manager with data editing rights. I used a 390 pixel browser window to edit a learner's details and opened the learner's profile in a separate session to verify the result.
+
+I changed the Yandex profile request to use its OAuth header. I tested the callback locally and recorded a provider success only after the account connection completed. The Owner can now distinguish a configured provider from one that has completed a connection.
+
+I added a Web Push receipt test and exercised the push library with a local transport. A second app instance loaded the same sender identity. Replacing a subscription invalidated the earlier receipt. A failed send removed the pending check. The scheduled worker clears expired codes.
+
+I tested a local scanner sample, English and Russian OCR, a smaller bitmap for large PNG and JPEG files, and cancellation. The browser test used simulated memory settings. A physical phone and an external browser receipt still need separate confirmation.

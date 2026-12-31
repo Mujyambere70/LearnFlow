@@ -37,7 +37,7 @@ DELAYS = (60, 300, 1800, 7200)
 CHANNELS = ("inapp", "email", "telegram", "push")
 
 
-def configured_channels():
+def configured_channels(push=None):
     configured = {"inapp"}
     if os.getenv("MAIL_FROM") and (os.getenv("BREVO_API_KEY") or all(
         os.getenv(k) for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD")
@@ -45,7 +45,7 @@ def configured_channels():
         configured.add("email")
     if os.getenv("TELEGRAM_BOT_TOKEN"):
         configured.add("telegram")
-    if all(os.getenv(k) for k in ("VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT")):
+    if push or all(os.getenv(k) for k in ("VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT")):
         configured.add("push")
     return configured
 
@@ -75,6 +75,74 @@ def push_payload(raw):
 
 
 class Reminders:
+    push = None
+
+    def setup_push(self, origin):
+        # Never replace operator-managed credentials or mix partial settings.
+        if not origin.startswith("https://") or any(os.getenv(k) for k in (
+                "VAPID_PUBLIC_KEY","VAPID_PRIVATE_KEY","VAPID_SUBJECT")):
+            return
+        from py_vapid import Vapid
+        from cryptography.fernet import InvalidToken
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        from base64 import urlsafe_b64encode
+        with self.tx(True) as t:
+            row = t.one("SELECT protected_key FROM push_identity WHERE id=1")
+            if not row:
+                pair = Vapid()
+                pair.generate_keys()
+                t.run("""INSERT INTO push_identity(id,protected_key) VALUES(1,?)
+                         ON CONFLICT DO NOTHING""", (self.fernet.encrypt(pair.private_pem()).decode(),))
+                row = t.one("SELECT protected_key FROM push_identity WHERE id=1")
+        try:
+            pair = Vapid.from_pem(self.fernet.decrypt(row["protected_key"]))
+        except InvalidToken:
+            # Keep the application available after a misconfigured key rotation.
+            # Do not silently replace the key associated with existing subscriptions.
+            return
+        public = pair.public_key.public_bytes(Encoding.X962,PublicFormat.UncompressedPoint)
+        self.push = dict(public=urlsafe_b64encode(public).decode().rstrip("="), private=pair, subject=origin)
+
+    def push_check(self, uid, code=None):
+        # A browser must read the one-time number from the external notification.
+        bucket = "push-send:" if code is None else "push-confirm:"
+        if not self.rate(bucket+uid, 1 if code is None else 5):
+            raise Invalid()
+        with self.tx(True) as t:
+            pref = t.one("""SELECT p.token,p.destination FROM preferences p JOIN users u ON u.id=p.uid
+                          WHERE p.uid=? AND p.channel='push' AND u.active=1""", (uid,), True)
+            if not pref:
+                raise Invalid()
+            token = pref["token"]
+            if code is not None:
+                check = t.one("""SELECT proof FROM push_checks WHERE token=?
+                                 AND confirmed=0 AND expires>?""", (token,now()), True)
+                if not check or not secrets.compare_digest(
+                        self.fernet.decrypt(check["proof"]),code.strip().encode()):
+                    return False
+                t.run("UPDATE push_checks SET proof='',confirmed=? WHERE token=?", (now(),token))
+                return True
+            number = str(10000000 + secrets.randbelow(90000000))
+            proof = self.fernet.encrypt(number.encode()).decode()
+            t.run("""INSERT INTO push_checks(token,proof,expires,confirmed) VALUES(?,?,?,0)
+                     ON CONFLICT(token) DO UPDATE SET proof=excluded.proof,
+                     expires=excluded.expires,confirmed=0""",
+                  (token, proof, now()+600))
+        try:
+            send(dict(id=key(),channel="push",body="",check=number),
+                 self.fernet.decrypt(pref["destination"]).decode(), "", self.push)
+        except Exception:
+            with self.tx(True) as t:
+                t.run("DELETE FROM push_checks WHERE token=? AND proof=?", (token, proof))
+            return False
+        return True
+
+    def push_status(self, uid):
+        with self.tx() as t:
+            return t.one("""SELECT c.confirmed,c.expires FROM push_checks c
+                         JOIN preferences p ON p.token=c.token WHERE p.uid=? AND p.channel='push'
+                         AND (c.confirmed>0 OR c.expires>?)""", (uid,now()))
+
     def request_chat_code(self, uid, chat):
         chat = chat.strip()
         token = os.getenv("TELEGRAM_BOT_TOKEN")
@@ -157,6 +225,9 @@ class Reminders:
                 ):
                     continue
                 cancel(t, uid, channel)
+                if channel == "push" and old:
+                    t.run("""DELETE FROM push_checks WHERE token IN
+                             (SELECT token FROM preferences WHERE uid=? AND channel='push')""",(uid,))
                 t.run(
                     """INSERT INTO preferences VALUES(?,?,?,?) ON CONFLICT(uid,channel)
                   DO UPDATE SET destination=excluded.destination,token=excluded.token""",
@@ -345,11 +416,11 @@ class Reminders:
                     dest = dest.removeprefix("verified:") if dest.startswith("verified:") else ""
                 if job["channel"] == "inapp" or (dest and (job["channel"] != "email" or dest == pref["email"])):
                     if job["channel"] != "inapp":
-                        (sender or send)(
-                            job,
-                            dest,
-                            origin.rstrip("/") + "/unsubscribe/" + pref["token"],
-                        )
+                        link = origin.rstrip("/") + "/unsubscribe/" + pref["token"]
+                        if sender:
+                            sender(job, dest, link)
+                        else:
+                            send(job, dest, link, self.push)
                     state = "sent"
             except Exception:
                 # Do not log exceptions that may contain chat IDs, push URLs or provider keys.
@@ -380,7 +451,7 @@ def post(url, body, headers=None):
         raise RuntimeError("Delivery rejected")
 
 
-def send(job, dest, unsubscribe):
+def send(job, dest, unsubscribe, push=None):
     text = job["body"] + "\n\nManage this channel or unsubscribe\n" + unsubscribe
     if job["channel"] == "telegram":
         post(
@@ -424,12 +495,12 @@ def send(job, dest, unsubscribe):
             webpush(
                 subscription_info=json.loads(push_payload(dest)),
                 data=json.dumps(
-                    dict(body="You have a new LearnFlow reminder.", id=job["id"])
+                    dict(body="You have a new LearnFlow reminder.", id=job["id"], check=job.get("check"))
                 ),
-                vapid_private_key=os.environ["VAPID_PRIVATE_KEY"],
-                vapid_claims={"sub": os.environ["VAPID_SUBJECT"]},
+                vapid_private_key=push["private"] if push else os.environ["VAPID_PRIVATE_KEY"],
+                vapid_claims={"sub": push["subject"] if push else os.environ["VAPID_SUBJECT"]},
                 timeout=10,
-                ttl=3600,
+                ttl=600 if job.get("check") else 3600,
                 requests_session=session,
             )
     else:

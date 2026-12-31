@@ -125,7 +125,8 @@ class AdminMixin:
                 worker=t.one("SELECT started,completed,processed FROM reminder_status WHERE id=1"),
                 stale_before=now()-7200,
                 channels=CHANNELS,
-                configured=configured_channels(),
+                configured=configured_channels(self.push),
+                verified_providers={r["provider"]:r["verified"] for r in t.all("SELECT * FROM provider_activity")},
                 deliveries=t.all("""SELECT channel,state,count(*) total FROM outbox
                     WHERE state IN ('pending','sending','dead') GROUP BY channel,state
                     ORDER BY channel,state"""),

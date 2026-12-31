@@ -110,6 +110,22 @@ def setup(app, s, require):
             return redirect(request.path)
         return panel("team", **s.team(staff_id()))
 
+    @app.route("/admin/team/<target>", methods=["GET","POST"])
+    @require("owner")
+    def edit_member(target):
+        if request.method == "POST":
+            file = request.files.get("avatar")
+            avatar = image_data(file, {"size": "256"}) if file else None
+            if not s.rate("member-edit:"+staff_id(), 10):
+                abort(429)
+            if s.member_profile(staff_id(), target, request.form, avatar):
+                if target == staff_id():
+                    session.clear()
+                    return redirect("/login",303)
+                return redirect(request.path+"?saved=1",303)
+            return panel("member", conflict=True, **s.member_profile(staff_id(),target)),409
+        return panel("member", **s.member_profile(staff_id(),target))
+
     @app.get("/admin/audit")
     @require("owner", "manager")
     def audit():

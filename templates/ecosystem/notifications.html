@@ -66,4 +66,13 @@
 {{ input('chat_code','Telegram verification code','','text',false,'inputmode="numeric" autocomplete="one-time-code"') }}{% endif %}
  {% if 'push' in configured and 'push' in enabled %}<label><input type="checkbox" name="replace_push"> {{t('Move push notifications to this browser')}}</label>{% endif %}
 <input type="hidden" name="subscription"><p id="push-info" role="status" data-error="{{t('Push unavailable. Check browser permissions.')}}"></p>
-<p>{{t('Clear all channels and save to unsubscribe.')}}</p>{{submit('Save preferences')}}</form></div></div>{% endblock %}
+<p>{{t('Clear all channels and save to unsubscribe.')}}</p>{{submit('Save preferences')}}</form>
+{% if 'push' in enabled and 'push' in configured %}
+<section class="panel" id="push-check"><h2>{{t('Test Web Push')}}</h2>
+{% for message in get_flashed_messages(category_filter=['push']) %}<p role="alert">{{t(message)}}</p>{% endfor %}
+{% if push_status and push_status.confirmed %}<p role="status">{{t('Receipt confirmed')}} · {{push_status.confirmed|utc}}</p>
+{% elif push_status %}<form method="post">{{action('confirm_push')}}
+{{input('receipt','Notification code (valid for 10 minutes)',extra='inputmode="numeric" maxlength="8" pattern="[0-9]{8}"')}}
+{{submit('Confirm receipt')}}</form>{% endif %}
+<form method="post">{{action('test_push')}}{{submit('Send test to my subscribed browser')}}</form></section>
+{% endif %}</div></div>{% endblock %}

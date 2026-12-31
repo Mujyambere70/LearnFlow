@@ -26,7 +26,8 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push',event=>{
     let info={};
     try{info=event.data.json();}catch{}
-    event.waitUntil(self.registration.showNotification('LearnFlow',{body:'Open your reminders.',tag:info.id||'learnflow'}));
+    const body = /^\d{8}$/.test(info.check) ? 'LearnFlow · ' + info.check : 'Open your reminders.';
+    event.waitUntil(self.registration.showNotification('LearnFlow',{body,tag:info.id||'learnflow'}));
 });
 self.addEventListener('notificationclick',event=>{
     event.notification.close();

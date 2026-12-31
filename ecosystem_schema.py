@@ -1,6 +1,10 @@
 """Private tables stay outside the legacy admin preview and CSV allowlist."""
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS push_identity(
+ id INTEGER PRIMARY KEY CHECK(id=1), protected_key TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS provider_activity(
+ provider TEXT PRIMARY KEY, verified BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS course_edits(
  cid TEXT PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE, version TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS note_history_settings(
@@ -55,6 +59,9 @@ CREATE TABLE IF NOT EXISTS reminder_status(
  id INTEGER PRIMARY KEY CHECK(id=1), run_id TEXT NOT NULL, started BIGINT NOT NULL,
  completed BIGINT, processed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS preferences(uid TEXT REFERENCES users,channel TEXT NOT NULL,destination TEXT NOT NULL,token TEXT NOT NULL UNIQUE, PRIMARY KEY(uid,channel));
+CREATE TABLE IF NOT EXISTS push_checks(
+ token TEXT PRIMARY KEY REFERENCES preferences(token) ON DELETE CASCADE ON UPDATE CASCADE,
+ proof TEXT NOT NULL, expires BIGINT NOT NULL, confirmed BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS planner_alerts(
  uid TEXT PRIMARY KEY, channel TEXT NOT NULL CHECK(channel='inapp'),
  FOREIGN KEY(uid,channel) REFERENCES preferences(uid,channel) ON DELETE CASCADE);

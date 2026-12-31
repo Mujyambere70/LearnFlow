@@ -318,6 +318,17 @@ def setup(app, s, require):
         unread = request.args.get("unread") == "1"
         history = max(0, min(request.args.get("history", 0, type=int), 100000))
         if request.method == "POST":
+            if request.form.get("action") in ("test_push","confirm_push"):
+                if "push" not in configured_channels(s.push):
+                    raise Invalid()
+                verify = request.form["action"] == "confirm_push"
+                try:
+                    ok = s.push_check(uid, request.form.get("receipt","") if verify else None)
+                except Invalid:
+                    ok = False
+                if not ok:
+                    flash("Check failed. Wait a minute before retrying.", "push")
+                return redirect("/notifications#push-check",303)
             if request.form.get("action") == "chat_code":
                 s.request_chat_code(uid, request.form.get("chat", ""))
                 return redirect("/notifications?sent=1", 303)
@@ -332,7 +343,7 @@ def setup(app, s, require):
                         (uid,),
                     )
             elif request.form.get("action") == "preferences":
-                s.preferences(uid, request.form, available=configured_channels())
+                s.preferences(uid, request.form, available=configured_channels(s.push))
                 if request.form.get("planner") and "inapp" not in request.form.getlist("channel"):
                     flash("Planner alert off. Select In-app to enable it.", "preferences")
                 else:
@@ -344,9 +355,10 @@ def setup(app, s, require):
         return render_template(
             "ecosystem/notifications.html",
             channels=CHANNELS,
-            configured=configured_channels(),
+            configured=configured_channels(s.push),
             telegram_ready=bool(os.getenv("TELEGRAM_BOT_TOKEN")),
-            vapid=os.getenv("VAPID_PUBLIC_KEY", ""),
+            push_status=s.push_status(uid),
+            vapid=s.push["public"] if s.push else os.getenv("VAPID_PUBLIC_KEY", ""),
             **s.alerts(uid, page, unread, history)
         )
 

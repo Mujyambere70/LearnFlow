@@ -35,6 +35,7 @@ rotatePage.onclick = () => {
     ctx.restore();
     copy.width = copy.height = 0;
 };
+const testScan = document.querySelector('#scan-test');
 const reduced = navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 if (reduced) {
     lightScan.checked = true;
@@ -94,22 +95,53 @@ function enhance(image) {
     });
 }
 
+// Ask the decoder for a small bitmap before allocating the preview canvas.
+// Read only the header. Other formats still use the browser's normal decoder.
+async function previewBitmap(file, size) {
+    const data = new DataView(await file.slice(0,131072).arrayBuffer());
+    let width, height;
+    if (file.type === 'image/png' && data.byteLength >= 24 && data.getUint32(0) === 0x89504e47) {
+        width = data.getUint32(16);
+        height = data.getUint32(20);
+    } else if (file.type === 'image/jpeg' && data.byteLength >= 12 && data.getUint16(0) === 0xffd8) {
+        for (let i=2; i+9<data.byteLength && data.getUint8(i)===255;) {
+            const tag = data.getUint8(i+1);
+            if ([192,193,194].includes(tag)) {
+                height = data.getUint16(i+5);
+                width = data.getUint16(i+7);
+                break;
+            }
+            const length = data.getUint16(i+2);
+            if (length<2 || tag===218) break;
+            i+=length+2;
+        }
+    }
+    if (width && height && Math.max(width,height)>size) {
+        if (width*height>64000000) throw new Error();
+        // One dimension preserves the browser's orientation and aspect ratio.
+        const edge = Math.max(1,Math.ceil(size*Math.min(width,height)/Math.max(width,height)));
+        const bounds = height>width ? {resizeWidth:edge} : {resizeHeight:edge};
+        return createImageBitmap(file,bounds);
+    }
+    return createImageBitmap(file);
+}
+
 for (const input of sources) {
     input.onchange = async () => {
         const file = input.files[0];
         if (!file) return;
         resetImage();
         notice.textContent = notice.dataset.busy;
-        lightScan.disabled = true;
+        testScan.disabled = lightScan.disabled = true;
         sources.forEach(el => el.disabled = true);
         let bitmap;
         try {
             if (file.size > 12000000 || !['image/png','image/jpeg','image/webp'].includes(file.type)) throw new Error();
-            bitmap = await createImageBitmap(file);
             const size = lightScan.checked ? 1280 : 2000;
+            bitmap = await previewBitmap(file,size);
             const scale = Math.min(1,size/Math.max(bitmap.width,bitmap.height));
-            canvas.width = Math.round(bitmap.width*scale);
-            canvas.height = Math.round(bitmap.height*scale);
+            canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+            canvas.height = Math.max(1,Math.round(bitmap.height*scale));
             ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
             bitmap.close();
             bitmap = null;
@@ -143,15 +175,29 @@ for (const input of sources) {
             cancelScan.hidden = true;
             cancelScan.onclick = null;
             bitmap?.close();
-            lightScan.disabled = false;
+            testScan.disabled = lightScan.disabled = false;
             sources.forEach(el => el.disabled = false);
         }
     };
 }
 
-read.onclick = async () => {
+read.onclick = () => recognizePage(false);
+testScan.onclick = () => recognizePage(true);
+async function recognizePage(sample) {
+    const start = performance.now();
+    const source = sample ? document.createElement('canvas') : canvas;
+    if (sample) {
+        source.width = 1200;
+        source.height = 400;
+        const drawing = source.getContext('2d');
+        drawing.fillStyle = 'white';
+        drawing.fillRect(0,0,1200,400);
+        drawing.fillStyle = 'black';
+        drawing.font = 'bold 120px sans-serif';
+        drawing.fillText('12345 67890',130,235);
+    }
     notice.textContent = notice.dataset.busy;
-    const controls = [...sources,read,rotatePage,scanLanguage,document.querySelector('#clear')];
+    const controls = [...sources,testScan,read,rotatePage,scanLanguage,document.querySelector('#clear')];
     controls.forEach(el => el.disabled = true);
     cancelScan.hidden = false;
     let worker, finished = false, stopped = false, timer;
@@ -174,10 +220,14 @@ read.onclick = async () => {
         // Creation can finish after a timeout or cancellation.
         if (finished) { worker.terminate(); return; }
         await worker.setParameters({tessedit_pageseg_mode:'6'});
-        if (!finished) return (await worker.recognize(canvas)).data.text;
+        if (!finished) return (await worker.recognize(source)).data.text;
     }
     try {
-        appendText(await Promise.race([recognize(),interrupt]));
+        const text = await Promise.race([recognize(),interrupt]);
+        if (sample) {
+            const result = text.replace(/\s/g,'') === '1234567890' ? testScan.dataset.pass : testScan.dataset.fail;
+            notice.textContent = result + ' · ' + Math.round(performance.now()-start) + ' ms';
+        } else appendText(text);
     } catch { notice.textContent = stopped ? '' : notice.dataset.error; }
     finally {
         finished = true;
@@ -185,6 +235,7 @@ read.onclick = async () => {
         cancelScan.hidden = true;
         cancelScan.onclick = null;
         worker?.terminate();
+        if (sample) source.width = source.height = 0;
         controls.forEach(el => el.disabled = false);
     }
 };

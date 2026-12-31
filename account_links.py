@@ -8,13 +8,18 @@ class ConnectionConflict(Invalid):
 
 
 class AccountLinksMixin:
+    def provider_session(self, t, uid, provider):
+        t.run("""INSERT INTO provider_activity(provider,verified) VALUES(?,?)
+                 ON CONFLICT(provider) DO UPDATE SET verified=excluded.verified""", (provider,now()))
+        return self.open_session(t, uid)
+
     def sign_in_methods(self, uid):
         with self.tx() as t:
             return dict(
                 recent=t.all("""SELECT event,created FROM audit WHERE actor=? AND event IN
                           ('login','login failed','lock','2FA changed','sign-in method connected',
                            'sign-in method removed','password sign-in enabled','other sessions revoked',
-                           'credentials') ORDER BY created DESC,id DESC LIMIT 10""", (uid,)),
+                           'credentials','profile updated by Owner') ORDER BY created DESC,id DESC LIMIT 10""", (uid,)),
                 connected=[r["provider"] for r in t.all(
                     "SELECT provider FROM identities WHERE uid=? ORDER BY provider", (uid,))],
                 has_password=bool(t.one("SELECT 1 FROM users WHERE id=? AND password<>''", (uid,))),
@@ -54,7 +59,7 @@ class AccountLinksMixin:
                                  (provider, subject, uid)):
                         raise PermissionError()
                     if self.check_login(t, user, None, "", True) is True:
-                        return self.open_session(t, uid), None
+                        return self.provider_session(t, uid, provider), None
                     purpose = "otp"
             token = key()
             t.run("INSERT INTO login_proofs VALUES(?,?,?,?,?,?,?,?)",
@@ -128,7 +133,7 @@ class AccountLinksMixin:
             if purpose != "otp":
                 t.run("DELETE FROM sessions WHERE uid=?", (uid,))
                 t.run("DELETE FROM login_proofs WHERE uid=?", (uid,))
-            return self.open_session(t, uid)
+            return self.provider_session(t, uid, provider)
 
     def manage_login(self, sid, data):
         with self.tx(True) as t:

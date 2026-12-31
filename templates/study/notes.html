@@ -19,6 +19,8 @@
 <small>{{t('Smaller preview without automatic cropping. Choose one language to save data.')}}</small>
 <label>{{t('Text recognition language')}}<select id="scan-language">
 <option value="eng+rus">English + Русский</option><option value="eng">English</option><option value="rus">Русский</option></select></label>
+<button type="button" class="quiet" id="scan-test" data-pass="{{t('Sample recognized')}}" data-fail="{{t('Sample not recognized. Try one language.')}}">{{t('Test scanner on this device')}}</button>
+<small>{{t('Uses a sample image. Your notes stay unchanged.')}}</small>
 <label>{{t('Scan a page')}}<input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label>
 <label>{{t('Take a photo')}}<input type="file" id="camera" accept="image/*" capture="environment"></label>
 <div id="preview" hidden><canvas id="page"></canvas><div class="row"><button class="quiet" type="button" id="rotate-page">{{t("Rotate right")}}</button><button id="read" type="button">{{t('Extract text')}}</button><button class="outline" type="button" id="clear">{{t('Remove photo')}}</button></div></div>

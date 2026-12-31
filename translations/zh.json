@@ -710,5 +710,18 @@
   "Download extra text": "下载多余文本",
   "Automatic cropping failed. You can still read the original preview.": "自动裁剪失败。仍可从原始预览中识别文字。",
   "A lesson, review or personal task was due on this date.": "此日期有课程、复习或个人任务到期。",
-  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "请启用应用内通知。如当天有未完成的课程、复习或个人任务到期，系统按协调世界时每天发送一次私人提醒。"
+  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "请启用应用内通知。如当天有未完成的课程、复习或个人任务到期，系统按协调世界时每天发送一次私人提醒。",
+  "Sample recognized": "示例识别成功",
+  "Sample not recognized. Try one language.": "未识别示例。请尝试单一语言。",
+  "Test scanner on this device": "在此设备上测试扫描",
+  "Uses a sample image. Your notes stay unchanged.": "使用示例图片。不会修改笔记。",
+  "Test Web Push": "测试网页推送",
+  "Receipt confirmed": "已确认收到",
+  "Notification code (valid for 10 minutes)": "通知验证码（10分钟内有效）",
+  "Confirm receipt": "确认收到",
+  "Send test to my subscribed browser": "向已订阅的浏览器发送测试",
+  "Check failed. Wait a minute before retrying.": "检查失败。请在一分钟后重试。",
+  "Last successful provider sign-in or connection": "上次成功登录或关联",
+  "No completed sign-in recorded yet": "暂无已完成的登录记录",
+  "profile updated by Owner": "所有者已更新个人资料"
 }

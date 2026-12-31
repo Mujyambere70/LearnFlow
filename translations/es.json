@@ -710,5 +710,18 @@
   "Download extra text": "Descargar texto adicional",
   "Automatic cropping failed. You can still read the original preview.": "El recorte automático falló. Puedes extraer el texto de la imagen original.",
   "A lesson, review or personal task was due on this date.": "Había una lección, un repaso o una tarea personal para esta fecha.",
-  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "Activa los avisos en la aplicación. Un aviso privado por día UTC para lecciones, repasos o tareas pendientes de ese día."
+  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "Activa los avisos en la aplicación. Un aviso privado por día UTC para lecciones, repasos o tareas pendientes de ese día.",
+  "Sample recognized": "Muestra reconocida",
+  "Sample not recognized. Try one language.": "Muestra no reconocida. Prueba con un solo idioma.",
+  "Test scanner on this device": "Probar el escáner en este dispositivo",
+  "Uses a sample image. Your notes stay unchanged.": "Usa una imagen de prueba. Tus notas no cambian.",
+  "Test Web Push": "Probar notificaciones web",
+  "Receipt confirmed": "Recepción confirmada",
+  "Notification code (valid for 10 minutes)": "Código de notificación (válido durante 10 minutos)",
+  "Confirm receipt": "Confirmar recepción",
+  "Send test to my subscribed browser": "Enviar prueba al navegador suscrito",
+  "Check failed. Wait a minute before retrying.": "La prueba falló. Vuelve a intentarlo en un minuto.",
+  "Last successful provider sign-in or connection": "Último acceso o enlace correcto",
+  "No completed sign-in recorded yet": "Aún no se ha registrado ningún acceso",
+  "profile updated by Owner": "Perfil actualizado por el propietario"
 }

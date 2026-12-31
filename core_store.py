@@ -40,6 +40,7 @@ def password_credentials(data):
 
 class CoreMixin:
     def protect(self, secret):
+        self.member_key = hmac.digest(secret.encode(), b"member-edit-v1", "sha256")
         self.quiz_key = hmac.digest(secret.encode(), b"quiz-version-v1", "sha256")
         self.fernet = Fernet(
             base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest())
@@ -62,7 +63,7 @@ class CoreMixin:
 
     def learner_details(self, uid):
         with self.tx() as t:
-            return t.one("SELECT phone,bio FROM profiles WHERE uid=?", (uid,)) or {}
+            return t.one("SELECT phone,bio,avatar FROM profiles WHERE uid=?", (uid,)) or {}
 
     @staticmethod
     def save_details(t, uid, data):

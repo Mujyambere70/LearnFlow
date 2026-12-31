@@ -11,6 +11,7 @@ def cycle(app):
     run_id = key()
     with app.store.tx(True) as t:
         # Expiry is checked on every read, independently of this cleanup.
+        t.run("DELETE FROM push_checks WHERE confirmed=0 AND expires<=?", (now(),))
         t.run("DELETE FROM portfolio_links WHERE expires<=?", (now(),))
         t.run("""INSERT INTO reminder_status(id,run_id,started) VALUES(1,?,?)
             ON CONFLICT(id) DO UPDATE SET run_id=excluded.run_id,started=excluded.started""",

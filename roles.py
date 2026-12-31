@@ -2,6 +2,8 @@
 
 import re
 import json
+import hashlib
+import hmac
 from datetime import datetime, timezone
 from werkzeug.security import check_password_hash, generate_password_hash
 from db import Invalid, Missing, now
@@ -81,6 +83,15 @@ def audit_change(t, actor, event, target, before, after):
     )
 
 
+def end_access(t, target, clear_email=False):
+    t.run("DELETE FROM sessions WHERE uid=?", (target,))
+    t.run("DELETE FROM login_proofs WHERE uid=?", (target,))
+    if clear_email:
+        t.run("DELETE FROM preferences WHERE uid=? AND channel='email'", (target,))
+        t.run("""UPDATE outbox SET state='cancelled',lease=NULL WHERE uid=? AND channel='email'
+                 AND state IN ('sending','pending')""", (target,))
+
+
 def team_change(t, uid, d):
     target = field(d, "id")
     old = t.one("SELECT role,active FROM users WHERE id=?", (target,), True)
@@ -88,7 +99,7 @@ def team_change(t, uid, d):
         raise Missing()
     if d.get("action") == "delete":
         # Foreign keys reject accounts that still own learning records.
-        t.run("DELETE FROM sessions WHERE uid=?", (target,))
+        end_access(t, target)
         t.run("DELETE FROM users WHERE id=?", (target,))
         new = None
     else:
@@ -105,7 +116,7 @@ def team_change(t, uid, d):
         )
         if role != "manager" or not new["active"] or old["role"] != "manager":
             t.run("DELETE FROM manager_grants WHERE uid=?", (target,))
-        t.run("DELETE FROM sessions WHERE uid=?", (target,))
+        end_access(t, target)
     audit_change(t, uid, "team", target, old, new)
 
 
@@ -214,7 +225,64 @@ class StaffMixin:
                 t.log(uid, action, target + " " + ability)
             else:
                 raise Invalid()
-            t.run("DELETE FROM sessions WHERE uid=?", (target,))
+            end_access(t, target)
+
+    def member_profile(self, actor, target, data=None, avatar=None):
+        with self.tx(data is not None) as t:
+            if data is not None:
+                t.one("SELECT n FROM owner_guard WHERE id=1", (), True)
+            authorize(t, actor, "owner", lock=data is not None)
+            if data is not None:
+                password_check(t, actor, data.get("current_password"))
+            user = t.one("""SELECT id,name,email,role,active,locked,
+                            CASE WHEN password='' THEN 0 ELSE 1 END has_password,
+                            CASE WHEN otp='' THEN 0 ELSE 1 END secured
+                            FROM users WHERE id=?""", (target,), data is not None)
+            if not user:
+                raise Missing()
+            profile = t.one("SELECT phone,bio,avatar,preference FROM profiles WHERE uid=?",
+                            (target,), data is not None)
+            user.update(profile or dict(phone="",bio="",avatar="",preference="all"))
+            # Recheck the actual data, including edits made from the member's own profile.
+            state = json.dumps(user, sort_keys=True).encode()
+            version = hmac.new(self.member_key, state, hashlib.sha256).hexdigest()
+            if data is None:
+                providers = t.all("SELECT provider FROM identities WHERE uid=? ORDER BY provider", (target,))
+                return dict(member=user, version=version, linked=[r["provider"] for r in providers],
+                            locked=user["locked"]>now())
+            if not hmac.compare_digest(version.encode(), data.get("version","").encode()):
+                return False
+            if data.get("action") != "member" or (avatar and "remove_avatar" in data):
+                raise Invalid()
+            staff = user["role"] in ("owner","manager")
+            email = field(data, "email", 254).casefold() if user["has_password"] else user["email"]
+            phone = field(data, "phone", 48 if staff else 32, True)
+            preference = data.get("preference",user["preference"])
+            if (email != user["email"] and (email.endswith("@sso.invalid")
+                    or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email))):
+                raise Invalid()
+            if (phone and phone != user["phone"] and not re.fullmatch(r"\+?[0-9][0-9 ().-]{5,46}",phone)):
+                raise Invalid()
+            if preference not in ("all","security") or (not staff and preference!=user["preference"]):
+                raise Invalid()
+            values = dict(name=field(data,"full_name",64), email=email, phone=phone,
+                          bio=field(data,"bio",1500 if staff else 300,True),
+                          avatar="" if "remove_avatar" in data else avatar or user["avatar"],
+                          preference=preference)
+            changed = [k for k,v in values.items() if user[k]!=v]
+            if "unlock" in data and user["locked"]>now():
+                t.run("UPDATE users SET locked=0,failed=0 WHERE id=?", (target,))
+                changed.append("unlock")
+            if changed or "revoke" in data:
+                t.run("UPDATE users SET name=?,email=? WHERE id=?", (values["name"],email,target))
+                t.run("""INSERT INTO profiles(uid,phone,bio,avatar,preference) VALUES(?,?,?,?,?)
+                         ON CONFLICT(uid) DO UPDATE SET phone=excluded.phone,bio=excluded.bio,
+                         avatar=excluded.avatar,preference=excluded.preference""",
+                      (target,phone,values["bio"],values["avatar"],preference))
+                end_access(t, target, "email" in changed)
+                t.log(actor, "member profile", target+" "+",".join(changed+["sessions"]))
+                t.log(target, "profile updated by Owner", ",".join(changed+["sessions"]))
+            return True
 
     def staff_profile(self, uid, d=None, avatar=None):
         with self.tx(d is not None) as t:
@@ -249,10 +317,12 @@ class StaffMixin:
             password_check(t, uid, d.get("current_password"))
             name = field(d, "full_name", 64)
             email = field(d, "email", 254).casefold()
+            previous = t.one("SELECT email FROM users WHERE id=?", (uid,))
             pw = d.get("password", "")
             pref = d.get("preference", "all")
             if (
                 pref not in ("all", "security")
+                or (email != previous["email"] and email.endswith("@sso.invalid"))
                 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
                 or (pw and not 12 <= len(pw) <= 256)
             ):
@@ -272,5 +342,5 @@ class StaffMixin:
                     pref,
                 ),
             )
-            t.run("DELETE FROM sessions WHERE uid=?", (uid,))
+            end_access(t, uid, email!=previous["email"])
             t.log(uid, "credentials" if pw else "profile")

@@ -710,5 +710,18 @@
   "Download extra text": "Download extra text",
   "Automatic cropping failed. You can still read the original preview.": "Automatic cropping failed. You can still read the original preview.",
   "A lesson, review or personal task was due on this date.": "A lesson, review or personal task was due on this date.",
-  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day."
+  "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.": "Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.",
+  "Sample recognized": "Sample recognized",
+  "Sample not recognized. Try one language.": "Sample not recognized. Try one language.",
+  "Test scanner on this device": "Test scanner on this device",
+  "Uses a sample image. Your notes stay unchanged.": "Uses a sample image. Your notes stay unchanged.",
+  "Test Web Push": "Test Web Push",
+  "Receipt confirmed": "Receipt confirmed",
+  "Notification code (valid for 10 minutes)": "Notification code (valid for 10 minutes)",
+  "Confirm receipt": "Confirm receipt",
+  "Send test to my subscribed browser": "Send test to my subscribed browser",
+  "Check failed. Wait a minute before retrying.": "Check failed. Wait a minute before retrying.",
+  "Last successful provider sign-in or connection": "Last successful provider sign-in or connection",
+  "No completed sign-in recorded yet": "No completed sign-in recorded yet",
+  "profile updated by Owner": "profile updated by Owner"
 }

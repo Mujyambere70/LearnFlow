@@ -139,6 +139,11 @@ def main(folder):
             "DejaVuSans.ttf",96),fill="black")
         page.save(folder / "large.png")
         p.fill("#editor","Existing")
+        p.click("#scan-test")
+        p.wait_for_selector("#scan-test:enabled",timeout=95000)
+        assert "Sample recognized" in p.inner_text("#ocr-status"),p.inner_text("#ocr-status")
+        assert p.input_value("#editor") == "Existing" and p.is_hidden("#preview")
+        print("On-device sample recognition and unchanged editor passed.")
         p.set_input_files("#photo",folder / "large.png")
         p.wait_for_selector("#preview:not([hidden])")
         assert p.get_attribute("#page","width") == "1280"

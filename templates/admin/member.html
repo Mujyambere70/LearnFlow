@@ -1,0 +1,33 @@
+{% extends 'admin/office.html' %}
+{% block title %}Edit personal details{% endblock %}
+{% block work %}
+<div class="between"><h2>Edit personal details</h2><a href="/admin/team">Back to Team</a></div>
+{% if conflict %}<p role="alert">This account changed while the form was open. Your edits were not saved. Review the current details below.</p>
+{% elif request.args.get('saved') %}<p role="status">Account reviewed. Changes have been saved.</p>{% endif %}
+<div class="split">
+<form method="post" class="panel" enctype="multipart/form-data">{{action('member')}}
+<input type="hidden" name="version" value="{{version}}">
+{{input('full_name','Full name',member.name,extra='maxlength="64"')}}
+{% if member.has_password %}{{input('email','Email',member.email,'email',extra='maxlength="254"')}}
+<small>Changing the email address turns off email reminders. The member can enable them again.</small>
+{% else %}<p>Provider account. The member must set up email sign-in from Sign-in methods.</p>{% endif %}
+{{input('phone','Phone',member.phone,'tel',false)}}
+<label>Bio or learning goals<textarea name="bio" maxlength="{{1500 if member.role in ('owner','manager') else 300}}" rows="5">{{member.bio}}</textarea></label>
+{% if member.avatar %}<img width="80" alt="Profile" src="data:image/png;base64,{{member.avatar}}">
+<label><input name="remove_avatar" type="checkbox">Remove profile photo</label>{% endif %}
+{{input('avatar','Replace profile photo',type='file',required=false,extra='accept="image/jpeg,image/png,image/webp"')}}
+{% if member.role in ('owner','manager') %}{{select('preference','Personal activity filter',{'all':'All activity','security':'Security only'},member.preference)}}{% endif %}
+{% if locked %}<label><input type="checkbox" name="unlock">Clear temporary sign-in lock</label>{% endif %}
+<label><input type="checkbox" name="revoke">End sessions even if details stay the same</label>
+<p>Changes sign this member out on all devices. The activity log records which fields changed.</p>
+{{input('current_password','Your Owner password','','password',extra='autocomplete="current-password"')}}
+{{submit('Save member details')}}
+</form>
+<section class="panel"><h3>{{member.name}}</h3>
+<p>{{member.role|title}} · {{'Active' if member.active else 'Disabled'}}</p>
+<p>Two-step verification · {{'On' if member.secured else 'Off'}}</p>
+<p>Connected providers · {{linked|join(', ') or 'None'}}</p>
+{% if locked %}<p>Sign-in locked until {{date(member.locked)}} UTC</p>{% endif %}
+<p>Use Team to change the role or account status. Only the member can change their sign-in methods or two-step verification.</p>
+</section></div>
+{% endblock %}
