@@ -13,6 +13,7 @@ from werkzeug.serving import make_server
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import create_app
+from member_access import member_status
 
 
 def main(folder):
@@ -163,7 +164,7 @@ def main(folder):
             other.locator('form[action="/logout"] button').click()
         page.wait_for_selector('#setup:visible')
         assert page.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('lf4:'))")
-        store.register(dict(name='Second',email='second@example.org',password=password))
+        second = store.register(dict(name='Second',email='second@example.org',password=password))
         other.goto(base+'/login')
         other.fill('[name=email]','second@example.org')
         other.fill('[name=password]',password)
@@ -175,6 +176,18 @@ def main(folder):
         assert other.evaluate("flowCache.read().notes.length===0 && flowCache.draft('howler')===null")
         assert other.evaluate("flowCache.position('lesson','first')===null")
         print('Second account, logout across tabs, bookmarks, source limit and cache scope passed.')
+        owner = store.register(dict(name="Owner",email="owner@example.org",password=password))
+        store.designate("owner@example.org")
+        other.bring_to_front()
+        ctx.set_offline(True)
+        version = member_status(store,owner,second)["version"]
+        assert member_status(store,owner,second,dict(action="disable",version=version,
+                                                    current_password=password,confirm_action="yes"))
+        assert other.evaluate("flowCache.keys().length===0 && !!flowCache.read()")
+        ctx.set_offline(False)
+        other.wait_for_selector("#setup:visible")
+        assert other.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('lf4:'))")
+        print("Remote disable cleared a reconnected offline workspace with an empty queue.")
         browser.close()
     server.shutdown()
 

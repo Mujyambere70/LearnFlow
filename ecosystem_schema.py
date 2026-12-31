@@ -1,6 +1,8 @@
 """Private tables stay outside the legacy admin preview and CSV allowlist."""
 
 SCHEMA = """
+CREATE INDEX IF NOT EXISTS member_status_history ON audit(target,created,id)
+ WHERE event IN ('member disabled','member enabled');
 CREATE TABLE IF NOT EXISTS provider_blocks(
  uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  provider TEXT NOT NULL, PRIMARY KEY(uid,provider));

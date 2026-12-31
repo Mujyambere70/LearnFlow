@@ -7,7 +7,7 @@ import csv
 import io
 import pyotp
 from flask import flash
-from member_access import member_access, StaleAccess
+from member_access import member_access, member_status, StaleAccess
 from flask import abort, g, request, render_template, redirect, session, Response, send_file
 from itsdangerous import URLSafeTimedSerializer, BadData
 from core_store import ROLES
@@ -111,6 +111,26 @@ def setup(app, s, require):
             s.team(staff_id(), request.form)
             return redirect(request.path)
         return panel("team", **s.team(staff_id()))
+
+    @app.route("/admin/team/<target>/status", methods=["GET","POST"])
+    @require("owner")
+    def edit_status(target):
+        status = 200
+        if request.method == "POST":
+            if not s.rate("member-status:"+staff_id(), 10):
+                abort(429)
+            try:
+                result = member_status(s, staff_id(), target, request.form)
+                if result:
+                    flash(result, "member-status")
+                    return redirect(request.path, 303)
+                status = 403
+            except StaleAccess:
+                status = 409
+            except Invalid:
+                status = 400
+        return panel("status", conflict=status==409, invalid=status in (400,403),
+                     **member_status(s,staff_id(),target)),status
 
     @app.route("/admin/team/<target>", methods=["GET","POST"])
     @require("owner")

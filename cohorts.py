@@ -85,12 +85,16 @@ class CohortMixin:
                 t.log(uid, "create cohort", rid)
             elif d.get("action") == "join":
                 r = t.one(
-                    "SELECT id FROM rooms WHERE invite=?",
+                    "SELECT id,host FROM rooms WHERE invite=?",
                     (digest(field(d, "code")),),
                     True,
                 )
                 if not r:
                     raise Invalid()
+                # Old codes cannot admit new learners while a host lacks permission.
+                author(t, r["host"], "cohorts.manage")
+                if not t.one("SELECT 1 FROM users WHERE id=? AND active=1", (uid,)):
+                    raise PermissionError()
                 rid = r["id"]
                 if t.one(
                     "SELECT 1 FROM members WHERE room=? AND uid=? AND blocked=1",
@@ -133,8 +137,9 @@ class CohortMixin:
             )
             reviews = t.all(
                 """SELECT f.*,u.name FROM feedback f JOIN work w ON w.id=f.work_id
-                JOIN tasks a ON w.task=a.id JOIN users u ON u.id=f.uid WHERE a.room=? AND
-                (w.uid=? OR (w.shared=1 AND (f.uid=? OR ?=1)))""",
+                JOIN tasks a ON w.task=a.id JOIN users u ON u.id=f.uid WHERE a.room=? AND u.active=1
+                AND EXISTS (SELECT 1 FROM users writer WHERE writer.id=w.uid AND writer.active=1)
+                AND (w.uid=? OR (w.shared=1 AND (f.uid=? OR ?=1)))""",
                 (rid, uid, uid, int(host)),
             )
             return dict(
@@ -156,7 +161,7 @@ class CohortMixin:
                             count(f.uid) reviews FROM work w
                 JOIN tasks a ON a.id=w.task JOIN rooms r ON r.id=a.room
                 JOIN members m ON m.room=r.id AND m.uid=w.uid
-                LEFT JOIN feedback f ON f.work_id=w.id
+                LEFT JOIN feedback f ON f.work_id=w.id AND EXISTS (SELECT 1 FROM users reviewer WHERE reviewer.id=f.uid AND reviewer.active=1)
                 WHERE w.uid=? AND m.blocked=0
                 GROUP BY w.id,w.shared,a.title,a.due,a.room,a.id,r.title
                 HAVING (?=0 OR count(f.uid)>0)
@@ -177,7 +182,8 @@ class CohortMixin:
             SELECT a.id,a.title,a.due,count(DISTINCT p.id) shared,
                    count(DISTINCT f.work_id) reviewed,count(f.uid) reviews
             FROM tasks a LEFT JOIN published p ON p.task=a.id
-            LEFT JOIN feedback f ON f.work_id=p.id WHERE a.room=?
+            LEFT JOIN feedback f ON f.work_id=p.id AND EXISTS (SELECT 1 FROM users reviewer WHERE reviewer.id=f.uid AND reviewer.active=1)
+            WHERE a.room=?
             GROUP BY a.id,a.title,a.due ORDER BY a.due DESC,a.id""", (rid,uid,rid))
         return room, rows
 
@@ -289,7 +295,7 @@ class CohortMixin:
             elif action in ("open", "close", "moderate", "review", "hide_review"):
                 wid = field(d, "id")
                 w = t.one(
-                    "SELECT w.*,a.due FROM work w JOIN tasks a ON a.id=w.task WHERE w.id=? AND a.room=?",
+                    "SELECT w.*,a.due FROM work w JOIN tasks a ON a.id=w.task JOIN users u ON u.id=w.uid WHERE w.id=? AND a.room=? AND u.active=1",
                     (wid, rid),
                 )
                 if not w:

@@ -2,22 +2,45 @@
 {% macro verify() %}{{input('current_password','Current password','','password')}}{% endmacro %}
 {% block work %}
 {% if request.path.endswith('team') %}
-<h2>Team · {{team|length}}</h2>
-<label hidden id="member-filter">Find by name, email or role<input type="search" autocomplete="off"></label>
-<small role="status" id="member-count"></small>
+{% set enabled=team|selectattr('active')|list|length %}
+{% set state=request.args.get('status','all') %}
+{% if state not in ('active','disabled') %}{% set state='all' %}{% endif %}
+<h2>{{t('Team')}} · {{team|length}}</h2>
+<nav class="row" aria-label="{{t('Account status')}}">
+{% for key,label,total in [('all','All',team|length),('active','Active',enabled),('disabled','Disabled',team|length-enabled)] %}
+<a href="?status={{key}}" class="btn{{' outline' if state!=key}}" {% if state==key %}aria-current="page"{% endif %}>{{t(label)}} · {{total}}</a>
+{% endfor %}
+</nav>
+<div class="row" id="member-filter" hidden>
+<label>{{t('Find by name, email or role')}} · {{t('Account ID')}}<input type="search" autocomplete="off"></label>
+<label>{{t('Role')}}<select><option value="">{{t('All roles')}}</option>{% for role in roles %}<option value="{{role}}">{{t(role)}}</option>{% endfor %}</select></label>
+<button class="quiet" type="button">{{t('Reset filters')}}</button>
+</div>
+<p role="status" id="member-count" data-empty="{{t('No records')}}"></p>
 <script defer src="/static/team.js"></script>
-<p>Changes end the affected account's sessions. Accounts with dependent records must be deactivated instead of deleted.</p>
 <details><summary>Before promoting a member</summary>
 <p>Disconnect any shared student sign-in from the Owner account first. A new Owner needs a permanent password and no blocked providers. Review any blocks in Manage sign-in before changing the role.</p></details>
-{% for u in team %}<details class="panel" data-member><summary>{{u.name}} · {{u.role|title}} · {{u.email}}{% if not u.active %} · Disabled{% endif %}</summary>
-{% if u.role!='owner' or u.id==user.id %}<a class="btn" href="{{url_for('edit_member',target=u.id)}}">Edit personal details</a>{% endif %}
-{% if u.role!='owner' %}<a href="{{url_for('edit_access',target=u.id)}}">Manage sign-in</a>
+{% for u in team if state=='all' or (state=='active')==u.active %}
+<details class="panel" data-member="{{u.id}}" data-role="{{u.role}}">
+<summary><bdi>{{u.name}}</bdi> · {{t(u.role)}}{% if not u.email.endswith('@sso.invalid') %} · <bdi>{{u.email}}</bdi>{% else %} · {{t('Account ID')}} <bdi>{{u.id[:10]}}</bdi>{% endif %} · <span class="badge">{{t('Active' if u.active else 'Disabled')}}</span></summary>
+<p>{{t('Account ID')}} · <bdi>{{u.id}}</bdi></p>
+<div class="row">
+{% if u.role!='owner' or u.id==user.id %}<a class="btn" href="{{url_for('edit_member',target=u.id)}}">{{t('Edit personal details')}}</a>{% endif %}
+{% if u.id!=user.id %}<a class="btn outline" href="{{url_for('edit_status',target=u.id)}}">{{t('Disable member' if u.active else 'Enable member')}}</a>{% endif %}
+{% if u.role!='owner' %}<a href="{{url_for('edit_access',target=u.id)}}">{{t('Manage sign-in')}}</a>
 {% elif u.id==user.id %}<a href="/connections">{{t('Sign-in methods')}}</a>{% endif %}
-<form method="post">{{token()}}<input type="hidden" name="id" value="{{u.id}}">
-{{select('role','Role',roles,u.role)}}<label><input type="checkbox" name="active" {% if u.active %}checked{% endif %}>Active</label>
-{{verify()}}<div class="row"><button name="action" value="user">Save account</button>
-<details><summary>Delete account</summary><button name="action" value="delete">Confirm deletion</button></details></div></form></details>
-{% endfor %}
+</div>
+{% if u.id!=user.id %}
+<details><summary>{{t('Change role')}}</summary>
+<form method="post">{{action('role')}}<input type="hidden" name="id" value="{{u.id}}">
+<input type="hidden" name="previous_role" value="{{u.role}}">
+{{select('role','Role',roles,u.role)}}{{verify()}}{{submit('Change role')}}</form></details>
+<details><summary>{{t('Delete account')}}</summary>
+<p>Accounts with dependent records must be disabled instead of deleted.</p>
+<form method="post">{{action('delete')}}<input type="hidden" name="id" value="{{u.id}}">{{verify()}}{{submit('Confirm deletion')}}</form></details>
+{% endif %}
+</details>
+{% else %}<p>{{t('No records')}}</p>{% endfor %}
 {% else %}
 <h2>Ability matrix</h2>
 <p>Checked boxes grant permanent access. Temporary permissions expire in UTC. Changing access signs the Manager out.</p>

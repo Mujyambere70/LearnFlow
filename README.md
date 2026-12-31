@@ -575,3 +575,13 @@ Before making a member an Owner, review blocked providers and finish any pending
 Open **My progress > Daily activity** to compare the last 7, 28 or 84 completed UTC days with the previous period of the same length. An active day has a recorded minute, a flashcard review, a finished StudyMate attempt, a PyJudge submission or a theory attempt. The longest streak counts consecutive active days within each period. A change of -2 means two fewer than in the previous period.
 
 The comparison CSV includes both date ranges and the change for each measure. The separate daily CSV still includes today. Both downloads use the signed-in student's records.
+
+## Disable or enable a team member
+
+Sign in as an Owner and open **Admin > Team**. Choose **Active** or **Disabled**, then search for the member or filter by role. Expand the member and choose **Disable member** or **Enable member**. Review the name, email, sessions and recent status changes. Confirm with your Owner password and a fresh authenticator code if enabled.
+
+Disabling a member blocks password and linked sign-ins and ends all server sessions. It cancels queued reminders and invalidates the member's cohort invitations. A message already handed to a provider cannot be recalled. Courses, notes, submissions, feedback and login methods stay on file. Feedback from a disabled account is hidden from the cohort and its review counts.
+
+An offline device can still display locally saved work while disconnected. The updated workspace checks the session on reconnection or when the tab becomes visible online. Revocation clears the workspace, including unsynced local changes. Ask the member to sync first if their work needs to be saved and access can safely continue until then.
+
+Enabling the member requires a fresh sign-in. Earlier sessions and invitation codes stay invalid. A manager needs new permissions in **Admin > Abilities**. Role changes are separate from account status. Owners cannot disable their own account.

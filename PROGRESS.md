@@ -334,3 +334,11 @@ I added Manage sign-in to Team. The Owner can issue a temporary password, reset 
 ## Study period comparison
 
 I added a private comparison and CSV for two equal periods. Today's partial figures stay in the daily report. I fixed the progress charts so future timestamps cannot add minutes, reviews or code submissions. I tested the date boundaries, a drop in reviews, a break in a streak and another account's records. I checked 24 activity views in six languages at 320 and 390 pixels with axe. These browser tests do not measure memory use on a physical phone.
+
+## Team access and offline sessions
+
+I separated account status from role changes. The Team page now filters by role and account status. The confirmation page shows open sessions and up to ten status changes. I tested two tabs changing the same member, a replayed authenticator code, old role forms and attempted changes by a manager.
+
+I cancelled queued reminders and revoked cohort invitations on disable. I also made cohort entry check the host's current permission and aligned feedback totals with the reviews students can see.
+
+I tested disabling a signed-in learner and enabling the same account again at 390 pixels. The old session could no longer open Sign-in methods. A fresh login worked. I also disabled a test account while its browser was offline. The workspace cleared the local copy after reconnecting even with no edits waiting to sync.

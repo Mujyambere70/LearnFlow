@@ -78,6 +78,11 @@
         }
         forget();
     });
+    function endLocalSession() {
+        // A late response from an old tab must not clear a different user's data.
+        if (current()) forget();
+        window.dispatchEvent(new Event('flow-signed-out'));
+    }
     async function api(path, options={}) {
         const controller = new AbortController();
         const timeout = setTimeout(()=>controller.abort(),30000);
@@ -86,7 +91,7 @@
                 cache:'no-store',redirect:'manual',signal:controller.signal,...options
             });
             if (response.type==='opaqueredirect' || response.status===401) {
-                if (current()) forget();
+                endLocalSession();
                 throw Error('Signed out');
             }
             if (!response.ok) throw Error(String(response.status));
@@ -107,10 +112,18 @@
         localStorage.setItem(pending+id, JSON.stringify({...item,uid:user,op}));
         scheduleRetry();
     }
-    async function drain(manual) {
+    async function checkSession() {
         if (!read()) return;
-        const session=await api('/session');
-        if (!current() || session.uid!==user) { if(current()) forget(); return; }
+        const session = await api('/session');
+        if (!current() || session.uid !== user) {
+            endLocalSession();
+            return;
+        }
+        return session;
+    }
+    async function drain(manual) {
+        const session = await checkSession();
+        if (!session) return;
         for (const k of keys()) {
             const body=localStorage.getItem(k);
             const item=parse(k);
@@ -152,7 +165,7 @@
         });
         return busy;
     }
-    window.flowCache={read,refresh,clear:forget,add,sync,keys,discard,
+    window.flowCache={read,refresh,checkSession,clear:forget,add,sync,keys,discard,
         position:(lesson,version)=>{
             const item=current() && parse(marks+lesson);
             return item?.version===version && Number.isFinite(item.time) ? item.time : null;

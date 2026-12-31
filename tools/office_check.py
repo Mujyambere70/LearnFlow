@@ -58,7 +58,7 @@ def check(folder):
             assert owner.locator("[data-member]:visible").count() == 1
             owner.locator("[data-member]:visible > summary").click()
             with owner.expect_navigation():
-                owner.locator("[data-member]:visible a.btn").click()
+                owner.get_by_role("link",name="Edit personal details").click()
             owner.fill('input[name=full_name]',"Updated student")
             owner.fill('textarea[name=bio]',"New learning goals")
             owner.fill('input[name=current_password]',pwd)
@@ -96,7 +96,35 @@ def check(folder):
             with student.expect_navigation():
                 student.click("main button")
             assert student.url == base+"/"
+            owner.goto(base+"/admin/team?status=active")
+            owner.select_option("#member-filter select","student")
+            owner.fill("#member-filter input","student@learnflow.demo")
+            owner.locator("[data-member]:visible > summary").click()
+            owner.get_by_role("link",name="Disable member").click()
+
+            def change_status(label):
+                owner.check("[name=confirm_action]")
+                owner.fill("[name=current_password]",pwd)
+                with owner.expect_navigation():
+                    owner.get_by_role("button",name=label,exact=True).click()
+                assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+            change_status("Disable member")
+            assert owner.get_by_role("button",name="Enable member").is_visible()
+            student.goto(base+"/connections")
+            assert student.url == base+"/login"
+            owner.goto(base+"/admin/team?status=disabled")
+            owner.locator("[data-member]:visible > summary").click()
+            owner.get_by_role("link",name="Enable member").click()
+            change_status("Enable member")
+            assert owner.get_by_role("button",name="Disable member").is_visible()
+            student.fill("[name=email]","student@learnflow.demo")
+            student.fill("[name=password]",new)
+            with student.expect_navigation():
+                student.click("main button")
+            assert student.url == base+"/"
             student.close()
+            print("Status filters, disable, session revocation, enable and fresh login passed at 390px.")
             print("Owner password reset and mandatory replacement passed at 390px.")
             print("Owner search, member edits and learner profile passed at 390px.")
             owner.goto(base + "/admin/abilities")

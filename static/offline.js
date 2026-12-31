@@ -211,6 +211,20 @@
             if(document.activeElement===out) out.scrollIntoView({block:'start'});
         }
     };
+    function checkAccess() {
+        // Losing the network is not evidence that a session ended.
+        if (!data || !navigator.onLine || document.hidden) return;
+        if (!cache.read()) return location.reload();
+        cache.checkSession().catch(()=>{});
+    }
+    window.addEventListener('flow-signed-out',()=>{
+        if (!data) return;
+        data = note = card = problem = null;
+        $('tools').replaceChildren();
+        location.reload();
+    });
+    window.addEventListener('online',checkAccess);
+    document.addEventListener('visibilitychange',checkAccess);
     window.addEventListener('flow-sync',()=>sync(false));
     window.addEventListener('storage',e=>{if((!e.key || e.key.startsWith('lf4:snapshot')) && !cache.read())location.reload();});
     window.addEventListener('pageshow',()=>{if(data&&!cache.read())location.reload();});

@@ -28,7 +28,7 @@
 <p>Two-step verification · {{'On' if member.secured else 'Off'}}</p>
 <p>Connected providers · {{linked|join(', ') or 'None'}}</p>
 {% if locked %}<p>Sign-in locked until {{date(member.locked)}} UTC</p>{% endif %}
-<p>Use Team to change the role or account status.</p>
+{% if member.id!=user.id %}<p><a href="{{url_for('edit_status',target=member.id)}}">{{t('Disable member' if member.active else 'Enable member')}}</a></p>{% endif %}
 {% if member.role!='owner' %}<a class="btn" href="{{url_for('edit_access',target=member.id)}}">Manage sign-in</a>
 {% elif member.id==user.id %}<a href="/admin/my-profile">Change my password or two-step verification</a>
 <a href="/connections">{{t('Sign-in methods')}}</a>{% endif %}

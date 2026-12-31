@@ -69,7 +69,8 @@ class AccountLinksMixin:
                 recent=t.all("""SELECT event,created FROM audit WHERE actor=? AND event IN
                           ('login','login failed','lock','2FA changed','sign-in method connected',
                            'sign-in method removed','password sign-in enabled','other sessions revoked',
-                           'credentials','profile updated by Owner','sign-in updated by Owner') ORDER BY created DESC,id DESC LIMIT 10""", (uid,)),
+                           'credentials','profile updated by Owner','sign-in updated by Owner',
+                           'account disabled by Owner','account enabled by Owner') ORDER BY created DESC,id DESC LIMIT 10""", (uid,)),
                 connected=[r["provider"] for r in t.all(
                     """SELECT provider FROM identities WHERE uid=? UNION
                        SELECT provider FROM owner_routes WHERE owner_id=? ORDER BY provider""", (uid,uid))],

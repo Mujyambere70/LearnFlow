@@ -97,7 +97,10 @@ def team_change(t, uid, d):
     old = t.one("SELECT role,active FROM users WHERE id=?", (target,), True)
     if not old:
         raise Missing()
-    if d.get("action") == "delete":
+    action = d.get("action")
+    if target == uid and action != "designate":
+        raise Invalid()
+    if action == "delete":
         # Foreign keys reject accounts that still own learning records.
         end_access(t, target)
         t.run("DELETE FROM users WHERE id=?", (target,))
@@ -106,7 +109,12 @@ def team_change(t, uid, d):
         role = field(d, "role")
         if role not in ROLES:
             raise Invalid()
-        new = dict(role=role, active=int("active" in d))
+        # Old account forms must never silently undo a later suspension.
+        if action == "user" and int("active" in d) != old["active"]:
+            raise Invalid()
+        if action == "role" and ("active" in d or d.get("previous_role") != old["role"]):
+            raise Invalid()
+        new = dict(role=role, active=old["active"])
         if role != "owner" or not new["active"]:
             t.run("DELETE FROM owner_routes WHERE owner_id=?", (target,))
         # A promotion must never reactivate a blocked provider or transfer a
@@ -179,7 +187,7 @@ class StaffMixin:
                 )
             password_check(t, uid, d.get("current_password"))
             action = field(d, "action")
-            if action in ("user", "delete"):
+            if action in ("role", "user", "delete"):
                 return team_change(t, uid, d)
             if action == "rule":
                 path, ability = field(d, "path"), field(d, "ability")
@@ -328,6 +336,10 @@ class StaffMixin:
                             "other sessions revoked",
                             "credentials",
                             "account access changed",
+                            "member disabled",
+                            "member enabled",
+                            "account disabled by Owner",
+                            "account enabled by Owner",
                             "profile updated by Owner",
                             "sign-in updated by Owner",
                             "team",

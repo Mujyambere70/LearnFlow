@@ -101,3 +101,52 @@ def member_access(store, actor, target, providers, data=None):
         t.log(actor, "account access changed", target+" "+event+(" "+provider if action in ("disconnect","block","allow") else ""))
         t.log(target, "sign-in updated by Owner", event)
         return True
+
+
+def member_status(store, actor, target, data=None):
+    """Review or change activation without changing credentials or assigning a role."""
+    writing = data is not None
+    with store.tx(writing) as t:
+        if writing:
+            t.one("SELECT n FROM owner_guard WHERE id=1", (), True)
+        authorize(t, actor, "owner", lock=writing)
+        if actor == target:
+            raise PermissionError()
+        member = t.one("SELECT id,name,email,role,active FROM users WHERE id=?", (target,), writing)
+        if not member:
+            raise Missing()
+        # The count invalidates old confirmations even after a disable/enable cycle.
+        changes = t.one("""SELECT count(*) n FROM audit WHERE target=?
+                           AND event IN ('member disabled','member enabled')""", (target,))["n"]
+        state = json.dumps([actor, member, changes], sort_keys=True).encode()
+        version = hmac.new(store.member_key, b"status:"+state, hashlib.sha256).hexdigest()
+        if not writing:
+            history = t.all("""SELECT a.event,a.created,u.name FROM audit a
+                               LEFT JOIN users u ON u.id=a.actor WHERE a.target=?
+                               AND a.event IN ('member disabled','member enabled')
+                               ORDER BY a.created DESC,a.id DESC LIMIT 10""", (target,))
+            sessions = t.one("SELECT count(*) n FROM sessions WHERE uid=? AND expires>?",
+                             (target,now()))["n"]
+            return dict(member=member, version=version, history=history, sessions=sessions)
+        if not hmac.compare_digest(version.encode(), data.get("version","").encode()):
+            raise StaleAccess()
+        active = 1 - member["active"]
+        if data.get("action") != ("enable" if active else "disable") or data.get("confirm_action") != "yes":
+            raise Invalid()
+        owner = t.one("SELECT * FROM users WHERE id=?", (actor,), True)
+        if store.check_login(t,owner,data.get("current_password"),data.get("code",""),challenge=True) is not True:
+            return False
+        t.run("UPDATE users SET active=? WHERE id=?", (active,target))
+        end_access(t,target)
+        if not active:
+            t.run("DELETE FROM manager_grants WHERE uid=?", (target,))
+            t.run("DELETE FROM telegram_challenges WHERE uid=?", (target,))
+            t.run("""DELETE FROM push_checks WHERE confirmed=0 AND token IN
+                     (SELECT token FROM preferences WHERE uid=? AND channel='push')""", (target,))
+            t.run("""UPDATE outbox SET state='cancelled',lease=NULL WHERE uid=?
+                     AND state IN ('pending','sending')""", (target,))
+            t.run("UPDATE rooms SET invite=NULL WHERE host=? AND invite IS NOT NULL", (target,))
+        event = "member enabled" if active else "member disabled"
+        t.log(actor, event, target)
+        t.log(target, "account enabled by Owner" if active else "account disabled by Owner")
+        return event

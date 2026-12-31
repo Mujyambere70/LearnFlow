@@ -269,7 +269,7 @@ def main(folder):
                 "/admin/analytics",
                 "/admin/my-profile",
                 "/connections",
-                "/admin/team", "/admin/team/"+uid, "/admin/team/"+uid+"/access",
+                "/admin/team", "/admin/team/"+uid, "/admin/team/"+uid+"/access", "/admin/team/"+uid+"/status",
                 "/admin/abilities",
                 "/admin/cms",
                 "/admin/catalog",
@@ -304,7 +304,7 @@ def main(folder):
                 )
                 if role != "admin":
                     for restricted in (
-                        "/admin/team", "/admin/team/"+uid, "/admin/team/"+uid+"/access",
+                        "/admin/team", "/admin/team/"+uid, "/admin/team/"+uid+"/access", "/admin/team/"+uid+"/status",
                         "/admin/abilities",
                         "/admin/analytics",
                     ):

@@ -10,6 +10,7 @@
 {% block work %}
 <div class="between"><h2>Manage sign-in</h2><a href="{{url_for('edit_member',target=member.id)}}">Edit personal details</a></div>
 <p><bdi>{{member.name}}</bdi> · {{member.role|title}} · {{'Active' if member.active else 'Disabled'}}</p>
+<a href="{{url_for('edit_status',target=member.id)}}">{{t('Disable member' if member.active else 'Enable member')}}</a>
 {% if not member.email.endswith('@sso.invalid') %}<p dir="auto">{{member.email}}</p>{% endif %}
 <p>Each change signs this member out everywhere. Confirm the member's identity before changing access.</p>
 {% if conflict %}<p role="alert">This account changed. Review the current settings before continuing.</p>
