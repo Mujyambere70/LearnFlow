@@ -90,7 +90,8 @@ def setup(app, store, signin):
             session.pop("sid", None)
         session.pop("pending_login", None)
         state = key()
-        session["oauth_start"] = [name, state, session.get("sid", ""), now()+600]
+        session["oauth_start"] = [name, state, session.get("sid", ""), now()+600,
+                                  not g.user and request.form.get("action")=="original"]
         return enabled[name].authorize_redirect(
             app.config["ORIGIN"] + "/auth/" + name + "/callback",
             state=state,
@@ -137,7 +138,13 @@ def setup(app, store, signin):
         except (OAuthError, RequestException, ValueError, KeyError, TypeError, AttributeError):
             return render_template("public/connection_error.html", conflict=False), 400
         try:
-            sid, pending = store.provider_login(name, str(subject), display, start_data[2])
+            email = profile.get("email")
+            verified_email = email.strip().casefold() if (
+                name in OIDC and profile.get("email_verified") is True
+                and isinstance(email,str) and len(email)<=254 and "\0" not in email
+            ) else ""
+            sid, pending = store.provider_login(name, str(subject), display, start_data[2],
+                                                verified_email, len(start_data)>4 and start_data[4])
         except ConnectionConflict:
             return render_template("public/connection_error.html", conflict=True), 409
         if pending:
@@ -168,7 +175,7 @@ def setup(app, store, signin):
         if result == "cancel":
             return redirect("/connections" if g.user else "/login")
         response = signin(result)
-        if sid or request.form.get("action") == "new":
+        if response.location == "/" and (sid or request.form.get("action") == "new"):
             response.location = "/connections"
         return response
 

@@ -1,6 +1,7 @@
 import csv
 from io import StringIO
 import json
+from unittest.mock import patch
 
 from db import Missing, now
 from test_phase1 import PlatformCase
@@ -152,3 +153,42 @@ class Recovery(PlatformCase):
         self.login("instructor")
         self.assertEqual(self.c.get(path+".csv").status_code,403)
         self.assertEqual(self.c.get(path).status_code,403)
+
+    def test_comparison_splits_complete_days_and_exports_numeric_change(self):
+        stamp = 1736899200 + 3600  # 15 January 2025, 01:00 UTC
+        with self.s.tx(True) as t:
+            for offset in (-1, 0, 1, 2, 7, 8, 14, 15):
+                t.run("INSERT INTO study_minutes VALUES(?,?)",(self.uid,stamp//60-offset*1440))
+            t.run("INSERT INTO study_minutes SELECT id,? FROM users WHERE role='owner'",
+                  (stamp//60-1440,))
+            for i in [3, 10, 11]:
+                t.run("INSERT INTO recall_events VALUES(?,?,?,?)",(str(i),self.uid,stamp-i*86400,4))
+        path = "/analytics/activity/compare.csv"
+        with patch("learning_record.now",return_value=stamp):
+            rows = {r["Metric"]:r for r in self.rows(path+"?days=7")}
+            page = self.c.get("/analytics/activity?days=7").text
+        self.assertIn("2025-01-08 – 2025-01-14",page)
+        self.assertIn(path+"?days=7",page)
+        self.assertEqual(len(rows),7)
+        minutes = rows["Active minutes"]
+        self.assertEqual(list(minutes.values())[:4],["2025-01-01","2025-01-07","2025-01-08","2025-01-14"])
+        self.assertEqual((minutes["Previous"],minutes["Latest"],minutes["Change"]),("2","3","1"))
+        self.assertEqual(rows["Active days"]["Latest"],"4")
+        self.assertEqual(rows["Longest streak (days)"]["Latest"],"3")
+        self.assertEqual(rows["Longest streak (days)"]["Previous"],"2")
+        self.assertEqual(rows["Flashcard reviews"]["Change"],"-1")
+        self.assertEqual(rows["PyJudge submissions"]["Latest"],"0")
+        self.assertEqual(self.c.get(path+"?days=1").status_code,400)
+        self.login("instructor")
+        self.assertEqual(self.c.get(path).status_code,403)
+
+    def test_future_metrics_are_excluded_from_progress(self):
+        stamp = now()
+        with patch("insights.now",return_value=stamp):
+            baseline = self.s.analytics(self.uid,7)
+            with self.s.tx(True) as t:
+                t.run("INSERT INTO study_minutes VALUES(?,?)",(self.uid,stamp//60+1))
+                t.run("INSERT INTO recall_events VALUES(?,?,?,?)",("later",self.uid,stamp+60,4))
+                t.run("INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)",
+                      ("later",self.uid,"howler","private",1,4,100,stamp+60))
+            self.assertEqual(self.s.analytics(self.uid,7),baseline)

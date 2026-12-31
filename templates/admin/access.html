@@ -1,0 +1,46 @@
+{% extends 'admin/office.html' %}
+{% block title %}Manage sign-in{% endblock %}
+{% macro confirm_action(name) %}
+<input type="hidden" name="version" value="{{version}}">
+<label><input required type="checkbox" name="confirm_action" value="yes"> I confirm this change for <bdi>{{member.name}}</bdi>.</label>
+{{input('current_password','Your Owner password','','password',true,'autocomplete="current-password" maxlength="256"')}}
+{% if user.secured %}{{input('code','Your authenticator code',extra='autocomplete="one-time-code" inputmode="numeric" maxlength="6"')}}{% endif %}
+{{submit(name)}}
+{% endmacro %}
+{% block work %}
+<div class="between"><h2>Manage sign-in</h2><a href="{{url_for('edit_member',target=member.id)}}">Edit personal details</a></div>
+<p><bdi>{{member.name}}</bdi> · {{member.role|title}} · {{'Active' if member.active else 'Disabled'}}</p>
+{% if not member.email.endswith('@sso.invalid') %}<p dir="auto">{{member.email}}</p>{% endif %}
+<p>Each change signs this member out everywhere. Confirm the member's identity before changing access.</p>
+{% if conflict %}<p role="alert">This account changed. Review the current settings before continuing.</p>
+{% elif invalid %}<p role="alert">Check your credentials, the email and both passwords. Keep at least one usable sign-in method. Disconnect an Owner link from your own Sign-in methods first.</p>
+{% else %}{% for msg in get_flashed_messages(category_filter=['access']) %}<p role="status">{{msg}}</p>{% endfor %}{% endif %}
+<div class="split"><section class="panel"><h3>Email and password</h3>
+{% if reset %}<p>{{'Temporary password expired' if reset.expires<=stamp else 'Temporary password expires'}} · {{reset.expires|utc}}</p>
+{% else %}<p>{{'Enabled' if has_password else 'Disabled'}}</p>{% endif %}
+<details><summary>{{'Set a temporary password' if has_password else 'Enable email and password'}}</summary>
+<p>Choose a unique temporary password. Give it privately to this member. It expires in 24 hours. They must replace it before opening their account. Changing the email turns off email reminders.</p>
+<form method="post">{{action('reset_password')}}
+{{input('email','Email','' if member.email.endswith('@sso.invalid') else member.email,'email',true,'maxlength="254" autocomplete="off"')}}
+{{input('new_password','Temporary password (12+ characters)','','password',true,'autocomplete="new-password" minlength="12" maxlength="256"')}}
+{{input('confirm','Confirm temporary password','','password',true,'autocomplete="new-password" minlength="12" maxlength="256"')}}
+{{confirm_action('Set temporary password')}}</form></details>
+{% if can_remove_password %}<details><summary>Disable password sign-in</summary>
+<p>The member will need a connected provider. This also stops email reminders.</p>
+<form method="post">{{action('remove_password')}}{{confirm_action('Disable password sign-in')}}</form></details>{% endif %}
+</section>
+<section class="panel"><h3>Two-step verification</h3><p>{{'Enabled' if secured else 'Disabled'}}</p>
+{% if secured %}<details><summary>Reset lost authenticator</summary>
+<p>This removes the current second factor. The member should set it up again from their profile.</p>
+<form method="post">{{action('reset_otp')}}{{confirm_action('Reset authenticator')}}</form></details>{% endif %}
+<h3>Sign-in providers</h3>
+{% for p in options %}<details><summary>{{p}} · {{'Blocked' if p in blocked else 'Unavailable' if p not in providers else 'Connected' if p in connected else 'Not connected'}}</summary>
+{% if p in providers or p in blocked %}
+<form method="post">{{action('allow' if p in blocked else 'block')}}<input type="hidden" name="provider" value="{{p}}">
+{{confirm_action('Allow sign-in' if p in blocked else 'Block sign-in')}}</form>{% endif %}
+{% if p in connected %}<form method="post">{{action('disconnect')}}<input type="hidden" name="provider" value="{{p}}">
+{{confirm_action('Disconnect')}} </form>{% endif %}</details>{% else %}<p>None</p>{% endfor %}
+<p>Blocking pauses sign-in and new connections for this account. Allowing a provider again keeps the existing connection.</p>
+<p>To add a provider, the member must sign in to that provider from Sign-in methods. Disconnecting here keeps their courses and progress.</p>
+</section></div>
+{% endblock %}

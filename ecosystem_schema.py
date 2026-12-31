@@ -1,6 +1,16 @@
 """Private tables stay outside the legacy admin preview and CSV allowlist."""
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS provider_blocks(
+ uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ provider TEXT NOT NULL, PRIMARY KEY(uid,provider));
+CREATE TABLE IF NOT EXISTS owner_routes(
+ owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ provider TEXT NOT NULL,subject TEXT NOT NULL,
+ PRIMARY KEY(owner_id,provider), UNIQUE(provider,subject),
+ FOREIGN KEY(provider,subject) REFERENCES identities(provider,subject) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS password_resets(
+ uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, expires BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS push_identity(
  id INTEGER PRIMARY KEY CHECK(id=1), protected_key TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS provider_activity(

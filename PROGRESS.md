@@ -324,3 +324,13 @@ I changed the Yandex profile request to use its OAuth header. I tested the callb
 I added a Web Push receipt test and exercised the push library with a local transport. A second app instance loaded the same sender identity. Replacing a subscription invalidated the earlier receipt. A failed send removed the pending check. The scheduled worker clears expired codes.
 
 I tested a local scanner sample, English and Russian OCR, a smaller bitmap for large PNG and JPEG files, and cancellation. The browser test used simulated memory settings. A physical phone and an external browser receipt still need separate confirmation.
+
+## Owner sign-in and member recovery
+
+I changed the landing page for an authenticated Owner to Admin. I added a confirmation step for a verified email match and a way to connect a provider that already opens a student profile. The student can still reach the original coursework. I tested a wrong password, a missing second factor, repeated login, disconnecting and switching back to the original student.
+
+I added Manage sign-in to Team. The Owner can issue a temporary password, reset a lost authenticator and manage connected methods. A temporary password expires after 24 hours and the member must replace it to continue. I tested the reset and replacement in a 390 pixel browser window. I also checked that a promotion cannot silently enable a blocked provider.
+
+## Study period comparison
+
+I added a private comparison and CSV for two equal periods. Today's partial figures stay in the daily report. I fixed the progress charts so future timestamps cannot add minutes, reviews or code submissions. I tested the date boundaries, a drop in reviews, a break in a streak and another account's records. I checked 24 activity views in six languages at 320 and 390 pixels with axe. These browser tests do not measure memory use on a physical phone.

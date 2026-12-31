@@ -4,20 +4,22 @@
 {% block body %}
 <section class="narrow"><a href="/profile">{{t('Profile')}}</a><h1>{{t('Sign-in methods')}}</h1>
 {% if invalid %}<p role="alert" tabindex="-1" autofocus>{{t('Check your entries and try again.')}}</p>{% endif %}
+{% if user.role=='owner' %}<p>{{t('Connect each sign-in method once to open Admin on future visits.')}}</p>{% endif %}
 {% if has_password %}<p>{{t('Email')}} · <bdi>{{user.email}}</bdi></p>
 {% else %}<p>{{t('Confirm your provider to add email sign-in before connecting or removing other methods.')}}</p>{% endif %}
 {% for p in connected %}
-<section class="panel"><div class="between"><strong>{{p}}</strong><span class="badge">{{t('Connected') if p in providers else t('Unavailable')}}</span></div>
+<section class="panel"><div class="between"><strong>{{p}}</strong><span class="badge">{{t('Blocked by Owner') if p in blocked else t('Connected') if p in providers else t('Unavailable')}}</span></div>
 {% if has_password %}
 <details><summary>{{t('Disconnect')}}</summary>
 <form method="post">{{action('disconnect')}}<input type="hidden" name="provider" value="{{p}}">
 {{verify(user.secured)}}{{submit('Disconnect')}}</form></details>
-{% elif p in providers %}
+{% elif p in providers and p not in blocked %}
 <form method="post" action="/auth/{{p}}">{{action('connect')}}{{submit('Add email and password')}}</form>
 {% endif %}</section>
 {% endfor %}
 {% if has_password %}
-{% for p in providers if p not in connected %}
+{% for p in blocked if p not in connected %}<p>{{p}} · {{t('Blocked by Owner')}}</p>{% endfor %}
+{% for p in providers if p not in connected and p not in blocked %}
 <form class="panel" method="post" action="/auth/{{p}}">{{action('connect')}}<button class="outline">{{t('Connect')}} <bdi>{{p}}</bdi></button></form>
 {% endfor %}
 <section class="panel"><p>{{t('Active sessions')}} · {{sessions}}</p>

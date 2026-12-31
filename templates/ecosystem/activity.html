@@ -19,6 +19,20 @@
 <section class="panel"><h2 dir="ltr">{{rows[-1].day}} – {{rows[0].day}} UTC</h2>
 <p>{{t('Activity counts include retries. Only recorded study minutes count toward your weekly goal.')}}</p>
 {{counts(totals)}}</section>
+<section class="panel">
+<div class="between"><h2>{{t('Compare completed days')}}</h2>
+<a href="/analytics/activity/compare.csv?days={{days}}" download>{{t('Export comparison')}}</a></div>
+<p>{{t('Today is excluded. A day counts if it has any recorded activity below.')}}</p>
+<p>{{t('Previous')}} <bdi dir="ltr">{{comparison.previous|join(' – ')}} UTC</bdi><br>
+{{t('Latest')}} <bdi dir="ltr">{{comparison.latest|join(' – ')}} UTC</bdi></p>
+{% for label, before, after, change in comparison.metrics %}
+<div class="between"><b>{{t(label)}}</b>
+<div class="row"><span>{{t('Previous')}} {{before}}</span><span>{{t('Latest')}} {{after}}</span>
+<span>{{t('Change')}} <bdi dir="ltr">{{'%+d'|format(change) if change else 0}}</bdi></span></div></div>
+{% endfor %}
+<p class="row"><a href="/planner#weekly">{{t('Weekly goal')}}</a>
+<a href="/results/review">{{t('Review list')}}</a></p>
+</section>
 {% for r in rows %}<section class="panel"><h2><time datetime="{{r.day}}" dir="ltr">{{r.day}}</time></h2>
 {% if r.minutes or r.cards or r.study or r.code or r.theory %}{{counts(r)}}{% else %}<p>{{t('No records')}}</p>{% endif %}
 </section>{% endfor %}

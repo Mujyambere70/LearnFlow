@@ -128,20 +128,20 @@ class InsightMixin:
                           (uid, start, stamp))
             weeks = defaultdict(int)
             for r in t.all(
-                "SELECT minute FROM study_minutes WHERE uid=? AND minute>=?",
-                (uid, start // 60),
+                "SELECT minute FROM study_minutes WHERE uid=? AND minute BETWEEN ? AND ?",
+                (uid, start // 60, stamp // 60),
             ):
                 weeks[monday(r["minute"] * 60)] += 1
             recall = t.one(
                 """SELECT count(*) n, SUM(CASE WHEN grade>=3 THEN 1 ELSE 0 END) retained
-            FROM recall_events WHERE uid=? AND stamp>=?""",
-                (uid, start),
+            FROM recall_events WHERE uid=? AND stamp BETWEEN ? AND ?""",
+                (uid, start, stamp),
             )
             groups = defaultdict(lambda: [0, 0])
             for r in t.all(
                 """SELECT problem,sum(passed) passed,sum(total) total FROM code_submissions
-                WHERE uid=? AND created>=? GROUP BY problem""",
-                (uid, start),
+                WHERE uid=? AND created BETWEEN ? AND ? GROUP BY problem""",
+                (uid, start, stamp),
             ):
                 topic = next(
                     (k for k, v in TOPICS.items() if r["problem"] in v.split()),

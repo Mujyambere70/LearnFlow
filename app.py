@@ -143,6 +143,10 @@ def create_app(config=None):
             ):
                 abort(429)
 
+        if g.user and g.user["reset_required"] and request.endpoint not in (
+                "change_temporary", "logout", "language", "service_worker"):
+            return redirect("/password/change", 303)
+
     @app.context_processor
     def context():
         g.web = s.website(g.lang, bool(g.user and g.user["role"] == "student"))
@@ -242,10 +246,12 @@ def create_app(config=None):
             s.logout(session["sid"])
         session.clear()
         session.update(sid=sid, lang=language)
-        response = redirect("/")
-        response.set_cookie(
-            "lf_scope", s.current(sid)["id"], secure=prod, samesite="Strict"
-        )
+        user = s.current(sid)
+        if not user:
+            abort(401)
+        response = redirect("/password/change" if user["reset_required"] else
+                            "/admin" if user["role"]=="owner" else "/")
+        response.set_cookie("lf_scope", user["id"], secure=prod, samesite="Strict")
         return response
 
     @app.get("/auth", strict_slashes=False)
@@ -275,6 +281,20 @@ def create_app(config=None):
                 return render_template("public/auth.html", register=False, login_error=True), 401
             return signin(sid)
         return render_template("public/auth.html", register=register)
+
+    @app.route("/password/change", methods=["GET","POST"])
+    @require()
+    def change_temporary():
+        if not g.user["reset_required"]:
+            return redirect("/connections")
+        if request.method == "POST":
+            if not s.rate("change-temp:"+g.user["id"],5):
+                abort(429)
+            try:
+                return signin(s.replace_temporary(session["sid"], request.form))
+            except Invalid:
+                return render_template("public/temporary.html", invalid=True),400
+        return render_template("public/temporary.html")
 
     @app.post("/logout")
     def logout():

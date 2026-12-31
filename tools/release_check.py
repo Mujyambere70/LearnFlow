@@ -269,7 +269,7 @@ def main(folder):
                 "/admin/analytics",
                 "/admin/my-profile",
                 "/connections",
-                "/admin/team", "/admin/team/"+uid,
+                "/admin/team", "/admin/team/"+uid, "/admin/team/"+uid+"/access",
                 "/admin/abilities",
                 "/admin/cms",
                 "/admin/catalog",
@@ -292,7 +292,7 @@ def main(folder):
                 p.fill("[name=password]", pwd)
                 with p.expect_navigation():
                     p.click("main button")
-                assert p.url == base + "/"
+                assert p.url == base + ("/admin" if role=="admin" else "/")
             for lang in LANGS:
                 p.goto(base + "/")
                 p.select_option("select[name=lang]", lang)
@@ -304,7 +304,7 @@ def main(folder):
                 )
                 if role != "admin":
                     for restricted in (
-                        "/admin/team", "/admin/team/"+uid,
+                        "/admin/team", "/admin/team/"+uid, "/admin/team/"+uid+"/access",
                         "/admin/abilities",
                         "/admin/analytics",
                     ):

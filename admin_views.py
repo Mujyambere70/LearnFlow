@@ -6,6 +6,8 @@ import base64
 import csv
 import io
 import pyotp
+from flask import flash
+from member_access import member_access, StaleAccess
 from flask import abort, g, request, render_template, redirect, session, Response, send_file
 from itsdangerous import URLSafeTimedSerializer, BadData
 from core_store import ROLES
@@ -125,6 +127,26 @@ def setup(app, s, require):
                 return redirect(request.path+"?saved=1",303)
             return panel("member", conflict=True, **s.member_profile(staff_id(),target)),409
         return panel("member", **s.member_profile(staff_id(),target))
+
+    @app.route("/admin/team/<target>/access", methods=["GET","POST"])
+    @require("owner")
+    def edit_access(target):
+        providers = app.jinja_env.globals["providers"]
+        status = 200
+        if request.method == "POST":
+            if not s.rate("access-change:"+staff_id(), 10):
+                abort(429)
+            try:
+                if member_access(s,staff_id(),target,providers,request.form):
+                    flash("Sign-in updated. All sessions ended.", "access")
+                    return redirect(request.path,303)
+                status = 403
+            except StaleAccess:
+                status = 409
+            except Invalid:
+                status = 400
+        return panel("access", invalid=status in (400,403), conflict=status==409,
+                     **member_access(s,staff_id(),target,providers)),status
 
     @app.get("/admin/audit")
     @require("owner", "manager")

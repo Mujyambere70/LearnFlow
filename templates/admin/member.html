@@ -10,7 +10,7 @@
 {{input('full_name','Full name',member.name,extra='maxlength="64"')}}
 {% if member.has_password %}{{input('email','Email',member.email,'email',extra='maxlength="254"')}}
 <small>Changing the email address turns off email reminders. The member can enable them again.</small>
-{% else %}<p>Provider account. The member must set up email sign-in from Sign-in methods.</p>{% endif %}
+{% else %}<p>Provider account. Use Manage sign-in to add an email and a temporary password.</p>{% endif %}
 {{input('phone','Phone',member.phone,'tel',false)}}
 <label>Bio or learning goals<textarea name="bio" maxlength="{{1500 if member.role in ('owner','manager') else 300}}" rows="5">{{member.bio}}</textarea></label>
 {% if member.avatar %}<img width="80" alt="Profile" src="data:image/png;base64,{{member.avatar}}">
@@ -28,6 +28,9 @@
 <p>Two-step verification · {{'On' if member.secured else 'Off'}}</p>
 <p>Connected providers · {{linked|join(', ') or 'None'}}</p>
 {% if locked %}<p>Sign-in locked until {{date(member.locked)}} UTC</p>{% endif %}
-<p>Use Team to change the role or account status. Only the member can change their sign-in methods or two-step verification.</p>
+<p>Use Team to change the role or account status.</p>
+{% if member.role!='owner' %}<a class="btn" href="{{url_for('edit_access',target=member.id)}}">Manage sign-in</a>
+{% elif member.id==user.id %}<a href="/admin/my-profile">Change my password or two-step verification</a>
+<a href="/connections">{{t('Sign-in methods')}}</a>{% endif %}
 </section></div>
 {% endblock %}

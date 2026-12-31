@@ -54,7 +54,7 @@ def check(folder):
                 p.fill("[name=password]", pwd)
                 with p.expect_navigation():
                     p.click("main button")
-                assert p.url == base + "/"
+                assert p.url == base + ("/admin" if email=="admin@learnflow.demo" else "/")
                 return p
 
             owner = signin("admin@learnflow.demo")

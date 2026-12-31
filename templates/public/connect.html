@@ -6,7 +6,13 @@
 <section class="narrow"><h1>{{t('Sign-in methods')}}</h1>
 <p><strong>{{provider}}</strong> · <bdi translate="no">{{display}}</bdi></p>
 {% if invalid %}<p role="alert" autofocus tabindex="-1">{{t('Check your email, password and authenticator code. If you already have an account, connect it instead.')}}</p>{% endif %}
-{% if purpose in ('choose','link') %}
+{% if purpose in ('owner_link','owner_confirm') %}
+<form class="panel" method="post">{{intent('link' if purpose=='owner_confirm' else 'owner_link')}}
+<h2>{{t('Connect to your Owner account')}}</h2>
+<p>{{t('Confirm your Owner password once. Future sign-ins with this provider will open Admin. Your original student work stays separate.')}}</p>
+{{verify()}}{{submit('Connect and open Admin')}}</form>
+{% if not user and purpose=='owner_link' %}<form method="post">{{intent('student')}}{{submit('Continue as student')}}</form>{% endif %}
+{% elif purpose in ('choose','link') %}
 <form class="panel" method="post">{{intent('link')}}
 <h2>{{t('Connect existing account')}}</h2>
 <p>{{t('Keep your courses, progress and certificates. Confirm your LearnFlow password once.')}}</p>

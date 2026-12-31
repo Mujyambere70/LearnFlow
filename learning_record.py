@@ -102,11 +102,46 @@ def daily_activity(store, uid, days, stamp):
     return rows
 
 
+ACTIVITY_LABELS = ("Active minutes", "Flashcard reviews", "StudyMate attempts",
+                   "PyJudge submissions", "Theory attempts")
+
+
 def activity_csv(rows):
-    yield ("Date (UTC)", "Active minutes", "Flashcard reviews", "StudyMate attempts",
-           "PyJudge submissions", "Theory attempts")
+    yield ("Date (UTC)", *ACTIVITY_LABELS)
     for r in rows:
         yield (r["day"], *(r[k] for k in ACTIVITY_FIELDS))
+
+
+def period_stats(rows):
+    totals = [sum(row[field] for row in rows) for field in ACTIVITY_FIELDS]
+    active = streak = longest = 0
+    for row in rows:
+        if any(row[field] for field in ACTIVITY_FIELDS):
+            active += 1
+            streak += 1
+            longest = max(longest, streak)
+        else:
+            streak = 0
+    return totals + [active, longest]
+
+
+def compare_activity(rows, days):
+    # The daily report includes today. Compare only complete UTC days.
+    latest = rows[1:days+1]
+    previous = rows[days+1:]
+    labels = (*ACTIVITY_LABELS, "Active days", "Longest streak (days)")
+    return dict(previous=(previous[-1]["day"], previous[0]["day"]),
+                latest=(latest[-1]["day"], latest[0]["day"]),
+                metrics=[(label, before, after, after-before)
+                         for label, before, after in zip(labels, period_stats(previous),
+                                                         period_stats(latest), strict=True)])
+
+
+def comparison_csv(comparison):
+    yield ("Previous start (UTC)", "Previous end (UTC)", "Latest start (UTC)",
+           "Latest end (UTC)", "Metric", "Previous", "Latest", "Change")
+    for metric in comparison["metrics"]:
+        yield (*comparison["previous"], *comparison["latest"], *metric)
 
 
 def review_list(store, uid):
@@ -278,17 +313,24 @@ def setup(app, store, require):
 
     @app.get("/analytics/activity")
     @app.get("/analytics/activity.csv")
+    @app.get("/analytics/activity/compare.csv")
     @require("student")
     def study_activity():
         period = request.args.get("days", "28")
         if period not in ("7", "28", "84"):
             raise Invalid()
         days = int(period)
-        rows = daily_activity(store, g.user["id"], days, now())
-        if request.path.endswith(".csv"):
+        daily_export = request.path.endswith("/activity.csv")
+        rows = daily_activity(store, g.user["id"], days if daily_export else days*2+1, now())
+        if daily_export:
             return csv_download("LearnFlow-activity", activity_csv(rows))
+        comparison = compare_activity(rows, days)
+        if request.path.endswith("/compare.csv"):
+            return csv_download("LearnFlow-comparison", comparison_csv(comparison))
+        rows = rows[:days]
         totals = {k:sum(r[k] for r in rows) for k in ACTIVITY_FIELDS}
-        return render_template("ecosystem/activity.html", rows=rows, totals=totals, days=days)
+        return render_template("ecosystem/activity.html", rows=rows, totals=totals, days=days,
+                               comparison=comparison)
 
     @app.route("/results/review", methods=["GET","POST"])
     @require("student")

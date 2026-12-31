@@ -7,8 +7,12 @@
 <small role="status" id="member-count"></small>
 <script defer src="/static/team.js"></script>
 <p>Changes end the affected account's sessions. Accounts with dependent records must be deactivated instead of deleted.</p>
+<details><summary>Before promoting a member</summary>
+<p>Disconnect any shared student sign-in from the Owner account first. A new Owner needs a permanent password and no blocked providers. Review any blocks in Manage sign-in before changing the role.</p></details>
 {% for u in team %}<details class="panel" data-member><summary>{{u.name}} · {{u.role|title}} · {{u.email}}{% if not u.active %} · Disabled{% endif %}</summary>
-<a class="btn" href="{{url_for('edit_member',target=u.id)}}">Edit personal details</a>
+{% if u.role!='owner' or u.id==user.id %}<a class="btn" href="{{url_for('edit_member',target=u.id)}}">Edit personal details</a>{% endif %}
+{% if u.role!='owner' %}<a href="{{url_for('edit_access',target=u.id)}}">Manage sign-in</a>
+{% elif u.id==user.id %}<a href="/connections">{{t('Sign-in methods')}}</a>{% endif %}
 <form method="post">{{token()}}<input type="hidden" name="id" value="{{u.id}}">
 {{select('role','Role',roles,u.role)}}<label><input type="checkbox" name="active" {% if u.active %}checked{% endif %}>Active</label>
 {{verify()}}<div class="row"><button name="action" value="user">Save account</button>

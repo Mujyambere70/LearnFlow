@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Change password')}}{% endblock %}
+{% block body %}
+<section class="panel narrow"><h1>{{t('Change password')}}</h1>
+<p>{{t('Replace your temporary password to continue. If it expired, ask the Owner for a new one.')}}</p>
+{% if invalid %}<p role="alert">{{t('Check your entries and try again.')}}</p>{% endif %}
+<form method="post">{{token()}}
+{{input('password','Temporary password','','password',true,'autocomplete="current-password" maxlength="256"')}}
+{{input('new_password','New password','','password',true,'autocomplete="new-password" minlength="12" maxlength="256"')}}
+{{input('confirm','Confirm password','','password',true,'autocomplete="new-password" minlength="12" maxlength="256"')}}
+{{submit('Change password')}}</form></section>
+{% endblock %}

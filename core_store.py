@@ -137,6 +137,9 @@ class CoreMixin:
                 and check_password_hash(u["password"], (password or "")[:257])
             )
         )
+        reset = t.one("SELECT expires FROM password_resets WHERE uid=?", (u["id"],))
+        if reset and (reset["expires"] <= now() or challenge and not identity):
+            return None
         step = now() // 30
         if ok and u["otp"]:
             if identity and not challenge:
@@ -165,14 +168,20 @@ class CoreMixin:
     def open_session(t, uid):
         sid = key()
         t.run("DELETE FROM sessions WHERE expires<=?", (now(),))
-        t.run("INSERT INTO sessions VALUES(?,?,?)", (sid, uid, now() + 3600))
+        reset = t.one("SELECT expires FROM password_resets WHERE uid=?", (uid,))
+        expiry = now() + 3600
+        if reset:
+            expiry = min(expiry, reset["expires"])
+        t.run("INSERT INTO sessions VALUES(?,?,?)", (sid, uid, expiry))
         t.log(uid, "login")
         return sid
 
     def current(self, sid):
         with self.tx() as t:
             return t.one(
-                """SELECT u.id,u.email,u.name,u.role,CASE WHEN u.otp='' THEN 0 ELSE 1 END AS secured,
+                """SELECT u.id,u.email,u.name,u.role,
+                   EXISTS(SELECT 1 FROM password_resets p WHERE p.uid=u.id) reset_required,
+                   CASE WHEN u.otp='' THEN 0 ELSE 1 END AS secured,
                    EXISTS(SELECT 1 FROM outbox o WHERE o.uid=u.id AND o.channel='inapp'
                           AND o.state='sent' AND o.seen=0
                           AND (u.role='owner' OR substr(o.event,1,6)<>'owner:')) AS unread

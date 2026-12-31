@@ -8,6 +8,9 @@
 {% for p in providers %}
 <form method="post" action="/auth/{{p}}">{{ token() }}<button class="outline">{{ t('Continue with') }} <bdi>{{ p }}</bdi></button></form>
 {% endfor %}
+{% if providers and not register %}<details><summary>{{t('Open original student profile')}}</summary>
+{% for p in providers %}<form method="post" action="/auth/{{p}}">{{action('original')}}<button class="quiet">{{t('Continue as student')}} · {{p}}</button></form>{% endfor %}
+</details>{% endif %}
 <form method="post">{{ token() }}
 {% set details=request.form %}
 {% if register %}{{ input('name','Full name',details.get('name',''),'text',true,'autocomplete="name" maxlength="64"') }}{% endif %}

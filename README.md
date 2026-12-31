@@ -232,9 +232,9 @@ The admin database viewer shows 150 rows per page. Use Previous and Next to brow
 
 Email registration asks for a full name and password confirmation. Phone and learning goals are optional and editable from Profile. Both registration and login offer configured providers. Use Profile > Sign-in methods to connect a configured provider to an existing account. Enter the current LearnFlow password and a fresh authenticator code if enabled. A successful connection keeps the same courses, role, progress, certificates and user ID. Other devices are signed out. A new email registration can go directly to the connection page.
 
-On the first sign-in through a provider, choose Connect existing account or explicitly create a student account. A new student can add email and password immediately. For older provider-only accounts, open /connections, choose Add email and password and confirm the same provider again. Use an unused email. After adding a password you can connect more providers, remove one, review recent access and end other sessions. Students and instructors can also change their password here. Staff use their back-office profile for password changes.
+On the first sign-in through a provider, choose Connect existing account or create a student account. A verified Owner email opens the Owner confirmation step described below. A new student can add email and password immediately. For older provider-only accounts, open /connections, choose Add email and password and confirm the same provider again. Use an unused email. After adding a password you can connect more providers, remove one, review recent access and end other sessions. Students and instructors can also change their password here. Staff use their back-office profile for password changes.
 
-If a provider already belongs to a different profile, sign in to that profile first. Establish a separate password login on it before disconnecting. Then connect the provider from the desired profile. Each profile keeps its own records. There is no automatic data merger or transfer of grades, permissions or certificates.
+To move a provider between profiles, sign in to its current profile first. Establish a separate password login on it before disconnecting. Then connect the provider from the desired profile. Each profile keeps its own records. There is no automatic data merger or transfer of grades, permissions or certificates.
 
 In Builder, choose a Lesson video or supply an external video URL. Ten original English micro-lessons with synthetic narration and WebVTT captions are bundled in static/lessons. These clips are public assets. Keep restricted videos in the authenticated MP4 upload feature. Save the lesson and submit the course for approval.
 
@@ -538,7 +538,7 @@ Under **Admin > Team**, search by name, role or email. Open the member and choos
 
 Confirm with your own Owner password. A concurrent change returns the latest details for review. Changes end the member's sessions and pending account connections. An email change cancels pending email reminders and removes the old subscription. The member can subscribe again. Audit events record field names without copying their private contents. The member can see the change in recent sign-in activity.
 
-Passwords, two-step verification and provider links remain under the member's control. Someone using only a provider can set up email in **Sign-in methods** after proving control of their existing identity.
+Students and instructors can change their passwords in **Sign-in methods**. Staff use **My profile**. The Owner can also help a member recover access under **Admin > Team > Manage sign-in**.
 
 ## Checking live integrations
 
@@ -549,3 +549,29 @@ Passwords, two-step verification and provider links remain under the member's co
 Select Web Push, save, grant browser permission and choose **Send test to my subscribed browser**. Enter the eight digits shown in the notification within ten minutes. Only that confirmation marks receipt. Each account can request one test per minute. Changing the subscription clears the previous confirmation. Tests use the saved browser destination. They send no course data. Email and Telegram still need their own operator settings.
 
 **StudyMate > Notebook > Test scanner on this device** runs a local OCR sample with the selected language. It shows the elapsed time in milliseconds and leaves the note and preview intact. The first run may include model loading. A sample result cannot measure the memory needed for a particular camera photo. Use the smaller preview for large photos.
+
+
+## Owner sign-in and existing student accounts
+
+Sign in with the Owner email and password to open **Admin**. Open **My profile > Sign-in methods** and connect each available provider once. Complete that provider's sign-in and confirm your LearnFlow Owner password and authenticator code if enabled. A provider with a verified email matching the Owner account can also show this confirmation directly on sign-in. LearnFlow uses the provider's account ID for later visits. A matching display name or email alone grants no privileges.
+
+If a provider is already attached to a student profile that uses only that provider and has no second factor, you can keep both profiles. Confirm the Owner connection to open Admin on normal sign-ins. Expand **Open original student profile** on the login page for the original coursework. Disconnecting the provider from the Owner account removes this shortcut. Existing student records stay with the student. Accounts with their own password or authenticator keep their separate sign-in. No records are merged automatically.
+
+## Helping a member recover access
+
+The Owner can manage sign-in for students, instructors and managers. Search **Admin > Team**, expand the member and open **Manage sign-in**. Check the member's identity before making changes. Each operation requires the Owner password and any enabled authenticator code. It ends the member's sessions, invalidates pending account confirmations and records the action.
+
+- Set or correct the login email and issue a unique temporary password. Give it to the member privately. It expires in 24 hours. The member must replace it before opening the account. Reissue it if it expires.
+- Disable password sign-in when a usable connected provider remains. Changing the email or disabling the password also stops email reminders.
+- Block or allow a provider for one account. Disconnect removes the link. Restoring a disconnected link requires the member to authenticate with the provider again.
+- Reset a lost authenticator. The member should enroll a new authenticator in their profile right away.
+
+Owners use their own **My profile** and **Sign-in methods** pages. No form displays saved passwords, provider tokens or two-step keys. The system keeps account recovery settings, provider restrictions and Owner links in the private password_resets, provider_blocks and owner_routes tables. Use a native database backup to preserve these settings.
+
+Before making a member an Owner, review blocked providers and finish any pending password replacement. A student who shares a sign-in method with an Owner needs the Owner to disconnect the shortcut before moving to a staff role.
+
+## Compare study periods
+
+Open **My progress > Daily activity** to compare the last 7, 28 or 84 completed UTC days with the previous period of the same length. An active day has a recorded minute, a flashcard review, a finished StudyMate attempt, a PyJudge submission or a theory attempt. The longest streak counts consecutive active days within each period. A change of -2 means two fewer than in the previous period.
+
+The comparison CSV includes both date ranges and the change for each measure. The separate daily CSV still includes today. Both downloads use the signed-in student's records.

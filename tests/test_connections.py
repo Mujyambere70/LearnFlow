@@ -25,10 +25,10 @@ class Connections(PlatformCase):
         with self.c.session_transaction() as sess:
             return sess.get(name)
 
-    def start(self, name="Google", subject="person"):
+    def start(self, name="Google", subject="person", verified=False):
         client = self.clients[name]
         profile = dict(sub=subject, id=subject, name="Reader",
-                       email="admin@learnflow.demo", email_verified=True)
+                       email="admin@learnflow.demo", email_verified=verified)
         client.authorize_access_token.return_value = {"userinfo":profile}
         client.get.return_value.json.return_value = profile
         client.authorize_redirect.return_value = redirect("/mock")
@@ -67,10 +67,10 @@ class Connections(PlatformCase):
         self.assertIn("/connections",self.c.get("/admin/my-profile").text)
         self.assertEqual(self.start("GitHub").location, "/auth/finish")
         self.assertEqual(self.finish(password="wrong").status_code, 400)
-        self.assertEqual(self.finish(password=PASSWORD).location, "/connections")
+        self.assertEqual(self.finish(password=PASSWORD).location, "/admin")
         self.assertIsNone(self.s.current(old))
         self.post("/logout")
-        self.assertEqual(self.start("GitHub").location, "/")
+        self.assertEqual(self.start("GitHub").location, "/admin")
         self.assertEqual(self.current()["id"], uid)
         self.assertEqual(self.current()["role"], "owner")
         old = self.session_value("sid")
@@ -187,3 +187,72 @@ class Connections(PlatformCase):
         for _ in range(5):
             self.s.authenticate(user["email"], "wrong")
         self.assertEqual(self.start().status_code,403)
+
+    def test_verified_owner_email_needs_password_then_routes_to_admin(self):
+        self.assertEqual(self.start(verified=True).location,"/auth/finish")
+        page=self.c.get("/auth/finish").text
+        self.assertIn("Connect to your Owner account",page)
+        self.assertNotIn("Create a separate student account",page)
+        self.assertEqual(self.finish("new", name="Wrong role").status_code,400)
+        self.assertEqual(self.finish(password="incorrect").status_code,400)
+        self.assertIsNone(self.session_value("sid"))
+        self.assertEqual(self.finish(password=PASSWORD).location,"/admin")
+        self.assertEqual(self.current()["role"],"owner")
+        self.post("/logout")
+        self.assertEqual(self.start(verified=True).location,"/admin")
+
+    def test_provider_only_student_can_keep_original_work_and_link_owner(self):
+        self.start()
+        self.finish("new",name="Original student")
+        student=self.current()["id"]
+        self.post(self.path)
+        self.post("/logout")
+        self.assertEqual(self.start(verified=True).location,"/auth/finish")
+        self.assertEqual(self.finish("student").location,"/")
+        self.assertEqual(self.current()["id"],student)
+        self.post("/logout")
+        self.start(verified=True)
+        self.assertEqual(self.finish("owner_link", password="bad").status_code,400)
+        self.assertEqual(self.finish("owner_link", password=PASSWORD).location,"/admin")
+        owner=self.current()["id"]
+        self.assertNotEqual(owner,student)
+        self.assertEqual(self.s.sign_in_methods(owner)["connected"],["Google"])
+        self.assertEqual(self.post("/admin/team",action="user",id=student,role="instructor",
+                                   active="on",current_password=PASSWORD).status_code,400)
+        self.post("/logout")
+        self.assertEqual(self.start().location,"/admin")
+        self.assertEqual(self.current()["id"],owner)
+        self.post("/logout")
+        self.post("/auth/Google",action="original")
+        state=self.session_value("oauth_start")[1]
+        self.assertEqual(self.c.get("/auth/Google/callback?code=mock&state="+state).location,"/")
+        self.assertEqual(self.current()["id"],student)
+        with self.s.tx() as t:
+            self.assertTrue(t.one("SELECT 1 FROM enrollments WHERE uid=? AND cid=?",(student,self.cid)))
+        self.post("/logout")
+        self.start()
+        self.post("/connections",action="disconnect",provider="Google",password=PASSWORD)
+        self.post("/logout")
+        self.assertEqual(self.start().location,"/")
+        self.assertEqual(self.current()["id"],student)
+
+    def test_owner_initiated_duplicate_and_otp(self):
+        self.start("GitHub")
+        self.finish("new",name="Original")
+        self.post("/logout")
+        uid=self.login("admin")["id"]
+        secret=pyotp.random_base32()
+        with self.s.tx(True) as t:
+            t.run("UPDATE users SET otp=? WHERE id=?", (self.s.fernet.encrypt(secret.encode()).decode(),uid))
+        self.start("GitHub")
+        self.assertEqual(self.finish("owner_link",password=PASSWORD).status_code,400)
+        clock=now()
+        otp=pyotp.TOTP(secret)
+        with patch("core_store.now",return_value=clock):
+            self.assertEqual(self.finish("owner_link",password=PASSWORD,code=otp.at(clock)).location,"/admin")
+            self.post("/logout")
+            self.assertEqual(self.start("GitHub").location,"/auth/finish")
+            self.assertEqual(self.finish("otp",code=otp.at(clock)).status_code,400)
+        with patch("core_store.now",return_value=clock+60):
+            self.assertEqual(self.finish("otp",code=otp.at(clock+60)).location,"/admin")
+        self.assertEqual(self.current()["id"],uid)

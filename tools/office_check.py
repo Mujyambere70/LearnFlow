@@ -42,7 +42,7 @@ def check(folder):
                 p.fill("[name=password]", pwd)
                 with p.expect_navigation():
                     p.click("main button")
-                assert p.url == base + "/"
+                assert p.url == base + ("/admin" if email=="admin@learnflow.demo" else "/")
                 return p
 
             owner = signin("admin@learnflow.demo")
@@ -70,6 +70,34 @@ def check(folder):
             student.goto(base + "/profile")
             assert student.input_value("textarea[name=bio]") == "New learning goals"
             student.close()
+            owner.get_by_role("link",name="Manage sign-in").click()
+            owner.get_by_text("Set a temporary password",exact=True).click()
+            reset = owner.locator("form").filter(has=owner.locator("[name=new_password]"))
+            temp = secrets.token_urlsafe(18)
+            reset.locator("[name=new_password]").fill(temp)
+            reset.locator("[name=confirm]").fill(temp)
+            reset.locator("[name=confirm_action]").check()
+            reset.locator("[name=current_password]").fill(pwd)
+            with owner.expect_navigation():
+                reset.get_by_role("button").click()
+            assert "Temporary password expires" in owner.locator("main").inner_text()
+            assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            student = browser.new_page(viewport={"width":390,"height":844})
+            student.goto(base+"/login")
+            student.fill("[name=email]","student@learnflow.demo")
+            student.fill("[name=password]",temp)
+            with student.expect_navigation():
+                student.click("main button")
+            assert student.url == base+"/password/change"
+            new = secrets.token_urlsafe(18)
+            student.fill("[name=password]",temp)
+            student.fill("[name=new_password]",new)
+            student.fill("[name=confirm]",new)
+            with student.expect_navigation():
+                student.click("main button")
+            assert student.url == base+"/"
+            student.close()
+            print("Owner password reset and mandatory replacement passed at 390px.")
             print("Owner search, member edits and learner profile passed at 390px.")
             owner.goto(base + "/admin/abilities")
             owner.check('input[value="cms.manage"]')

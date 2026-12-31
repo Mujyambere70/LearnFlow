@@ -107,6 +107,20 @@ def team_change(t, uid, d):
         if role not in ROLES:
             raise Invalid()
         new = dict(role=role, active=int("active" in d))
+        if role != "owner" or not new["active"]:
+            t.run("DELETE FROM owner_routes WHERE owner_id=?", (target,))
+        # A promotion must never reactivate a blocked provider or transfer a
+        # shared sign-in route to another staff account.
+        if role != "student" and t.one(
+            """SELECT 1 FROM identities i JOIN owner_routes r
+               ON r.provider=i.provider AND r.subject=i.subject WHERE i.uid=?""", (target,)
+        ):
+            raise Invalid()
+        if role == "owner" and t.one(
+            """SELECT 1 FROM password_resets WHERE uid=?
+               UNION ALL SELECT 1 FROM provider_blocks WHERE uid=?""", (target,target)
+        ):
+            raise Invalid()
         if role == "owner" and not t.one(
             "SELECT id FROM users WHERE id=? AND password<>''", (target,)
         ):
@@ -242,12 +256,15 @@ class StaffMixin:
                 raise Missing()
             profile = t.one("SELECT phone,bio,avatar,preference FROM profiles WHERE uid=?",
                             (target,), data is not None)
+            if user["role"]=="owner" and target!=actor:
+                raise PermissionError()
             user.update(profile or dict(phone="",bio="",avatar="",preference="all"))
             # Recheck the actual data, including edits made from the member's own profile.
             state = json.dumps(user, sort_keys=True).encode()
             version = hmac.new(self.member_key, state, hashlib.sha256).hexdigest()
             if data is None:
-                providers = t.all("SELECT provider FROM identities WHERE uid=? ORDER BY provider", (target,))
+                providers = t.all("""SELECT provider FROM identities WHERE uid=? UNION
+                                  SELECT provider FROM owner_routes WHERE owner_id=? ORDER BY provider""", (target,target))
                 return dict(member=user, version=version, linked=[r["provider"] for r in providers],
                             locked=user["locked"]>now())
             if not hmac.compare_digest(version.encode(), data.get("version","").encode()):
@@ -310,6 +327,9 @@ class StaffMixin:
                             "password sign-in enabled",
                             "other sessions revoked",
                             "credentials",
+                            "account access changed",
+                            "profile updated by Owner",
+                            "sign-in updated by Owner",
                             "team",
                         )
                     ]
