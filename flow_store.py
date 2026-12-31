@@ -216,7 +216,7 @@ class FlowMixin:
 
     def sync_study(self, uid, op, data):
         from core_store import field
-        from study_store import schedule
+        from study_store import replace_note, schedule
 
         with self.tx(True) as t:
             if not t.run(
@@ -245,15 +245,7 @@ class FlowMixin:
                     revision = data.get("revision", "")
                     if not revision.isdecimal() or len(revision) > 9:
                         raise Invalid()
-                    if not t.one(
-                        "SELECT 1 FROM notes WHERE uid=? AND id=?", (uid, nid), True
-                    ):
-                        raise Missing()
-                    if t.run(
-                        """UPDATE notes SET title=?,body=?,updated=?,revision=revision+1
-                        WHERE id=? AND uid=? AND revision=?""",
-                        (title, body, now(), nid, uid, int(revision)),
-                    ).rowcount:
+                    if replace_note(t,uid,nid,int(revision),title,body,now()):
                         return dict(saved=True)
                     # Preserve both versions when another device changed the note.
                     title = title[:107] + " (offline)"

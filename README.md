@@ -513,3 +513,21 @@ Cohort hosts can choose **Extend deadline** on an assignment, including one that
 Under **My portfolio**, choose the sections and expiry, select **Keep the old address and stop live updates**, then preview and publish. Existing recipients can use the same link until expiry. It now shows a fixed copy. Leave the box clear to create a different address and invalidate the old one. If you take no action, older live links retain their previous behavior.
 
 The new quiz_editions, planner_alerts and task_extensions tables are installed on startup. Use a native database backup for full recovery. The content archive does not include these tables.
+
+## Planning another attempt
+
+Open **Results > Review list** after an unsuccessful quiz or PyJudge submission. Use **Schedule review** to pick today or a later UTC date. Each unfinished item has one private review date. The same panel lets you change it or remove it. Passing the quiz or solving the exercise clears it from the planner. The original course deadline and attempt record stay in place.
+
+Reviews appear on the dashboard, in the day and week views, and in calendar downloads. Download a fresh calendar after changes. The optional daily in-app alert now covers due reviews too. It groups them with other work for that date and leaves the titles out of the message.
+
+## Recovering notebook text
+
+Open a saved note in **StudyMate > Notebook > Version history** and choose **Enable history for this note**. History starts when you turn it on. It keeps up to five earlier versions as you save changes, including edits that sync from offline mode. Unsaved drafts stay outside the history. Open any earlier version to read it. Restoring it saves a new revision. Confirming **Turn off history** removes the earlier versions and keeps the current text.
+
+For a sideways photo, select **Rotate right** before extracting text. You can stop automatic cropping. If cropping fails, you can still use the original preview. If the note fills up, download the extra text as a TXT file before leaving the page. A smaller preview reduces memory use, but the browser still has to decode the photo.
+
+## Course edits and recovery
+
+Reload any Builder tabs opened before the upgrade to get the new edit check. If another editor changes the course first, Builder keeps their save and shows your submitted text on a conflict page. Copy what you need, open the latest version, and select any files again. The check applies to the whole course, even when two editors work in different modules. Moderation, confirmed CSV edits and content restores also invalidate open forms.
+
+The application creates review_plans, course_edits, note_history_settings and note_versions at startup. Use a native database backup for full recovery. These tables are outside the content archive. Restoring content keeps existing history for matching notes with the same owner and advances their revision. Notes missing from the archive and their histories are removed.

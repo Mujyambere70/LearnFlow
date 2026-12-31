@@ -1,12 +1,13 @@
 """Personal learning records and aggregate reports for course authors."""
 import csv
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from io import StringIO
 import json
 
-from flask import Response, g, render_template, request
+from flask import Response, g, render_template, request, redirect
 
-from db import Invalid, Missing, now
+from db import Invalid, Missing, now, key
+from cms_store import catalog_problems
 from quiz_results import THEORY_SCOPE, practice_query, result_filter, unpack
 from records import safe_cell
 import course_quiz
@@ -112,27 +113,70 @@ def review_list(store, uid):
     # Keep attempts in Results. Once a lesson or problem is complete it
     # should no longer compete for attention with unfinished work.
     with store.tx() as t:
-        lessons = t.all("""WITH failed AS (
-                        SELECT l.id,l.title,c.id cid,c.title course,
-                        count(*) tries,max(a.created) last_try
-                        FROM audit a JOIN lessons l ON substr(a.target,1,length(l.id)+1)=l.id||' '
-                        JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
-                        JOIN enrollments e ON e.cid=c.id AND e.uid=a.actor
-                        WHERE a.actor=? AND a.event IN ('lesson quiz','final exam') AND c.state='published'
-                        AND a.target LIKE '% pass=0' AND l.question<>''
-                        AND NOT EXISTS (SELECT 1 FROM completions x WHERE x.uid=a.actor AND x.lid=l.id)
-                        GROUP BY l.id,l.title,c.id,c.title)
-                        SELECT f.*,d.day FROM failed f LEFT JOIN deadlines d ON d.lid=f.id
-                        ORDER BY d.day IS NULL,d.day,f.last_try DESC,f.id""", (uid,))
-        attempts = t.all("""WITH ranked AS (
-            SELECT s.problem,s.id,s.created,s.passed,s.total,
-              row_number() OVER (PARTITION BY s.problem ORDER BY s.created DESC,s.id DESC) AS pos
-            FROM code_submissions s WHERE s.uid=? AND s.passed<s.total
-            AND NOT EXISTS (SELECT 1 FROM rewards r WHERE r.uid=s.uid AND r.event='solve:'||s.problem)
-            ) SELECT * FROM ranked WHERE pos=1 ORDER BY created DESC,id DESC""", (uid,))
-    problems = store.problems()
+        return review_items(t,uid)
+
+
+def review_items(t,uid):
+    lessons = t.all("""WITH failed AS (
+                    SELECT l.id,l.title,c.id cid,c.title course,
+                    count(*) tries,max(a.created) last_try
+                    FROM audit a JOIN lessons l ON substr(a.target,1,length(l.id)+1)=l.id||' '
+                    JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
+                    JOIN enrollments e ON e.cid=c.id AND e.uid=a.actor
+                    WHERE a.actor=? AND a.event IN ('lesson quiz','final exam') AND c.state='published'
+                    AND a.target LIKE '% pass=0' AND l.question<>''
+                    AND NOT EXISTS (SELECT 1 FROM completions x WHERE x.uid=a.actor AND x.lid=l.id)
+                    GROUP BY l.id,l.title,c.id,c.title)
+                    SELECT f.*,d.day FROM failed f LEFT JOIN deadlines d ON d.lid=f.id
+                    ORDER BY d.day IS NULL,d.day,f.last_try DESC,f.id""", (uid,))
+    attempts = t.all("""WITH ranked AS (
+        SELECT s.problem,s.id,s.created,s.passed,s.total,
+          row_number() OVER (PARTITION BY s.problem ORDER BY s.created DESC,s.id DESC) AS pos
+        FROM code_submissions s WHERE s.uid=? AND s.passed<s.total
+        AND NOT EXISTS (SELECT 1 FROM rewards r WHERE r.uid=s.uid AND r.event='solve:'||s.problem)
+        ) SELECT * FROM ranked WHERE pos=1 ORDER BY created DESC,id DESC""", (uid,))
+    problems = catalog_problems(t)
     code = [dict(r,title=problems[r["problem"]]["title"]) for r in attempts if r["problem"] in problems]
+    plans = {(r["kind"],r["target"]):r for r in t.all(
+        "SELECT kind,target,day,version FROM review_plans WHERE uid=?", (uid,))}
+    for row in lessons:
+        row["plan"] = plans.get(("theory",row["id"]), {})
+    for row in code:
+        row["plan"] = plans.get(("code",row["problem"]), {})
     return lessons, code
+
+
+def schedule_review(store, uid, form, today):
+    kind, target = form.get("kind"), form.get("target")
+    if kind not in ("theory","code") or not target or len(target)>160 or "\x00" in target:
+        raise Invalid()
+    with store.tx(True) as t:
+        # Serialize first saves as well as edits. A plan cannot create a new assignment.
+        if not t.one("SELECT 1 FROM users WHERE id=? AND active=1 AND role='student'", (uid,), True):
+            raise PermissionError()
+        lessons, code = review_items(t,uid)
+        items, identifier = (lessons,"id") if kind=="theory" else (code,"problem")
+        row = next((item for item in items if item[identifier]==target), None)
+        if not row:
+            raise Missing()
+        if form.get("version") != row["plan"].get("version",""):
+            return False
+        if form.get("action") == "cancel" and row["plan"]:
+            t.run("DELETE FROM review_plans WHERE uid=? AND kind=? AND target=?", (uid,kind,target))
+        elif form.get("action") == "plan":
+            day = form.get("day","")
+            try:
+                if date.fromisoformat(day).isoformat()!=day or day<today:
+                    raise Invalid()
+            except ValueError:
+                raise Invalid() from None
+            if row["plan"].get("day") != day:
+                t.run("""INSERT INTO review_plans(uid,kind,target,day,version) VALUES(?,?,?,?,?)
+                         ON CONFLICT(uid,kind,target) DO UPDATE SET day=excluded.day,version=excluded.version""",
+                      (uid,kind,target,day,key()))
+        else:
+            raise Invalid()
+        return True
 
 
 def course_stats(store, user, cid, *, review=False):
@@ -246,11 +290,20 @@ def setup(app, store, require):
         totals = {k:sum(r[k] for r in rows) for k in ACTIVITY_FIELDS}
         return render_template("ecosystem/activity.html", rows=rows, totals=totals, days=days)
 
-    @app.get("/results/review")
+    @app.route("/results/review", methods=["GET","POST"])
     @require("student")
     def review_work():
+        today = datetime.fromtimestamp(now(), timezone.utc).date().isoformat()
+        conflict = False
+        if request.method == "POST":
+            if schedule_review(store, g.user["id"], request.form, today):
+                if request.form["action"] == "plan":
+                    return redirect("/planner?day="+request.form["day"],303)
+                return redirect(request.path,303)
+            conflict = True
         lessons, code = review_list(store, g.user["id"])
-        return render_template("lms/review.html", lessons=lessons, code=code)
+        return render_template("lms/review.html", lessons=lessons, code=code,
+                               today=today, conflict=conflict), 409 if conflict else 200
 
     @app.get("/results/export.csv")
     @require()

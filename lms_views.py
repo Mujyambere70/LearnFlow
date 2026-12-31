@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from base64 import b64decode
 from flask import g, request, render_template, redirect, send_file
-from lms_store import LEVELS, ALL_CLIPS as CLIPS
+from lms_store import BuilderConflict, LEVELS, ALL_CLIPS as CLIPS
 from python_track import TRACK
 from certificates import pdf
 from lesson_media import read_video
@@ -77,9 +77,19 @@ def setup(app, s, require):
         if g.user["role"] == "manager":
             s.staff(g.user["id"], path="/admin/catalog")
         if request.method == "POST":
-            return redirect(
-                "/builder/" + s.build(g.user, request.form, cid, request.files)
-            )
+            try:
+                saved = s.build(g.user, request.form, cid, request.files)
+            except BuilderConflict:
+                # The recovery page contains only the editor's submitted text.
+                fields = {"title":"Title", "pos":"Order", "summary":"Summary", "tags":"Category tags",
+                          "language":"Language", "level":"Difficulty", "notes":"Notes (Markdown)",
+                          "url":"YouTube or Vimeo URL", "clip":"Lesson video", "transcript":"Transcript",
+                          "speech_language":"Spoken language", "question":"Quiz question",
+                          "answer":"Correct answer", "choices":"Multiple choice", "lab":"Practice",
+                          "deadline":"Deadline"}
+                draft = [(label,request.form[k]) for k,label in fields.items() if request.form.get(k)]
+                return render_template("lms/builder_conflict.html", cid=cid, draft=draft), 409
+            return redirect("/builder/" + saved)
         details = s.detail(cid, g.user, True) if cid else {}
         return render_template(
             "lms/builder.html",

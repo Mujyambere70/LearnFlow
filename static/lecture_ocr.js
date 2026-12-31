@@ -12,6 +12,29 @@ const cancelScan = document.querySelector('#cancel-scan');
 const undoScan = document.querySelector('#undo-scan');
 const overflow = document.querySelector('#scan-overflow');
 const extraText = overflow.querySelector('textarea');
+const rotatePage = document.querySelector('#rotate-page');
+document.querySelector('#save-overflow').onclick = () => {
+    const link = document.createElement('a');
+    link.download = 'LearnFlow-extra-text.txt';
+    link.href = URL.createObjectURL(new Blob([extraText.value], {type:'text/plain;charset=utf-8'}));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+rotatePage.onclick = () => {
+    // Only copy the reduced preview, never the full camera image.
+    const copy = document.createElement('canvas');
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    copy.getContext('2d').drawImage(canvas,0,0);
+    canvas.width = copy.height;
+    canvas.height = copy.width;
+    ctx.save();
+    ctx.translate(canvas.width,0);
+    ctx.rotate(Math.PI/2);
+    ctx.drawImage(copy,0,0);
+    ctx.restore();
+    copy.width = copy.height = 0;
+};
 const reduced = navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 if (reduced) {
     lightScan.checked = true;
@@ -55,6 +78,12 @@ function enhance(image) {
     return new Promise((resolve,reject) => {
         vision = new Worker('/static/vendor/lecture_worker.js');
         const timer = setTimeout(reject,45000);
+        cancelScan.hidden = false;
+        cancelScan.onclick = () => {
+            clearTimeout(timer);
+            vision.terminate();
+            reject(new DOMException('Scan cancelled','AbortError'));
+        };
         vision.onmessage = ({data}) => {
             clearTimeout(timer);
             if (data.error) reject();
@@ -85,18 +114,34 @@ for (const input of sources) {
             bitmap.close();
             bitmap = null;
             canvas.dataset.cropped = 'false';
+            notice.textContent = '';
             if (!lightScan.checked) {
-                const page = await enhance(ctx.getImageData(0,0,canvas.width,canvas.height));
-                canvas.width = page.w;
-                canvas.height = page.h;
-                canvas.dataset.cropped = String(page.cropped);
-                ctx.putImageData(new ImageData(page.pixels,page.w,page.h),0,0);
+                notice.textContent = notice.dataset.busy;
+                try {
+                    const page = await enhance(ctx.getImageData(0,0,canvas.width,canvas.height));
+                    const pixels = new ImageData(page.pixels,page.w,page.h);
+                    canvas.width = page.w;
+                    canvas.height = page.h;
+                    canvas.dataset.cropped = String(page.cropped);
+                    ctx.putImageData(pixels,0,0);
+                    notice.textContent = '';
+                } catch (error) {
+                    if (error?.name === 'AbortError') {
+                        resetImage();
+                        notice.textContent = '';
+                        return;
+                    }
+                    // Cropping is optional. The original preview is still useful.
+                    notice.textContent = notice.dataset.plain;
+                }
             }
             preview.hidden = false;
-            notice.textContent = '';
         } catch { notice.textContent = notice.dataset.error; }
         finally {
             vision?.terminate();
+            vision = null;
+            cancelScan.hidden = true;
+            cancelScan.onclick = null;
             bitmap?.close();
             lightScan.disabled = false;
             sources.forEach(el => el.disabled = false);
@@ -106,7 +151,7 @@ for (const input of sources) {
 
 read.onclick = async () => {
     notice.textContent = notice.dataset.busy;
-    const controls = [...sources,read,scanLanguage,document.querySelector('#clear')];
+    const controls = [...sources,read,rotatePage,scanLanguage,document.querySelector('#clear')];
     controls.forEach(el => el.disabled = true);
     cancelScan.hidden = false;
     let worker, finished = false, stopped = false, timer;

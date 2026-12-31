@@ -281,6 +281,32 @@ def check(folder):
             expect(p.locator("#code-diff")).to_contain_text("+return 0")
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             print("Unread reminder, planner repeats, calendar alarms and code comparison passed.")
+            p.goto(base + "/results/review")
+            p.locator("#code-howler summary").click()
+            with p.expect_navigation():
+                p.locator("#code-howler button[value=plan]").click()
+            plan = p.locator('a[href="/results/review#code-howler"]')
+            expect(plan).to_have_count(1)
+            with p.expect_navigation():
+                plan.click()
+            p.locator("#code-howler summary").click()
+            with p.expect_navigation():
+                p.locator("#code-howler button[value=cancel]").click()
+            expect(p.locator("#code-howler")).not_to_contain_text("Scheduled review")
+            p.goto(base + "/study/notes?note=" + note_id)
+            with p.expect_navigation():
+                p.get_by_role("link",name="Version history").click()
+            with p.expect_navigation():
+                p.get_by_role("button",name="Enable history for this note").click()
+            current = app.store.notebook(uid,note_id)["note"]
+            app.store.save_note(uid,dict(current,body="Review another version"))
+            p.reload()
+            p.locator("details.panel").first.locator("summary").click()
+            with p.expect_navigation():
+                p.get_by_role("button",name="Restore this version").click()
+            expect(p.locator("#editor")).to_have_value(current["body"])
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            print("PyJudge review scheduling, cancellation and notebook restoration passed.")
             browser.close()
     finally:
         server.shutdown()

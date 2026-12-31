@@ -6,6 +6,7 @@ import io
 import json
 from db import Invalid, Missing
 from roles import authorize, audit_change
+from cms_store import mark_course_edit
 
 # Table, readable fields, editable field lengths. Never derive identifiers from request text.
 FIELDS = {
@@ -116,28 +117,32 @@ class RecordsMixin:
         with self.tx(True) as t:
             _, allowed = data_access(t, uid, table, "data.edit")
             changes = []
+            touched = set()
             for row in sorted(rows, key=lambda r: r["id"]):
                 rid = row.pop("id")
                 if len(rid) > 100:
                     raise Invalid()
                 keys = [k for k in allowed if k in row]
+                # Lock the parent first, like Builder and catalog moderation.
+                if table != "posts":
+                    parent = t.one({
+                        "courses": "SELECT id cid FROM courses WHERE id=?",
+                        "modules": "SELECT cid FROM modules WHERE id=?",
+                        "lessons": "SELECT m.cid FROM modules m JOIN lessons l ON l.mid=m.id WHERE l.id=?",
+                    }[table], (rid,))
+                    if not parent:
+                        raise Missing()
+                    cid = parent["cid"]
+                    if cid not in touched:
+                        course = t.one("SELECT state FROM courses WHERE id=?", (cid,), True)
+                        if not course or course["state"] != "draft":
+                            raise Invalid()
+                        touched.add(cid)
                 old = t.one(
                     f"SELECT {','.join(keys)} FROM {table} WHERE id=?", (rid,), True  # nosec B608
                 )
                 if not old:
                     raise Missing()
-                if table != "posts":
-                    course = t.one(
-                        {
-                            "courses": "SELECT state FROM courses WHERE id=?",
-                            "modules": "SELECT state FROM courses JOIN modules ON modules.cid=courses.id WHERE modules.id=?",
-                            "lessons": "SELECT state FROM courses JOIN modules ON modules.cid=courses.id JOIN lessons ON lessons.mid=modules.id WHERE lessons.id=?",
-                        }[table],
-                        (rid,),
-                        True,
-                    )
-                    if course["state"] != "draft":
-                        raise Invalid()
                 new = {k: row[k].strip() for k in keys}
                 if any(not v or len(v) > allowed[k] for k, v in new.items()):
                     raise Invalid()
@@ -148,6 +153,8 @@ class RecordsMixin:
             if confirm is not None:
                 if digest != confirm:
                     raise Invalid()
+                for cid in touched:
+                    mark_course_edit(t,cid)
                 for rid, old, new in changes:
                     assignments = ",".join(k + "=?" for k in new)
                     t.run(

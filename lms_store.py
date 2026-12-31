@@ -12,6 +12,7 @@ from PIL import Image, UnidentifiedImageError
 from db import Missing, key, now, Invalid
 from core_store import field, number
 from i18n import LANGS
+from cms_store import mark_course_edit
 
 CLIPS = {
     "variables": "Variables and values", "lists": "Sum a week of study",
@@ -24,6 +25,15 @@ CLIPS = {
 ALL_CLIPS = CLIPS | python_track.CLIP_NAMES
 
 LEVELS = ("Beginner", "Intermediate", "Advanced")
+
+
+class BuilderConflict(Invalid):
+    """The course changed since this form was opened."""
+
+
+def edit_version(t, cid):
+    row = t.one("SELECT version FROM course_edits WHERE cid=?", (cid,))
+    return row["version"] if row else "initial"
 
 
 def upload(file, kind):
@@ -212,6 +222,8 @@ class LmsMixin:
                 authorize(t, u["id"], path="/admin/catalog", lock=True)
             if cid:
                 self.course(t, cid, u, True, True)
+                if "edit_version" in data and data["edit_version"] != edit_version(t,cid):
+                    raise BuilderConflict()
             elif action != "course":
                 raise Invalid()
             if action == "submit":
@@ -345,13 +357,16 @@ class LmsMixin:
                     t.log(u["id"], "approve course", cid)
                 else:
                     t.run("UPDATE courses SET state='draft' WHERE id=?", (cid,))
+            mark_course_edit(t,cid)
             t.log(u["id"], action, cid)
         return cid
 
     def detail(self, cid, u, edit=False):
         uid = u["id"] if u else ""
         with self.tx() as t:
-            c = self.course(t, cid, u, edit)
+            c = self.course(t, cid, u, edit, lock=edit)
+            if edit:
+                c["edit_version"] = edit_version(t,cid)
             enrolled = t.one(
                 "SELECT * FROM enrollments WHERE uid=? AND cid=?", (uid, cid)
             )

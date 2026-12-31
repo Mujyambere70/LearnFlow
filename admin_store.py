@@ -7,11 +7,29 @@ from cryptography.fernet import InvalidToken
 from db import now, Missing, TABLES, Invalid, BASE_TABLES, STUDY_TABLES, JUDGE_TABLES
 from core_store import field
 from roles import authorize, team_change
-from cms_store import ensure_ready, image_data
+from cms_store import ensure_ready, image_data, mark_course_edit
+from study_store import replace_note
 from records import safe_cell
 from reminders import CHANNELS, configured_channels
 from enterprise_schema import EXTRA
 from i18n import LANGS
+
+
+def restore_notes(t, rows):
+    # Replacing every row would cascade delete opted-in histories and rewind
+    # revision numbers still held by offline clients.
+    live = {r["id"]:r for r in t.all("SELECT id,uid,revision FROM notes")}
+    for row in rows:
+        prior = live.pop(row["id"], None)
+        if not prior:
+            t.run("INSERT INTO notes(id,uid,title,body,updated,revision) VALUES(?,?,?,?,?,?)",
+                  tuple(row[k] for k in ("id","uid","title","body","updated","revision")))
+        elif prior["uid"] != row["uid"] or not replace_note(
+            t,row["uid"],row["id"],prior["revision"],row["title"],row["body"],row["updated"]
+        ):
+            raise Invalid()
+    for nid in live:
+        t.run("DELETE FROM notes WHERE id=?", (nid,))
 
 
 class AdminMixin:
@@ -132,6 +150,7 @@ class AdminMixin:
                     ("published" if action == "approve" else "draft", target),
                 ).rowcount:
                     raise Invalid()
+                mark_course_edit(t,target)
             elif action == "settings":
                 accent = field(data, "accent")
                 langs = [k for k in LANGS if k in data.getlist("languages")]
@@ -223,7 +242,9 @@ class AdminMixin:
                 "manager_grants",
                 "page_rules",
                 "sync_receipts",
+                "notes",
             }
+            restore_notes(t,data["notes"])
             content = [n for n in TABLES if n not in preserve]
             for name in reversed(content):
                 t.run("DELETE FROM " + name)  # nosec B608
@@ -235,6 +256,9 @@ class AdminMixin:
                 sql = prefix + " VALUES(" + ",".join("?" for _ in cols) + ")"
                 for row in data[name]:
                     t.run(sql, tuple(row[k] for k in cols))
+            # No open Builder form, including an initial edit, predates this restore safely.
+            for course in data["courses"]:
+                mark_course_edit(t, course["id"])
             # Deleting completions cascades to checks. Restore recorded evidence only.
             for check in checks:
                 t.run("INSERT INTO lesson_checks(uid,lid,method,checked_at) VALUES(?,?,?,?)",

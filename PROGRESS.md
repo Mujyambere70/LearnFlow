@@ -304,3 +304,13 @@ I added a date picker and an optional private inbox alert for lessons and person
 The local SQLite suite passed 306 tests. I checked 120 views at 320 and 390 pixels across six languages and ran 12 mobile quiz flows with JavaScript on and off. The initial load test used a scheduler timestamp earlier than the creation time of some due cards. I used the same clock for the test cards and scheduler. The eight-student SQLite check then passed.
 
 In a separate local PostgreSQL sample, 80 simulated learners completed 9,680 timed operations. The median was 779 ms and the 95th percentile was 1,467 ms. The instructor report counted the 40 shared submissions. I restored the test database and compared all rows in 64 tables. These are test results from this machine. Live response times depend on the network and available resources.
+
+## Private reviews, note recovery and concurrent editing
+
+I connected unfinished quizzes and PyJudge submissions to the planner. I checked that changing a review date in one tab blocks a stale update from another. I also checked that a missing submission, an unpublished exercise or a completed lesson drops out of the upcoming work.
+
+I added optional history for individual notes and used the same save logic for the notebook and offline sync. I tried restoring an archive over a more recent edit. The note returned to its archived text, and I could recover the newer text through history. I also submitted two Builder edits together. One saved and the other returned a conflict. Restoring an archive now changes the course version so an older form cannot overwrite the restored content.
+
+I checked 84 views at 320 and 390 pixels in six languages with axe and verified 36 access denials. I tested English and Russian OCR, photo rotation, saving extra text and a simulated crop failure. These were browser checks. Physical phone memory limits and camera behavior still need device testing.
+
+In a local PostgreSQL run, 80 simulated learners completed 5,200 timed operations. The median was 829 ms and the 95th percentile was 1,558 ms. I restored the database into a second local database and compared all 68 tables, including 80 earlier note versions. The timings apply to this test machine.

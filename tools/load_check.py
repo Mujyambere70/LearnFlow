@@ -47,7 +47,11 @@ def sample(url, readers):
         store.join(store.current(sid), cid, {})
         store.enter(uid, dict(action="join", code=invite))
         client.notebook_marker = f"private-notebook-{i:04}"
-        store.save_note(uid,dict(title="Study note",body=client.notebook_marker))
+        nid = store.save_note(uid,dict(title="Draft",body=f"past-version-{i:04}"))
+        store.note_history(uid,nid,dict(action="enable",revision="1",history_token=""))
+        store.save_note(uid,dict(id=nid,revision="1",title="Study note",body=client.notebook_marker))
+        client.history_url = f"/study/notes/{nid}/history"
+        client.past = f"past-version-{i:04}"
         store.save_portfolio(uid,dict(action="save",headline=f"Student {i}",
                                       projects=f"Portfolio project {i}",languages=client.notebook_marker))
         store.save_portfolio(uid,MultiDict(dict(action="share",section="projects",days="7",
@@ -65,11 +69,16 @@ def sample(url, readers):
         times = []
         with client.session_transaction() as session:
             session["csrf"] = csrf = secrets.token_hex(32)
-        for url in ("/", "/study/notes/library", client.public_page, "/analytics", "/paths", "/notifications", "/lesson/"+lid,
+        for url in ("/", "/study/notes/library", client.history_url, "/results/review", client.public_page, "/analytics", "/paths", "/notifications", "/lesson/"+lid,
                     "/planner?page=1", "/planner?view=overdue&page=1", "/planner?day="+today,
                     "/study/practice", "/results", "/course/"+cid+"/results", "/code/howler") * 4:
             start = perf_counter()
             result = client.get(url)
+            if url == client.history_url:
+                if client.past not in result.text or result.text.count("past-version-") != 1:
+                    raise RuntimeError("Incorrect note history")
+            elif "past-version-" in result.text:
+                raise RuntimeError("Earlier note appeared outside history")
             if url == client.public_page and "private-notebook-" in result.text:
                 raise RuntimeError("Unselected section appeared in a public copy")
             if url == "/study/notes/library" and (

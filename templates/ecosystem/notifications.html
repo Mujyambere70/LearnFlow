@@ -19,7 +19,7 @@
 </div>
 {% for m in messages %}<article class="milestone">
 <small>{{m.created|utc}} {% if not m.seen %}· {{t("New")}}{% endif %}</small>{% if m.event.startswith('planner:') %}
-<p>{{t('A lesson or personal task was due on this date.')}} <bdi>{{m.event[8:]}}</bdi> UTC</p>
+<p>{{t('A lesson, review or personal task was due on this date.')}} <bdi>{{m.event[8:]}}</bdi> UTC</p>
 {% else %}<p>{{m.body}}</p>{% endif %}
 <div class="row">
 {% if m.event.startswith('cards:') %}<a href="/study/cards">{{t('Flashcards')}}</a>
@@ -60,7 +60,7 @@
 {% if user.role=='student' %}
 <input type="hidden" name="planner_form" value="1">
 <label><input type="checkbox" name="planner" value="1"{% if planner %} checked{% endif %}> {{t('Daily planner alert')}}</label>
-<small>{{t('Requires In-app. One private alert on each UTC day with unfinished lessons or personal tasks due that day.')}}</small>
+<small>{{t('Requires In-app. One private alert per UTC day for unfinished lessons, reviews or personal tasks due that day.')}}</small>
 {% endif %}
 {% if telegram_ready %}{{input('chat','Telegram private chat ID · leave blank to keep existing','','text',false)}}
 {{ input('chat_code','Telegram verification code','','text',false,'inputmode="numeric" autocomplete="one-time-code"') }}{% endif %}

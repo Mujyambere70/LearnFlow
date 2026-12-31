@@ -13,7 +13,25 @@ from urllib.parse import urlsplit
 import requests
 from db import Invalid, Missing, key, now
 from cohorts import monday
+from planner import ACTIVE_REVIEWS
 from insights import admin_metrics
+
+PLANNER_INSERT = """INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
+                SELECT ? || CAST(row_number() OVER () AS TEXT),p.uid,'inapp',?,?,
+                       'sent',1,?,?
+                FROM planner_alerts p JOIN users u ON u.id=p.uid
+                WHERE u.role='student' AND u.active=1 AND (
+                    EXISTS (SELECT 1 FROM active_reviews r WHERE r.uid=p.uid AND r.day=?)
+                    OR EXISTS (SELECT 1 FROM personal_tasks a WHERE a.uid=p.uid AND a.day=?
+                            AND a.completed IS NULL)
+                    OR EXISTS (SELECT 1 FROM deadlines d JOIN lessons l ON l.id=d.lid
+                        JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
+                        JOIN enrollments e ON e.cid=c.id
+                        WHERE e.uid=p.uid AND c.state='published' AND d.day=?
+                        AND NOT EXISTS (SELECT 1 FROM completions x WHERE x.uid=p.uid AND x.lid=l.id)))
+                ON CONFLICT DO NOTHING"""
+
+PLANNER_ALERT_SQL = "WITH " + ACTIVE_REVIEWS + " " + PLANNER_INSERT
 
 DELAYS = (60, 300, 1800, 7200)
 CHANNELS = ("inapp", "email", "telegram", "push")
@@ -228,20 +246,8 @@ class Reminders:
             # A private inbox entry needs no lease or external transport. Keep titles
             # and identifiers out of the message, even for users with email enabled.
             today = datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()
-            t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)
-                SELECT ? || CAST(row_number() OVER () AS TEXT),p.uid,'inapp',?,?,
-                       'sent',1,?,?
-                FROM planner_alerts p JOIN users u ON u.id=p.uid
-                WHERE u.role='student' AND u.active=1 AND (
-                    EXISTS (SELECT 1 FROM personal_tasks a WHERE a.uid=p.uid AND a.day=?
-                            AND a.completed IS NULL)
-                    OR EXISTS (SELECT 1 FROM deadlines d JOIN lessons l ON l.id=d.lid
-                        JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
-                        JOIN enrollments e ON e.cid=c.id
-                        WHERE e.uid=p.uid AND c.state='published' AND d.day=?
-                        AND NOT EXISTS (SELECT 1 FROM completions x WHERE x.uid=p.uid AND x.lid=l.id)))
-                ON CONFLICT DO NOTHING""",
-                (key(), "planner:"+today, "Study planner", stamp, stamp, today, today))
+            t.run(PLANNER_ALERT_SQL, (key(), "planner:"+today, "Study planner", stamp, stamp,
+                                     today, today, today))
             # One insert per event family, independent of the number of recipients.
             # A random batch prefix keeps external message IDs free of account IDs.
             t.run("""INSERT INTO outbox(id,uid,channel,event,body,state,attempts,available,created)

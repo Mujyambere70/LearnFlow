@@ -140,6 +140,11 @@ def payload(d, kind, lang):
     )
 
 
+def mark_course_edit(t, cid):
+    t.run("""INSERT INTO course_edits(cid,version) VALUES(?,?)
+             ON CONFLICT(cid) DO UPDATE SET version=excluded.version""", (cid,key()))
+
+
 def catalog_problems(t, staff=False):
     items = PROBLEMS.copy()
     for r in t.all("SELECT * FROM problem_edits"):
@@ -420,11 +425,20 @@ class CMSMixin:
                     "quiz": "SELECT m.cid FROM modules m JOIN lessons l ON l.mid=m.id WHERE l.id=?",
                 }[kind],
                 (item,),
-                True,
             )
             if not row:
                 raise Missing()
             cid = row["cid"]
+            # Lock in the same order as Builder before editing modules or lessons.
+            if not t.one("SELECT id FROM courses WHERE id=?", (cid,), True):
+                raise Missing()
+            if kind == "module" and not t.one("SELECT 1 FROM modules WHERE id=? AND cid=?", (item,cid)):
+                raise Missing()
+            if kind in ("lesson","quiz") and not t.one(
+                "SELECT 1 FROM lessons l JOIN modules m ON m.id=l.mid WHERE l.id=? AND m.cid=?", (item,cid)
+            ):
+                raise Missing()
+            mark_course_edit(t,cid)
             if kind == "quiz" and not t.one(
                 "SELECT 1 FROM lessons WHERE id=? AND question<>''", (item,)
             ):

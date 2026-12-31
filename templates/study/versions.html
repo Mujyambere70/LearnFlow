@@ -1,0 +1,31 @@
+{% extends 'study/hub.html' %}
+{% block title %}{{t('Version history')}}{% endblock %}
+{% macro version_fields() %}
+<input type="hidden" name="revision" value="{{note.revision}}">
+<input type="hidden" name="history_token" value="{{history_token}}">
+{% endmacro %}
+{% block tool %}
+<div class="between"><h2>{{t('Version history')}}</h2>
+<a href="{{url_for('study_tab',tab='notes',note=note.id)}}">{{t('Notebook')}}</a></div>
+{% if conflict %}<p role="alert">{{t('The note or its history changed. Check the latest version before trying again.')}}</p>{% endif %}
+<p>{{t('Keep up to five earlier versions of this note, including synced edits. Unsaved drafts are excluded.')}}</p>
+<section class="panel">
+<h3>{{t('Current version')}} · <bdi translate="no">{{note.title}}</bdi></h3>
+<details><summary>{{note.updated|utc}} · #{{note.revision}}</summary>
+<p class="preline" dir="auto" translate="no">{{note.body}}</p></details>
+</section>
+{% if history_token %}
+<p>{{t('Restoring saves the selected text as a new version.')}}</p>
+{% for row in versions %}
+<details class="panel"><summary>#{{row.revision}} · <bdi translate="no">{{row.title}}</bdi> · {{row.updated|utc}}</summary>
+<p class="preline" dir="auto" translate="no">{{row.body}}</p>
+<form method="post">{{action('restore')}}{{version_fields()}}
+<input type="hidden" name="version" value="{{row.revision}}">{{submit('Restore this version')}}</form>
+</details>{% else %}<p>{{t('No earlier versions yet.')}}</p>{% endfor %}
+<details class="panel"><summary>{{t('Turn off history')}}</summary><form method="post">{{action('disable')}}{{version_fields()}}
+<label><input required type="checkbox" name="confirm" value="yes">{{t('Permanently remove earlier versions and keep the current note.')}}</label>
+{{submit('Turn off history')}}</form></details>
+{% else %}
+<form method="post">{{action('enable')}}{{version_fields()}}{{submit('Enable history for this note')}}</form>
+{% endif %}
+{% endblock %}

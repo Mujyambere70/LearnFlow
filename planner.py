@@ -15,7 +15,24 @@ SQLITE_TIMED = "WITH timed AS (SELECT *,date(due,'unixepoch') utc_day FROM tasks
 PG_TIMED = """WITH timed AS (
     SELECT *,to_char(to_timestamp(due) AT TIME ZONE 'UTC','YYYY-MM-DD') utc_day FROM tasks
 )"""
-PENDING = """, all_work AS (
+# Shared by the planner, calendar and reminder worker. Always recheck access and
+# completion, even if a course or exercise was unpublished after scheduling.
+ACTIVE_REVIEWS = """active_reviews AS (
+        SELECT p.uid,p.kind,p.target,p.day,l.title,c.title parent
+        FROM review_plans p JOIN lessons l ON l.id=p.target
+        JOIN modules m ON m.id=l.mid JOIN courses c ON c.id=m.cid
+        JOIN enrollments e ON e.cid=c.id AND e.uid=p.uid
+        WHERE p.kind='theory' AND c.state='published' AND l.question<>''
+        AND NOT EXISTS (SELECT 1 FROM completions x WHERE x.uid=p.uid AND x.lid=l.id)
+        UNION ALL
+        SELECT p.uid,p.kind,p.target,p.day,p.target,'PyJudge'
+        FROM review_plans p WHERE p.kind='code'
+        AND EXISTS (SELECT 1 FROM code_submissions s WHERE s.uid=p.uid
+                    AND s.problem=p.target AND s.passed<s.total)
+        AND NOT EXISTS (SELECT 1 FROM problem_edits z WHERE z.slug=p.target AND z.state<>'published')
+        AND NOT EXISTS (SELECT 1 FROM rewards r WHERE r.uid=p.uid AND r.event='solve:'||p.target)
+    )"""
+ALL_WORK = """, all_work AS (
         SELECT 'lesson' kind,l.id,l.title,d.day,c.title parent,NULL AS due,NULL AS room,
                CASE WHEN d.day<? THEN 1 ELSE 0 END overdue
         FROM deadlines d JOIN lessons l ON l.id=d.lid JOIN modules m ON m.id=l.mid
@@ -32,7 +49,12 @@ PENDING = """, all_work AS (
         SELECT 'personal',p.id,p.title,p.day,'LearnFlow',NULL,NULL,
                CASE WHEN p.day<? THEN 1 ELSE 0 END
         FROM personal_tasks p WHERE p.uid=? AND p.completed IS NULL
+        UNION ALL
+        SELECT r.kind,r.target,r.title,r.day,r.parent,NULL,NULL,
+               CASE WHEN r.day<? THEN 1 ELSE 0 END
+        FROM active_reviews r WHERE r.uid=?
     )"""
+PENDING = ", " + ACTIVE_REVIEWS + ALL_WORK
 EXPORT = """ SELECT * FROM pending_work WHERE overdue=0 ORDER BY day,kind DESC,due,id"""
 DAY = """
 , summary AS (SELECT count(*) total,coalesce(sum(overdue),0) late FROM pending_work)
@@ -55,7 +77,7 @@ ORDER BY r.overdue,CASE WHEN r.overdue=1 THEN -r.pos ELSE r.pos END"""
 def pending(t, uid, stamp, *, view="dashboard", page=0, window=None):
     today = datetime.fromtimestamp(stamp, timezone.utc).date().isoformat()
     source = (PG_TIMED if t.pg else SQLITE_TIMED) + PENDING
-    params = (today, uid, stamp, uid, today, uid)
+    params = (today, uid, stamp, uid, today, uid, today, uid)
     if view == "day":
         # Keep unfinished items on their original date after the deadline passes.
         source += ", pending_work AS (SELECT * FROM all_work WHERE day=?)"
@@ -83,8 +105,16 @@ def pending(t, uid, stamp, *, view="dashboard", page=0, window=None):
         total, late = rows[0]["total"], rows[0]["late"]
         if rows[0]["id"] is None:
             rows = []
+    problems = {}
+    if any(item["kind"] == "code" for item in rows):
+        from cms_store import catalog_problems
+        problems = catalog_problems(t)
     for item in rows:
-        if item["kind"] == "lesson":
+        if item["kind"] in ("theory","code"):
+            if item["kind"] == "code":
+                item["title"] = problems.get(item["id"], {}).get("title", item["id"])
+            item["url"] = "/results/review#"+item["kind"]+"-"+quote(item["id"],safe="")
+        elif item["kind"] == "lesson":
             item["url"] = "/lesson/" + quote(item["id"], safe="")
         elif item["kind"] == "personal":
             item["url"] = "/planner/task/" + quote(item["id"], safe="")
@@ -127,7 +157,8 @@ def calendar(entries, origin, stamp, alarm=False):
         lines.extend(["BEGIN:VEVENT", "UID:learnflow-" + item["kind"] + "-" +
                       quote(item["id"], safe="") + "@learnflow", "DTSTAMP:" + utc(stamp),
                       start, "TRANSP:TRANSPARENT",
-                      "SUMMARY:" + escape(item["parent"] + " · " + item["title"]),
+                      "SUMMARY:" + escape(("Review · " if item["kind"] in ("theory","code") else "") +
+                                          item["parent"] + " · " + item["title"]),
                       "URL:" + origin + item["url"]])
         if alarm:
             lines.extend(["BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P1D",

@@ -1,20 +1,35 @@
 {% extends 'base.html' %}
 {% block title %}{{t('Review list')}}{% endblock %}
+{% macro plan(row,kind,target) %}
+{% if row.plan %}<p>{{t('Scheduled review')}} · <a href="/planner?day={{row.plan.day}}">{{row.plan.day}} UTC</a></p>{% endif %}
+<details><summary>{{t('Change review date' if row.plan else 'Schedule review')}}</summary>
+<form method="post">{{token()}}
+<input type="hidden" name="kind" value="{{kind}}"><input type="hidden" name="target" value="{{target}}">
+<input type="hidden" name="version" value="{{row.plan.version}}">
+<label>{{t('Choose a date')}} · UTC<input type="date" name="day" required min="{{today}}" value="{{row.plan.day if row.plan and row.plan.day>=today else today}}"></label>
+<div class="row"><button name="action" value="plan">{{t('Save')}}</button>
+{% if row.plan %}<button class="quiet" name="action" value="cancel" formnovalidate>{{t('Remove from planner')}}</button>{% endif %}</div>
+</form></details>
+{% endmacro %}
 {% block body %}
+{% if conflict %}<p class="panel" role="alert">{{t('The review date changed. Check the latest date and try again.')}}</p>{% endif %}
 <div class="between"><h1>{{t('Review list')}}</h1><a href="/results">{{t('Results')}}</a><a href="/planner">{{t('Study planner')}}</a></div>
 <p>{{t('Unfinished lessons and coding problems you have tried. Completed work stays in Results.')}}</p>
+{% if lessons or code %}<p>{{t('Review dates are private. Passing removes the review from your planner. Course deadlines stay the same.')}}</p>{% endif %}
 <h2>{{t('Theory quiz')}} · {{lessons|length}}</h2>
 <div class="cards">
-{% for row in lessons %}<section class="panel">
+{% for row in lessons %}<section class="panel" id="theory-{{row.id}}" tabindex="-1">
 <small translate="no">{{row.course}}</small><h3 translate="no" dir="auto">{{row.title}}</h3>
 {% if row.day %}<b>{{t('Deadline')}} · {{row.day}}</b>{% endif %}
 <p>{{t('Attempts')}} · {{row.tries}} · {{row.last_try|utc}}</p>
 <div class="row"><a class="btn" href="/lesson/{{row.id}}#assessment">{{t('Try again')}}</a>
 <a href="/course/{{row.cid}}/results?lesson={{row.id}}">{{t('Quiz results')}}</a></div>
+{{plan(row,'theory',row.id)}}
 </section>{% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
 <h2>PyJudge · {{code|length}}</h2>
-<div class="cards">{% for row in code %}<section class="panel"><h3 translate="no">{{row.title}}</h3>
+<div class="cards">{% for row in code %}<section class="panel" id="code-{{row.problem}}" tabindex="-1"><h3 translate="no">{{row.title}}</h3>
 <p>{{t('Score')}} · <bdi>{{row.passed}} / {{row.total}}</bdi> · {{row.created|utc}}</p>
 <a class="btn" href="/code/{{row.problem}}?submission={{row.id}}#ide">{{t('Open this submission')}}</a>
+{{plan(row,'code',row.problem)}}
 </section>{% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
 {% endblock %}

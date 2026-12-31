@@ -29,6 +29,26 @@ class NoteConflict(Invalid):
     """A newer version of the learner's own note exists."""
 
 
+def replace_note(t, uid, nid, revision, title, body, stamp):
+    """Lock the current text before recording it. Offline and online saves use the same path."""
+    current = t.one("SELECT * FROM notes WHERE uid=? AND id=?", (uid,nid), True)
+    if not current:
+        raise Missing()
+    if current["revision"] != revision:
+        return False
+    if (title, body) != (current["title"], current["body"]) and t.one(
+        "SELECT 1 FROM note_history_settings WHERE nid=? AND uid=?", (nid,uid)
+    ):
+        t.run("INSERT INTO note_versions(nid,revision,title,body,updated) VALUES(?,?,?,?,?)",
+              (nid,revision,current["title"],current["body"],current["updated"]))
+        t.run("""DELETE FROM note_versions WHERE nid=? AND revision NOT IN (
+                 SELECT revision FROM note_versions WHERE nid=? ORDER BY revision DESC LIMIT 5)""",
+              (nid,nid))
+    t.run("""UPDATE notes SET title=?,body=?,updated=?,revision=revision+1
+             WHERE id=? AND uid=?""", (title,body,stamp,nid,uid))
+    return True
+
+
 WORDS = json.loads(
     Path(__file__).with_name("study_words.json").read_text(encoding="utf-8")
 )
@@ -455,6 +475,36 @@ class StudyMixin:
                 ),
             )
 
+    def note_history(self, uid, nid, form=None):
+        with self.tx(form is not None) as t:
+            note = t.one("SELECT * FROM notes WHERE id=? AND uid=?", (nid,uid), form is not None)
+            if not note:
+                raise Missing()
+            settings = t.one("SELECT token FROM note_history_settings WHERE nid=? AND uid=?", (nid,uid))
+            token = settings["token"] if settings else ""
+            if form is None:
+                rows = t.all("""SELECT * FROM note_versions WHERE nid=? ORDER BY revision DESC LIMIT 5""",
+                             (nid,)) if settings else []
+                return dict(note=note, versions=rows, history_token=token)
+            if form.get("revision") != str(note["revision"]) or form.get("history_token") != token:
+                raise NoteConflict()
+            action = form.get("action")
+            if action == "enable" and not settings:
+                t.run("INSERT INTO note_history_settings(nid,uid,token) VALUES(?,?,?)", (nid,uid,key()))
+            elif action == "disable" and settings and form.get("confirm") == "yes":
+                t.run("DELETE FROM note_history_settings WHERE nid=? AND uid=?", (nid,uid))
+            elif action == "restore" and settings:
+                if not re.fullmatch(r"[1-9][0-9]{0,8}", form.get("version","")):
+                    raise Invalid()
+                version = int(form["version"])
+                old = t.one("SELECT title,body FROM note_versions WHERE nid=? AND revision=?", (nid,version))
+                if not old:
+                    raise Missing()
+                if not replace_note(t,uid,nid,note["revision"],old["title"],old["body"],now()):
+                    raise NoteConflict()
+            else:
+                raise Invalid()
+
     def save_note(self, uid, data):
         nid = None if data.get("action") == "copy" else data.get("id")
         fields = (field(data, "title"), field(data, "body", 30000), now())
@@ -463,13 +513,12 @@ class StudyMixin:
                 revision = str(data.get("revision"))
                 if not re.fullmatch(r"[1-9][0-9]{0,8}", revision):
                     raise Invalid()
-                if not t.run(
-                    "UPDATE notes SET title=?,body=?,updated=?,revision=revision+1 WHERE id=? AND uid=? AND revision=?",
-                    (*fields, nid, uid, int(revision)),
-                ).rowcount:
-                    if t.one("SELECT 1 FROM notes WHERE id=? AND uid=?", (nid, uid)):
-                        raise NoteConflict()
-                    raise Invalid()
+                try:
+                    saved = replace_note(t, uid, nid, int(revision), *fields)
+                except Missing:
+                    raise Invalid() from None
+                if not saved:
+                    raise NoteConflict()
             else:
                 nid = key()
                 t.run(

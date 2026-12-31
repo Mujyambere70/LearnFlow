@@ -142,6 +142,11 @@ def main(folder):
         p.set_input_files("#photo",folder / "large.png")
         p.wait_for_selector("#preview:not([hidden])")
         assert p.get_attribute("#page","width") == "1280"
+        p.click("#rotate-page")
+        assert p.get_attribute("#page","height") == "1280"
+        for _ in range(3):
+            p.click("#rotate-page")
+        assert p.get_attribute("#page","width") == "1280"
         assert p.get_attribute("#page","data-cropped") == "false"
         p.click("#read")
         p.wait_for_selector("#read:enabled", timeout=95000)
@@ -155,6 +160,9 @@ def main(folder):
         p.evaluate("appendText('More words')")
         assert p.input_value("#editor") == "A"*30000
         assert p.input_value("#scan-overflow textarea") == "More words"
+        with p.expect_download() as extra:
+            p.click("#save-overflow")
+        assert extra.value.path().read_text() == "More words"
         # A delayed recognition must not overwrite the note after cancellation.
         p.evaluate("""() => {
             window.Tesseract.createWorker = async () => ({
@@ -173,6 +181,22 @@ def main(folder):
         assert p.input_value("#editor") == "Keep"
         assert not errors,errors
         print("Small preview, one-language OCR, undo, overflow and cancellation passed.")
+        p.uncheck("#light-scan")
+        p.evaluate("""() => {window.Worker=class {
+            postMessage(){if(window.simulateFailure)this.onmessage({data:{error:true}})}
+            terminate(){window.cropStopped=true}
+        }}""")
+        p.set_input_files("#photo",folder / "large.png")
+        p.click("#cancel-scan")
+        p.wait_for_selector("#photo:enabled")
+        assert p.is_hidden("#preview") and p.evaluate("window.cropStopped")
+        p.evaluate("window.simulateFailure=true")
+        p.set_input_files("#photo",folder / "large.png")
+        p.wait_for_selector("#preview:not([hidden])")
+        assert "original preview" in p.inner_text("#ocr-status")
+        assert p.get_attribute("#page","width") == "2000"
+        assert p.input_value("#editor") == "Keep" and not errors
+        print("Rotation, text download, crop cancellation and manual fallback passed.")
         b.close()
     server.shutdown()
 

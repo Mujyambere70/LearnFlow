@@ -1,6 +1,15 @@
 """Private tables stay outside the legacy admin preview and CSV allowlist."""
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS course_edits(
+ cid TEXT PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE, version TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS note_history_settings(
+ nid TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+ uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, token TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS note_versions(
+ nid TEXT NOT NULL REFERENCES note_history_settings(nid) ON DELETE CASCADE,
+ revision INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,updated BIGINT NOT NULL,
+ PRIMARY KEY(nid,revision));
 CREATE TABLE IF NOT EXISTS quiz_editions(
  receipt TEXT PRIMARY KEY REFERENCES audit(id) ON DELETE CASCADE,
  lid TEXT NOT NULL, edition TEXT NOT NULL, mistakes TEXT NOT NULL);
@@ -19,6 +28,11 @@ CREATE TABLE IF NOT EXISTS task_extensions(
 CREATE INDEX IF NOT EXISTS assignments_due ON tasks(due,room);
 CREATE TABLE IF NOT EXISTS work(id TEXT PRIMARY KEY,task TEXT REFERENCES tasks,uid TEXT REFERENCES users,body TEXT NOT NULL,shared INTEGER NOT NULL,UNIQUE(task,uid));
 CREATE TABLE IF NOT EXISTS feedback(work_id TEXT REFERENCES work ON DELETE CASCADE,uid TEXT REFERENCES users,accuracy INTEGER,clarity INTEGER,evidence INTEGER,comment TEXT NOT NULL,PRIMARY KEY(work_id,uid));
+CREATE TABLE IF NOT EXISTS review_plans(
+ uid TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('theory','code')), target TEXT NOT NULL,
+ day TEXT NOT NULL, version TEXT NOT NULL, PRIMARY KEY(uid,kind,target));
+CREATE INDEX IF NOT EXISTS review_plan_day ON review_plans(day,uid);
 CREATE TABLE IF NOT EXISTS weekly_goals(
  uid TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE, minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 10080));
 CREATE TABLE IF NOT EXISTS personal_tasks(

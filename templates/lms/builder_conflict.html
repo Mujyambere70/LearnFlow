@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Your changes were not saved')}}{% endblock %}
+{% block body %}
+<section class="panel narrow">
+<h1 role="alert">{{t('Your changes were not saved')}}</h1>
+<p>{{t('Someone changed the course. Copy your text before opening the latest version. Select any uploads again.')}}</p>
+<a class="btn" href="{{url_for('builder',cid=cid)}}" target="_blank" rel="noopener">{{t('Open latest version')}}</a>
+{% for label,value in draft %}
+<label>{{t(label)}}<textarea readonly dir="auto" translate="no" rows="{{6 if value|length>120 else 2}}">{{value}}</textarea></label>
+{% endfor %}
+</section>
+{% endblock %}

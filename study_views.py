@@ -27,6 +27,23 @@ TERMS = {
 def setup(app, s, require):
     app.jinja_env.globals.update(study_tabs=TABS, study_terms=TERMS)
 
+    @app.route("/study/notes/<nid>/history", methods=["GET","POST"])
+    @require()
+    def note_versions(nid):
+        uid = g.user["id"]
+        conflict = False
+        if request.method == "POST":
+            try:
+                s.note_history(uid, nid, request.form)
+            except NoteConflict:
+                conflict = True
+            else:
+                if request.form.get("action") == "restore":
+                    return redirect(url_for("study_tab",tab="notes",note=nid),303)
+                return redirect(request.path,303)
+        return render_template("study/versions.html",tab="notes",conflict=conflict,
+                               **s.note_history(uid,nid)), 409 if conflict else 200
+
     @app.route("/study/notes/library", methods=["GET", "POST"])
     @require()
     def note_library():

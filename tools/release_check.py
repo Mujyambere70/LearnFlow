@@ -143,6 +143,12 @@ def main(folder):
     s.attempt(uid,topic_attempt,dict(answer0="3"))
     link = s.portfolio(uid)["public_id"]
     quiz = s.start_deck(uid, deck)
+    s.note_history(uid,note,dict(action="enable", revision="1", history_token=""))
+    s.save_note(uid,dict(id=note,title="Updated",body="Lesson two",revision="1"))
+    with s.tx(True) as t:
+        t.run("INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)",
+              ("retry-example",uid,"hello","print(1)",1,4,50,1711111111))
+        t.run("INSERT INTO review_plans VALUES(?,?,?,?,?)", (uid,"code","hello","2099-01-01","planned"))
     course = "/course/" + cid
     receipt = {}
     s.lesson(u, lessons[0]["id"], {"answer":"miss"}, receipt=receipt)
@@ -221,6 +227,7 @@ def main(folder):
                 "/study/cards?deck=" + deck,
                 "/study/notes?note=" + note,
                 "/study/notes/library",
+                "/study/notes/"+note+"/history",
                 "/study/writing?note=" + note,
                 "/study/practice?attempt=" + attempt,
                 "/code",
