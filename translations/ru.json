@@ -798,5 +798,9 @@
   "The provider did not respond. Try again or use another connected method.": "Сервис не ответил. Попробуйте ещё раз или используйте другой подключённый способ входа.",
   "Sign-in is unavailable for this account. Wait 15 minutes or ask the Owner to check your access.": "Вход в этот аккаунт недоступен. Подождите 15 минут или попросите владельца проверить доступ.",
   "Sign-in requests": "Запросы на вход",
-  "Sign-in help requested": "Запрос на помощь со входом"
+  "Sign-in help requested": "Запрос на помощь со входом",
+  "Sign in with a temporary password": "Войти с временным паролем",
+  "Use the email and latest temporary password given to you by the Owner. Connect Google or GitHub after you sign in.": "Введите почту и последний временный пароль от владельца. Подключить Google или GitHub можно после входа.",
+  "Choose a different password with at least 12 characters. Enter it twice.": "Придумайте новый пароль из 12 или более символов. Введите его дважды.",
+  "Change password and sign in": "Изменить пароль и войти"
 }

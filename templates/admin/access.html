@@ -17,7 +17,9 @@
 {% elif invalid %}<p role="alert">Check your credentials, the email and both passwords. Keep at least one usable sign-in method. Disconnect an Owner link from your own Sign-in methods first.</p>
 {% else %}{% for msg in get_flashed_messages(category_filter=['access']) %}<p role="status">{{msg}}</p>{% endfor %}{% endif %}
 <div class="split"><section class="panel"><h3>Email and password</h3>
-{% if reset %}<p>{{'Temporary password expired' if reset.expires<=stamp else 'Temporary password expires'}} · {{reset.expires|utc}}</p>
+{% if reset %}<p>Ask this member to open the following address while signed out. They need the email shown above and their latest temporary password.</p>
+<p><bdi>{{config.ORIGIN}}/login/activate</bdi></p>
+<p>{{'Temporary password expired' if reset.expires<=stamp else 'Temporary password expires'}} · {{reset.expires|utc}}</p>
 {% else %}<p>{{'Enabled' if has_password else 'Disabled'}}</p>{% endif %}
 <details><summary>{{'Set a temporary password' if has_password else 'Enable email and password'}}</summary>
 <p>Choose a unique temporary password. Give it privately to this member. It expires in 24 hours. They must replace it before opening their account. Changing the email turns off email reminders.</p>

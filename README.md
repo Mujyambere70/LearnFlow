@@ -598,3 +598,9 @@ Use **Sign in** with the same method you used to join. For a Google or GitHub ac
 Owners can open **Admin > Team > Sign-in requests**. A request can be made by anyone. Verify the member independently before changing access. Check for an active account, a temporary lock, a pending or expired password and available providers. Use **Manage sign-in** for a new temporary password or lost authenticator. Use **Edit personal details** to clear a temporary lock. Deliver temporary passwords privately. Close unrelated requests without making changes.
 
 There is one pending request per eligible active member for up to seven days. The queue is private to Owners. It requires no email provider. Owners should keep another connected method available for their own account.
+
+### Activate an instructor account
+
+While signed out, open [Sign in with a temporary password](https://michel-learnflow.fly.dev/login/activate). Enter the email shown under **Admin > Team** and the latest temporary password supplied privately by the Owner. Enter a different password of at least 12 characters twice. If the account uses an authenticator, enter a fresh code. Choose **Change password and sign in** to open Builder.
+
+A temporary password is valid for 24 hours. An expired password needs a replacement from the Owner. The activation link contains no account details or secrets. Sharing the link alone does not grant access. To use Google or GitHub later, connect it from **Profile > Sign-in methods** after activation.

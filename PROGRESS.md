@@ -350,3 +350,9 @@ I found that pressing Sign in without a code could count as an incorrect attempt
 I added provider account selection and a way to switch users on the same device. I tested two Google profiles in an isolated database, including one connected to an Owner. I also checked that password submissions cannot lock a provider-only account and that a second provider tab can be cancelled without losing the first sign-in.
 
 I built a private help queue for the Owner. I used an instructor account to test an expired password, a request for help, a new temporary password and a fresh login after changing it. In a 390 pixel browser window I tested the provider callback with a local service, account switching, the help form, an Owner login with an authenticator and closing a request. I did not change any live credentials.
+
+## First instructor login
+
+I found a gap between provider sign-in and temporary passwords. A member trying to connect Google before changing the temporary password could not finish the connection. When a verified provider email matches a pending activation, LearnFlow now shows the activation form. No provider is connected at this stage.
+
+I added a direct page for entering the temporary password and setting the new one in one step. I tested it at 390 pixels with an instructor, opened Builder and checked that Team stayed inaccessible. I also tested expired and disabled accounts, a wrong password, a missing second factor and a repeated submission.

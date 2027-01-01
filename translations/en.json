@@ -798,5 +798,9 @@
   "The provider did not respond. Try again or use another connected method.": "The provider did not respond. Try again or use another connected method.",
   "Sign-in is unavailable for this account. Wait 15 minutes or ask the Owner to check your access.": "Sign-in is unavailable for this account. Wait 15 minutes or ask the Owner to check your access.",
   "Sign-in requests": "Sign-in requests",
-  "Sign-in help requested": "Sign-in help requested"
+  "Sign-in help requested": "Sign-in help requested",
+  "Sign in with a temporary password": "Sign in with a temporary password",
+  "Use the email and latest temporary password given to you by the Owner. Connect Google or GitHub after you sign in.": "Use the email and latest temporary password given to you by the Owner. Connect Google or GitHub after you sign in.",
+  "Choose a different password with at least 12 characters. Enter it twice.": "Choose a different password with at least 12 characters. Enter it twice.",
+  "Change password and sign in": "Change password and sign in"
 }

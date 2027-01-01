@@ -798,5 +798,9 @@
   "The provider did not respond. Try again or use another connected method.": "Le fournisseur n’a pas répondu. Réessayez ou utilisez une autre méthode associée.",
   "Sign-in is unavailable for this account. Wait 15 minutes or ask the Owner to check your access.": "Connexion indisponible pour ce compte. Attendez 15 minutes ou demandez au propriétaire de vérifier vos accès.",
   "Sign-in requests": "Demandes de connexion",
-  "Sign-in help requested": "Aide demandée pour la connexion"
+  "Sign-in help requested": "Aide demandée pour la connexion",
+  "Sign in with a temporary password": "Utiliser un mot de passe temporaire",
+  "Use the email and latest temporary password given to you by the Owner. Connect Google or GitHub after you sign in.": "Utilisez l’adresse et le dernier mot de passe temporaire fournis par le propriétaire. Associez Google ou GitHub après la connexion.",
+  "Choose a different password with at least 12 characters. Enter it twice.": "Choisissez un autre mot de passe de 12 caractères minimum. Saisissez-le deux fois.",
+  "Change password and sign in": "Modifier le mot de passe et se connecter"
 }

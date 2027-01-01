@@ -2,7 +2,7 @@
 
 import os
 import requests
-from account_links import ConnectionConflict
+from account_links import ActivationRequired, ConnectionConflict
 from authlib.integrations.flask_client import OAuth
 from authlib.common.errors import AuthlibBaseError
 from requests.exceptions import RequestException
@@ -166,6 +166,9 @@ def setup(app, store, signin):
             ) else ""
             sid, pending = store.provider_login(name, str(subject), display, start_data[2],
                                                 verified_email, len(start_data)>4 and start_data[4])
+        except ActivationRequired:
+            session.pop("pending_login", None)
+            return redirect("/login/activate", 303)
         except PermissionError:
             return retry("restricted", 403)
         except ConnectionConflict:

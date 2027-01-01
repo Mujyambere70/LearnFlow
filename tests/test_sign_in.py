@@ -33,6 +33,51 @@ class Login(PlatformCase):
             self.assertNotIn(PASSWORD, str(session))
             return session["challenge"]
 
+    def activate(self, **overrides):
+        data = dict(email=self.email.upper(), password=PASSWORD, new_password=self.new,
+                    confirm=self.new)
+        return self.post("/login/activate", **(data | overrides))
+
+    def test_instructor_activation_requires_live_reset_and_is_single_use(self):
+        self.new = key()
+        self.assertIn("/login/activate",self.c.get("/login").text)
+        self.assertEqual(self.activate().status_code,401)
+        old = self.s.authenticate(self.email,PASSWORD)
+        with self.s.tx(True) as t:
+            t.run("INSERT INTO password_resets VALUES(?,?)",(self.uid,now()+3600))
+        self.assertEqual(self.activate(password="wrong").status_code,401)
+        self.assertEqual(self.activate(new_password=PASSWORD,confirm=PASSWORD).status_code,400)
+        response = self.activate(confirm="wrong")
+        self.assertEqual(response.status_code,400)
+        self.assertNotIn(PASSWORD,response.text)
+        self.assertNotIn(self.new,response.text)
+        self.assertEqual(self.activate().location,"/builder")
+        self.assertIsNone(self.s.current(old))
+        self.assertEqual(self.c.get("/builder").status_code,200)
+        self.assertEqual(self.c.get("/admin/team").status_code,403)
+        self.post("/logout")
+        self.assertEqual(self.activate().status_code,401)
+        self.assertIsNone(self.s.authenticate(self.email,PASSWORD))
+        self.assertTrue(self.s.authenticate(self.email,self.new))
+
+    def test_activation_checks_expiry_disabled_and_authenticator(self):
+        self.new = key()
+        otp = self.enroll(self.uid)
+        with self.s.tx(True) as t:
+            t.run("INSERT INTO password_resets VALUES(?,?)",(self.uid,now()-5))
+        self.assertIn("temporary password expired",self.activate().text)
+        with self.s.tx(True) as t:
+            t.run("UPDATE password_resets SET expires=? WHERE uid=?",(now()+300,self.uid))
+            t.run("UPDATE users SET active=0 WHERE id=?",(self.uid,))
+        self.assertEqual(self.activate(code=otp.now()).status_code,401)
+        with self.s.tx(True) as t:
+            t.run("UPDATE users SET active=1 WHERE id=?",(self.uid,))
+        self.assertEqual(self.activate().status_code,401)
+        self.assertEqual(self.activate(code="invalid").status_code,401)
+        clock = now()
+        with patch("core_store.now",return_value=clock):
+            self.assertEqual(self.activate(code=otp.at(clock)).location,"/builder")
+
     def test_password_then_code_with_spaces_and_no_replay(self):
         otp = self.enroll(self.uid)
         self.assertEqual(self.post("/login",email=self.email,password="bad").status_code,401)
@@ -171,6 +216,20 @@ class Providers(PlatformCase):
         self.assertEqual(self.c.get(google+"&code=ok").status_code,400)
         self.clients["Google"].authorize_access_token.assert_called_once()
         self.assertIn("Connect existing account",self.c.get("/auth/finish").text)
+
+    def test_google_pending_instructor_goes_to_activation_without_linking(self):
+        profile = dict(sub="teacher", email="INSTRUCTOR@learnflow.demo", email_verified=True)
+        self.clients["Google"].authorize_access_token.return_value = dict(userinfo=profile)
+        with self.s.tx(True) as t:
+            uid = t.one("SELECT id FROM users WHERE role='instructor'")["id"]
+            t.run("INSERT INTO password_resets VALUES(?,?)",(uid,now()+300))
+        self.assertEqual(self.c.get(self.begin("Google")+"&code=local").location,"/login/activate")
+        with self.c.session_transaction() as session:
+            self.assertNotIn("sid",session)
+            self.assertNotIn("pending_login",session)
+        self.assertEqual(self.s.sign_in_methods(uid)["connected"],[])
+        profile["email_verified"] = False
+        self.assertEqual(self.c.get(self.begin("Google")+"&code=local").location,"/auth/finish")
 
     def test_timeout_start_and_callback(self):
         google = self.clients["Google"]

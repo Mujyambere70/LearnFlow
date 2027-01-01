@@ -798,5 +798,9 @@
   "The provider did not respond. Try again or use another connected method.": "لم يستجب المزود. حاول مرة أخرى أو استخدم طريقة مرتبطة أخرى.",
   "Sign-in is unavailable for this account. Wait 15 minutes or ask the Owner to check your access.": "يتعذر الدخول إلى الحساب. انتظر 15 دقيقة أو اطلب من المالك التحقق من صلاحياتك.",
   "Sign-in requests": "طلبات الدخول",
-  "Sign-in help requested": "طُلبت مساعدة للدخول"
+  "Sign-in help requested": "طُلبت مساعدة للدخول",
+  "Sign in with a temporary password": "الدخول بكلمة مرور مؤقتة",
+  "Use the email and latest temporary password given to you by the Owner. Connect Google or GitHub after you sign in.": "استخدم البريد وآخر كلمة مرور مؤقتة أعطاك إياها المالك. اربط Google أو GitHub بعد تسجيل الدخول.",
+  "Choose a different password with at least 12 characters. Enter it twice.": "اختر كلمة مرور مختلفة من 12 حرفًا على الأقل وأدخلها مرتين.",
+  "Change password and sign in": "تغيير كلمة المرور وتسجيل الدخول"
 }

@@ -132,7 +132,7 @@ def create_app(config=None):
                 ).encode(),
                 g.csrf.encode(),
             ):
-                if request.endpoint in ("auth", "start", "finish_provider", "login_code", "login_help"):
+                if request.endpoint in ("auth", "start", "finish_provider", "login_code", "login_help", "activate_login"):
                     return render_template("public/connection_error.html", expired=True), 400
                 abort(400)
         if not app.testing or app.config.get("TEST_LIMITS"):
@@ -155,7 +155,7 @@ def create_app(config=None):
         g.web = s.website(g.lang, bool(g.user and g.user["role"] == "student"))
         if request.path.startswith("/admin") or request.endpoint in (
                 "auth", "profile", "login_code", "login_help", "finish_provider", "connections",
-                "start", "callback", "change_temporary"):
+                "start", "callback", "change_temporary", "activate_login"):
             g.web["overrides"] = {}
         return dict(
             web=g.web,
@@ -243,7 +243,7 @@ def create_app(config=None):
     for exc in (Invalid, PermissionError, Missing, HTTPException):
         app.register_error_handler(exc, error)
 
-    def signin(sid):
+    def signin(sid, *, instructor_home=False):
         if not sid:
             abort(401)
         language = g.lang
@@ -254,8 +254,14 @@ def create_app(config=None):
         user = s.current(sid)
         if not user:
             abort(401)
-        response = redirect("/password/change" if user["reset_required"] else
-                            "/admin" if user["role"]=="owner" else "/")
+        destination = "/"
+        if user["reset_required"]:
+            destination = "/password/change"
+        elif user["role"] == "owner":
+            destination = "/admin"
+        elif instructor_home and user["role"] == "instructor":
+            destination = "/builder"
+        response = redirect(destination)
         response.set_cookie("lf_scope", user["id"], secure=prod, samesite="Strict")
         return response
 
@@ -297,6 +303,22 @@ def create_app(config=None):
                 return render_template("public/auth.html", register=False, login_error=True), 401
             return signin(sid)
         return render_template("public/auth.html", register=register)
+
+    @app.route("/login/activate", methods=["GET","POST"])
+    def activate_login():
+        if g.user:
+            return render_template("public/signed_in.html")
+        if request.method == "POST":
+            try:
+                result = s.activate_password(request.form)
+            except ExpiredPassword:
+                return render_template("public/temporary.html", activation=True, expired=True), 401
+            except Invalid:
+                return render_template("public/temporary.html", activation=True, invalid=True), 400
+            if not result:
+                return render_template("public/temporary.html", activation=True, login_error=True), 401
+            return signin(result, instructor_home=True)
+        return render_template("public/temporary.html", activation=True)
 
     @app.route("/login/help", methods=["GET","POST"])
     def login_help():
@@ -365,7 +387,7 @@ def create_app(config=None):
         if request.form.get("lang") in g.site["languages"].split(","):
             session["lang"] = request.form["lang"]
         page = request.form.get("return_to")
-        if page in ("/login", "/register", "/login/help", "/login/code", "/auth/finish", "/connections"):
+        if page in ("/login", "/register", "/login/activate", "/login/help", "/login/code", "/auth/finish", "/connections"):
             return redirect(page)
         return redirect("/")
 

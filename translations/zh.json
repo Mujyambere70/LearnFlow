@@ -798,5 +798,9 @@
   "The provider did not respond. Try again or use another connected method.": "服务商未响应。请重试或使用其他已关联的方式。",
   "Sign-in is unavailable for this account. Wait 15 minutes or ask the Owner to check your access.": "此账户暂时无法登录。请等待 15 分钟或请所有者检查权限。",
   "Sign-in requests": "登录求助",
-  "Sign-in help requested": "已申请登录帮助"
+  "Sign-in help requested": "已申请登录帮助",
+  "Sign in with a temporary password": "使用临时密码登录",
+  "Use the email and latest temporary password given to you by the Owner. Connect Google or GitHub after you sign in.": "请输入所有者提供的邮箱和最新临时密码。登录后可关联 Google 或 GitHub。",
+  "Choose a different password with at least 12 characters. Enter it twice.": "请设置一个不同的新密码，至少 12 个字符，输入两次。",
+  "Change password and sign in": "修改密码并登录"
 }

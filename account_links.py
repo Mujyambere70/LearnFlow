@@ -4,6 +4,10 @@ from db import Invalid, key, now
 from werkzeug.security import check_password_hash
 
 
+class ActivationRequired(Invalid):
+    pass
+
+
 class ConnectionConflict(Invalid):
     pass
 
@@ -37,26 +41,44 @@ def owner_candidate(t, provider, subject, bound, verified_email):
 
 
 class AccountLinksMixin:
+    def activate_password(self, data):
+        """Complete first sign-in and password replacement in one transaction."""
+        email = field(data, "email", 254).casefold()
+        with self.tx(True) as t:
+            user = t.one("SELECT * FROM users WHERE email=?", (email,), True)
+            if not user or not t.one("SELECT 1 FROM password_resets WHERE uid=?", (user["id"],)):
+                return None
+            result = self.check_login(t, user, data.get("password"), data.get("code",""), prompt=True)
+            if result is not True:
+                return None
+            return self._complete_reset(t,user,data)
+
     def replace_temporary(self, sid, data):
         with self.tx(True) as t:
             uid = self.actor(t,sid)
-            user = t.one("SELECT email,password,active FROM users WHERE id=?", (uid,),True)
+            user = t.one("SELECT id,email,password,active FROM users WHERE id=?", (uid,),True)
             if not user or not user["active"] or self.actor(t,sid)!=uid:
                 raise PermissionError()
-            if not t.one("SELECT 1 FROM password_resets WHERE uid=? AND expires>?", (uid,now()),True):
-                raise Invalid()
             current = data.get("password","")
-            new = data.get("new_password","")
-            if len(current)>256 or current==new or not check_password_hash(user["password"],current):
+            if len(current)>256 or not check_password_hash(user["password"],current):
                 raise Invalid()
-            _, hashed = password_credentials(dict(email=user["email"],password=new,
-                                                  confirm=data.get("confirm","")))
-            t.run("UPDATE users SET password=? WHERE id=?", (hashed,uid))
-            t.run("DELETE FROM password_resets WHERE uid=?", (uid,))
-            t.run("DELETE FROM login_proofs WHERE uid=?", (uid,))
-            t.run("DELETE FROM sessions WHERE uid=?", (uid,))
-            t.log(uid, "credentials")
-            return self.open_session(t,uid)
+            return self._complete_reset(t,user,data)
+
+    def _complete_reset(self, t, user, data):
+        uid = user["id"]
+        new = data.get("new_password","")
+        if new == data.get("password"):
+            raise Invalid()
+        _, hashed = password_credentials(dict(email=user["email"], password=new,
+                                              confirm=data.get("confirm","")))
+        if not t.run("DELETE FROM password_resets WHERE uid=? AND expires>?", (uid,now())).rowcount:
+            raise Invalid()
+        t.run("UPDATE users SET password=? WHERE id=?", (hashed,uid))
+        t.run("DELETE FROM login_help WHERE uid=?", (uid,))
+        t.run("DELETE FROM login_proofs WHERE uid=?", (uid,))
+        t.run("DELETE FROM sessions WHERE uid=?", (uid,))
+        t.log(uid, "credentials")
+        return self.open_session(t,uid)
 
     def provider_session(self, t, uid, provider):
         t.run("""INSERT INTO provider_activity(provider,verified) VALUES(?,?)
@@ -111,6 +133,11 @@ class AccountLinksMixin:
             uid = route["owner_id"] if route else link["uid"] if link else bound
             purpose = "choose"
             if not uid and verified_email:
+                # A verified address can guide the user but cannot authenticate
+                # them or attach a provider to an account awaiting activation.
+                if t.one("""SELECT 1 FROM users u JOIN password_resets p ON p.uid=u.id
+                            WHERE u.email=? AND u.active=1""", (verified_email,)):
+                    raise ActivationRequired()
                 match = t.one("""SELECT id FROM users WHERE role='owner' AND email=?
                                  AND active=1 AND password<>''""",(verified_email,))
                 if match:

@@ -6,6 +6,7 @@
 <section class="narrow"><h1>{{t('Sign-in methods')}}</h1>
 <p><strong>{{provider}}</strong> · <bdi translate="no">{{display}}</bdi></p>
 {% if invalid %}<p role="alert" autofocus tabindex="-1">{{t('Check your email, password and authenticator code. If you already have an account, connect it instead.')}}</p>{% endif %}
+{% if purpose=='choose' %}<p><a href="/login/activate">{{t('Sign in with a temporary password')}}</a></p>{% endif %}
 {% if purpose in ('owner_link','owner_confirm') %}
 <form class="panel" method="post">{{intent('link' if purpose=='owner_confirm' else 'owner_link')}}
 <h2>{{t('Connect to your Owner account')}}</h2>
