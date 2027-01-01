@@ -14,6 +14,7 @@ import judge_views
 import study_views
 import admin_views, lms_views, sso, world, demo_data
 from store import Store
+from core_store import ExpiredPassword
 from db import Invalid, Missing
 from i18n import LANGS, tr
 
@@ -131,6 +132,8 @@ def create_app(config=None):
                 ).encode(),
                 g.csrf.encode(),
             ):
+                if request.endpoint in ("auth", "start", "finish_provider", "login_code", "login_help"):
+                    return render_template("public/connection_error.html", expired=True), 400
                 abort(400)
         if not app.testing or app.config.get("TEST_LIMITS"):
             ip = request.remote_addr or ""
@@ -150,7 +153,9 @@ def create_app(config=None):
     @app.context_processor
     def context():
         g.web = s.website(g.lang, bool(g.user and g.user["role"] == "student"))
-        if request.path.startswith("/admin") or request.endpoint in ("auth", "profile"):
+        if request.path.startswith("/admin") or request.endpoint in (
+                "auth", "profile", "login_code", "login_help", "finish_provider", "connections",
+                "start", "callback", "change_temporary"):
             g.web["overrides"] = {}
         return dict(
             web=g.web,
@@ -262,7 +267,8 @@ def create_app(config=None):
     @app.route("/register", methods=["GET", "POST"])
     def auth():
         register = request.path == "/register"
-        session.pop("challenge", None)
+        if request.method == "GET" and g.user:
+            return render_template("public/signed_in.html")
         if request.method == "POST":
             if register:
                 try:
@@ -275,12 +281,59 @@ def create_app(config=None):
                     response.location = "/connections"
                     return response
                 return redirect("/login")
-            sid = s.authenticate(request.form.get("email", ""), request.form.get("password", ""),
-                                 request.form.get("code", ""))
+            if not g.user:
+                session.pop("sid", None)
+            cancel_proof("challenge")
+            try:
+                sid, challenge = s.password_login(
+                    request.form.get("email", ""), request.form.get("password", ""),
+                    request.form.get("code", ""), session.get("sid", ""))
+            except ExpiredPassword:
+                return render_template("public/auth.html", register=False, expired_password=True), 401
+            if challenge:
+                session["challenge"] = challenge
+                return redirect("/login/code", 303)
             if not sid:
                 return render_template("public/auth.html", register=False, login_error=True), 401
             return signin(sid)
         return render_template("public/auth.html", register=register)
+
+    @app.route("/login/help", methods=["GET","POST"])
+    def login_help():
+        if request.method == "POST":
+            s.request_login_help(request.form.get("identifier",""))
+            return redirect("/login/help?requested=1", 303)
+        return render_template("public/login_help.html", requested=request.args.get("requested")=="1")
+
+    def cancel_proof(name):
+        token = session.pop(name, None)
+        if token:
+            with s.tx(True) as t:
+                t.run("DELETE FROM login_proofs WHERE id=?", (token,))
+
+    @app.route("/login/code", methods=["GET","POST"])
+    def login_code():
+        token = session.get("challenge", "")
+        sid = session.get("sid", "")
+        proof = s.pending_login(token, sid)
+        if not proof or proof["purpose"] != "password_otp" or (sid and not g.user):
+            session.pop("challenge", None)
+            return render_template("public/connection_error.html", expired=True), 400
+        if request.method == "POST":
+            if request.form.get("proof") != token:
+                return render_template("public/connection_error.html", expired=True), 400
+            if request.form.get("action") == "cancel":
+                cancel_proof("challenge")
+                return redirect("/login", 303)
+            try:
+                result = s.finish_password(token, sid, request.form.get("code",""))
+            except Invalid:
+                session.pop("challenge", None)
+                return render_template("public/connection_error.html", expired=True), 400
+            if result:
+                return signin(result)
+            return render_template("public/login_code.html", invalid=True), 401
+        return render_template("public/login_code.html")
 
     @app.route("/password/change", methods=["GET","POST"])
     @require()
@@ -298,17 +351,22 @@ def create_app(config=None):
 
     @app.post("/logout")
     def logout():
-        if session.get("pending_login"):
-            with s.tx(True) as t:
-                t.run("DELETE FROM login_proofs WHERE id=?", (session["pending_login"],))
+        cancel_proof("pending_login")
+        cancel_proof("challenge")
         s.logout(session.get("sid", ""))
         session.clear()
+        if request.form.get("action") == "switch":
+            session["lang"] = g.lang
+            return redirect("/login", 303)
         return redirect("/")
 
     @app.post("/language")
     def language():
         if request.form.get("lang") in g.site["languages"].split(","):
             session["lang"] = request.form["lang"]
+        page = request.form.get("return_to")
+        if page in ("/login", "/register", "/login/help", "/login/code", "/auth/finish", "/connections"):
+            return redirect(page)
         return redirect("/")
 
     @app.route("/profile", methods=["GET", "POST"])

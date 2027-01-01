@@ -97,6 +97,8 @@ def member_access(store, actor, target, providers, data=None):
             event = "two-step verification reset"
         else:
             raise Invalid()
+        if action in ("reset_password", "reset_otp"):
+            t.run("DELETE FROM login_help WHERE uid=?", (target,))
         end_access(t,target,clear_email)
         t.log(actor, "account access changed", target+" "+event+(" "+provider if action in ("disconnect","block","allow") else ""))
         t.log(target, "sign-in updated by Owner", event)
@@ -139,6 +141,7 @@ def member_status(store, actor, target, data=None):
         t.run("UPDATE users SET active=? WHERE id=?", (active,target))
         end_access(t,target)
         if not active:
+            t.run("DELETE FROM login_help WHERE uid=?", (target,))
             t.run("DELETE FROM manager_grants WHERE uid=?", (target,))
             t.run("DELETE FROM telegram_challenges WHERE uid=?", (target,))
             t.run("""DELETE FROM push_checks WHERE confirmed=0 AND token IN

@@ -585,3 +585,16 @@ Disabling a member blocks password and linked sign-ins and ends all server sessi
 An offline device can still display locally saved work while disconnected. The updated workspace checks the session on reconnection or when the tab becomes visible online. Revocation clears the workspace, including unsynced local changes. Ask the member to sync first if their work needs to be saved and access can safely continue until then.
 
 Enabling the member requires a fresh sign-in. Earlier sessions and invitation codes stay invalid. A manager needs new permissions in **Admin > Abilities**. Role changes are separate from account status. Owners cannot disable their own account.
+
+## Sign-in help
+
+Use **Sign in** with the same method you used to join. For a Google or GitHub account, select the correct identity when the provider opens. A provider-only member can sign in with that button and use **Profile > Sign-in methods > Add email and password** to set a LearnFlow password. An existing Owner connection opens Admin. Use **Open original student profile** for separate coursework on the same Google account.
+
+- If another user is signed in, sync local work and use **Switch account** on the login page. Switching signs out this device.
+- If two-step verification is on, enter the current six digits on the next screen. The second step expires in five minutes. Each code works once.
+- If you received a temporary password, enter it on the login page and again when setting your new password. It expires after 24 hours. Five failed login attempts on a password account lock it for 15 minutes.
+- On **Need help signing in?**, enter your LearnFlow email or full account ID. The public page gives the same answer for all identifiers. The form never sends a password or a code. It does not change your credentials.
+
+Owners can open **Admin > Team > Sign-in requests**. A request can be made by anyone. Verify the member independently before changing access. Check for an active account, a temporary lock, a pending or expired password and available providers. Use **Manage sign-in** for a new temporary password or lost authenticator. Use **Edit personal details** to clear a temporary lock. Deliver temporary passwords privately. Close unrelated requests without making changes.
+
+There is one pending request per eligible active member for up to seven days. The queue is private to Owners. It requires no email provider. Owners should keep another connected method available for their own account.

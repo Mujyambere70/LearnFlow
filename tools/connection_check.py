@@ -9,6 +9,7 @@ import threading
 from urllib.parse import urlencode
 from unittest.mock import patch
 
+import pyotp
 from flask import redirect, request
 from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server
@@ -33,12 +34,14 @@ def check(folder):
         password = secrets.token_urlsafe(24)
         email = "reader@example.org"
         owner = "owner@example.org"
-        app.store.register(dict(email=owner,name="Owner",password=secrets.token_urlsafe(20)), "manager")
+        owner_password = secrets.token_urlsafe(20)
+        owner_uid = app.store.register(dict(email=owner,name="Owner",password=owner_password), "manager")
         app.store.designate(owner)
         access = secrets.token_hex(20)
 
         @app.get("/consent")
         def consent():
+            assert request.args["prompt"] == "select_account"
             assert request.args["redirect_uri"] == base+"/auth/GitHub/callback"
             return redirect("/auth/GitHub/callback?"+urlencode(dict(state=request.args["state"], code="local")))
 
@@ -83,6 +86,38 @@ def check(folder):
                 page.goto(base+"/profile")
                 expect(page.locator("main")).to_contain_text(email)
                 assert page.goto(base+"/admin/team").status == 403
+                page.goto(base+"/login")
+                page.get_by_role("button",name="Switch account").click()
+                expect(page.locator("main input[name=email]")).to_be_visible()
+                page.get_by_role("link",name="Need help signing in?").click()
+                page.fill("input[name=identifier]",email)
+                page.get_by_role("button",name="Request help").click()
+                expect(page.locator("main [role=status]")).to_be_visible()
+                secret = pyotp.random_base32()
+                with app.store.tx(True) as t:
+                    encrypted = app.store.fernet.encrypt(secret.encode()).decode()
+                    t.run("UPDATE users SET otp=? WHERE id=?", (encrypted,owner_uid))
+                page.goto(base+"/login")
+                page.fill("main input[name=email]",owner)
+                page.fill("main input[name=password]",owner_password)
+                page.get_by_role("checkbox",name="Show password").check()
+                assert page.get_attribute("main input[name=password]","type") == "text"
+                page.locator("main form").filter(has=page.locator("[name=email]")).get_by_role("button").click()
+                expect(page).to_have_url(base+"/login/code")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                # Freeze just the verification step to avoid a code rollover in CI.
+                from db import now
+                clock = now()
+                with patch("core_store.now",return_value=clock):
+                    page.fill("main input[name=code]",pyotp.TOTP(secret).at(clock))
+                    page.get_by_role("button",name="Sign in",exact=True).click()
+                    expect(page).to_have_url(base+"/admin")
+                page.goto(base+"/admin/team?status=help")
+                expect(page.locator("[data-member]")).to_have_count(1)
+                page.locator("[data-member] > summary").click()
+                page.get_by_role("button",name="Close request").click()
+                expect(page.locator("[data-member]")).to_have_count(0)
+                print("Sign-in help, account switching, password visibility and Owner two-step login passed.")
                 browser.close()
                 print("Local OAuth callback, email link, repeat sign-in and role isolation passed at 390px.")
         finally:

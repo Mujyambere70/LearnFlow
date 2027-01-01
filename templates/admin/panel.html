@@ -46,7 +46,8 @@
 <p>{{t('Callback URL')}}</p><code dir="ltr" translate="no">{{item.callback}}</code>
 </section>{% endfor %}</div></section>
 <section class="panel" id="users"><h2>{{t('Accounts')}}</h2>
-<a href="/admin/team">Manage team</a></section>
+<div class="row"><a href="/admin/team">Manage team</a>
+<a href="/admin/team?status=help">{{t('Sign-in requests')}} · {{login_requests}}</a></div></section>
 <form method="post" enctype="multipart/form-data" id="settings" class="panel">{{action('settings')}}<h2>{{t('Settings')}}</h2>{{input('brand','Brand',site.brand)}}{{input('accent','Accent',site.accent,'color')}}{{input('logo','Logo',type='file',required=false)}}<div class="row">{% for k,name in langs.items() %}<label><input type="checkbox" value="{{k}}" name="languages" {% if k in site.languages.split(',') %}checked{% endif %}>{{name}}</label>{% endfor %}</div>{{input('current_password','Current password','','password')}}{{submit()}}</form>
 <section class="panel" id="audit"><h2>{{t('Audit log')}}</h2>{{grid(events)}}<a href="/admin/audit">{{t('Browse history')}}</a></section>
 <section class="panel" id="database"><h2>{{t('Database')}}</h2><div class="row">{% for name in tables %}<a href="?table={{name}}#database">{{name}}</a>{% endfor %}</div>

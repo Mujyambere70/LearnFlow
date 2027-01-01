@@ -8,5 +8,6 @@
 {{input('password','Temporary password','','password',true,'autocomplete="current-password" maxlength="256"')}}
 {{input('new_password','New password','','password',true,'autocomplete="new-password" minlength="12" maxlength="256"')}}
 {{input('confirm','Confirm password','','password',true,'autocomplete="new-password" minlength="12" maxlength="256"')}}
+<label hidden data-show-password><input type="checkbox" autocomplete="off"> {{t('Show password')}}</label>
 {{submit('Change password')}}</form></section>
 {% endblock %}

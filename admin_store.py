@@ -124,6 +124,7 @@ class AdminMixin:
                 tables=TABLES,
                 worker=t.one("SELECT started,completed,processed FROM reminder_status WHERE id=1"),
                 stale_before=now()-7200,
+                login_requests=t.one("SELECT count(*) n FROM login_help WHERE requested>?", (now()-7*86400,))["n"],
                 channels=CHANNELS,
                 configured=configured_channels(self.push),
                 verified_providers={r["provider"]:r["verified"] for r in t.all("SELECT * FROM provider_activity")},

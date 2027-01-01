@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Need help signing in?')}}{% endblock %}
+{% block body %}
+<section class="panel narrow">
+<h1>{{t('Need help signing in?')}}</h1>
+{% if requested %}<p role="status">{{t('If the details match an active member, the Owner can review the request in Team. Your password has not changed.')}}</p>{% endif %}
+<p><a href="/login">{{t('Sign in')}}</a></p>
+{% if providers %}
+<p>{{t('If you joined through a provider, use that button unless you added a LearnFlow password.')}}</p>
+<p>{{t('Choose the same account you used when you joined.')}} <bdi>{{providers|join(' · ')}}</bdi></p>
+<p>{{t('To return to your student work, choose Open original student profile on the sign-in page.')}}</p>
+{% endif %}
+<p>{{t('After five failed attempts, wait 15 minutes. A temporary password expires after 24 hours.')}}</p>
+<h2>{{t('Request help from the Owner')}}</h2>
+<p>{{t('Use your LearnFlow email or account ID. Never enter your password or an authenticator code here.')}}</p>
+{% if not requested %}
+<form method="post">{{token()}}
+{{input('identifier','Email or account ID',extra='autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254"')}}
+{{submit('Request help')}}</form>
+{% endif %}
+</section>
+{% endblock %}

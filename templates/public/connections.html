@@ -3,6 +3,8 @@
 {% block title %}{{t('Sign-in methods')}}{% endblock %}
 {% block body %}
 <section class="narrow"><a href="/profile">{{t('Profile')}}</a><h1>{{t('Sign-in methods')}}</h1>
+<p>{{t('Signed in as')}} <bdi>{{user.name}}</bdi> · {{t(user.role)}} · <a href="/login">{{t('Switch account')}}</a></p>
+<p>{{t('Account ID')}} · <bdi>{{user.id}}</bdi></p>
 {% if invalid %}<p role="alert" tabindex="-1" autofocus>{{t('Check your entries and try again.')}}</p>{% endif %}
 {% if user.role=='owner' %}<p>{{t('Connect each sign-in method once to open Admin on future visits.')}}</p>{% endif %}
 {% if has_password %}<p>{{t('Email')}} · <bdi>{{user.email}}</bdi></p>

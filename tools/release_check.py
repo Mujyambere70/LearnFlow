@@ -169,6 +169,7 @@ def main(folder):
                 "/p/" + link,
                 "/",
                 "/login",
+                "/login/help",
                 "/register",
                 course,
                 "/?q=variables",

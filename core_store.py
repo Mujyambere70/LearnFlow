@@ -38,6 +38,10 @@ def password_credentials(data):
     return email, generate_password_hash(pw)
 
 
+class ExpiredPassword(Invalid):
+    pass
+
+
 class CoreMixin:
     def protect(self, secret):
         self.member_key = hmac.digest(secret.encode(), b"member-edit-v1", "sha256")
@@ -111,6 +115,55 @@ class CoreMixin:
             t.log(uid, "sso", provider)
             return uid
 
+    def request_login_help(self, identifier):
+        # The public response never distinguishes an unknown or disabled account.
+        identifier = identifier.strip().casefold()
+        if not identifier or len(identifier)>254 or "\0" in identifier:
+            raise Invalid()
+        with self.tx(True) as t:
+            user = t.one("""SELECT id FROM users WHERE active=1 AND role<>'owner'
+                            AND (id=? OR (email=? AND email NOT LIKE '%@sso.invalid'))""",
+                         (identifier,identifier), True)
+            if user:
+                stamp = now()
+                t.run("""INSERT INTO login_help(uid,ticket,requested) VALUES(?,?,?)
+                         ON CONFLICT(uid) DO UPDATE SET requested=excluded.requested,
+                         ticket=excluded.ticket WHERE login_help.requested<=?""",
+                      (user["id"],key(),stamp,stamp-7*86400))
+
+    def password_login(self, email, password, code, sid):
+        """Check the password before issuing a short-lived second-step proof."""
+        with self.tx(True) as t:
+            user = t.one("SELECT * FROM users WHERE email=?", (email.strip().casefold(),), True)
+            result = self.check_login(t, user, password, code, prompt=True)
+            if result is True:
+                return self.open_session(t, user["id"]), None
+            if result != "challenge":
+                return None, None
+            token = key()
+            t.run("DELETE FROM login_proofs WHERE expires<=?", (now(),))
+            t.run("""INSERT INTO login_proofs VALUES(?,'','','','password_otp',?,?,?)""",
+                  (token, user["id"], sid, now()+300))
+            return None, token
+
+    def finish_password(self, token, sid, code):
+        with self.tx(True) as t:
+            proof = t.one("""SELECT uid FROM login_proofs WHERE id=? AND sid=?
+                             AND purpose='password_otp' AND expires>?""", (token, sid, now()))
+            if not proof:
+                raise Invalid()
+            user = t.one("SELECT * FROM users WHERE id=?", (proof["uid"],), True)
+            # Password resets, suspensions and authenticator changes revoke proofs.
+            if not user or not user["password"] or not user["otp"] or not t.one(
+                """SELECT 1 FROM login_proofs WHERE id=? AND uid=? AND expires>?""",
+                (token, user["id"], now()), True
+            ):
+                raise Invalid()
+            if self.check_login(t, user, None, code, identity=True, challenge=True) is not True:
+                return None
+            t.run("DELETE FROM login_proofs WHERE id=?", (token,))
+            return self.open_session(t, user["id"])
+
     def authenticate(
         self, email="", password=None, code="", identity=None, challenge=False
     ):
@@ -127,22 +180,22 @@ class CoreMixin:
             ok = self.check_login(t, u, password, code, identity, challenge)
             return self.open_session(t, u["id"]) if ok is True else ok
 
-    def check_login(self, t, u, password, code, identity=False, challenge=False):
+    def check_login(self, t, u, password, code, identity=False, challenge=False, prompt=False):
         if not u or not u["active"] or u["locked"] > now():
             return None
-        ok = bool(
-            identity
-            or (
-                u["password"]
-                and check_password_hash(u["password"], (password or "")[:257])
-            )
-        )
+        # A disabled password cannot be used to lock a provider-only account.
+        if not identity and not u["password"]:
+            return None
+        ok = bool(identity or check_password_hash(u["password"], (password or "")[:257]))
         reset = t.one("SELECT expires FROM password_resets WHERE uid=?", (u["id"],))
+        if reset and reset["expires"] <= now() and ok and prompt:
+            raise ExpiredPassword()
         if reset and (reset["expires"] <= now() or challenge and not identity):
             return None
         step = now() // 30
         if ok and u["otp"]:
-            if identity and not challenge:
+            code = "".join(code.split())
+            if (identity and not challenge) or (prompt and not code):
                 return "challenge"
             otp = pyotp.TOTP(self.fernet.decrypt(u["otp"]).decode())
             ok = (
@@ -203,7 +256,7 @@ class CoreMixin:
                 secret = (
                     self.fernet.decrypt(old["otp"]).decode() if old["otp"] else seed
                 )
-                code = data.get("code", "")
+                code = "".join(data.get("code", "").split())
                 if (
                     not secret
                     or now() // 30 <= old["last_step"]
@@ -224,6 +277,7 @@ class CoreMixin:
                     ),
                 )
                 t.run("DELETE FROM sessions WHERE uid=?", (u["id"],))
+                t.run("DELETE FROM login_proofs WHERE uid=?", (u["id"],))
                 t.log(u["id"], "2FA changed")
             else:
                 t.run(

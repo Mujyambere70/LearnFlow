@@ -4,10 +4,10 @@
 {% if request.path.endswith('team') %}
 {% set enabled=team|selectattr('active')|list|length %}
 {% set state=request.args.get('status','all') %}
-{% if state not in ('active','disabled') %}{% set state='all' %}{% endif %}
+{% if state not in ('active','disabled','help') %}{% set state='all' %}{% endif %}
 <h2>{{t('Team')}} · {{team|length}}</h2>
 <nav class="row" aria-label="{{t('Account status')}}">
-{% for key,label,total in [('all','All',team|length),('active','Active',enabled),('disabled','Disabled',team|length-enabled)] %}
+{% for key,label,total in [('all','All',team|length),('active','Active',enabled),('disabled','Disabled',team|length-enabled),('help','Sign-in requests',team|selectattr('ticket')|list|length)] %}
 <a href="?status={{key}}" class="btn{{' outline' if state!=key}}" {% if state==key %}aria-current="page"{% endif %}>{{t(label)}} · {{total}}</a>
 {% endfor %}
 </nav>
@@ -20,9 +20,17 @@
 <script defer src="/static/team.js"></script>
 <details><summary>Before promoting a member</summary>
 <p>Disconnect any shared student sign-in from the Owner account first. A new Owner needs a permanent password and no blocked providers. Review any blocks in Manage sign-in before changing the role.</p></details>
-{% for u in team if state=='all' or (state=='active')==u.active %}
+{% if state=='help' %}<p>Anyone can submit a request. Verify the member separately before changing access. Requests expire after seven days.</p>{% endif %}
+{% for u in team if state=='all' or (state=='help' and u.ticket) or (state=='active' and u.active) or (state=='disabled' and not u.active) %}
 <details class="panel" data-member="{{u.id}}" data-role="{{u.role}}">
-<summary><bdi>{{u.name}}</bdi> · {{t(u.role)}}{% if not u.email.endswith('@sso.invalid') %} · <bdi>{{u.email}}</bdi>{% else %} · {{t('Account ID')}} <bdi>{{u.id[:10]}}</bdi>{% endif %} · <span class="badge">{{t('Active' if u.active else 'Disabled')}}</span></summary>
+<summary><bdi>{{u.name}}</bdi> · {{t(u.role)}}{% if not u.email.endswith('@sso.invalid') %} · <bdi>{{u.email}}</bdi>{% else %} · {{t('Account ID')}} <bdi>{{u.id[:10]}}</bdi>{% endif %} · <span class="badge">{{t('Active' if u.active else 'Disabled')}}</span>
+{% if u.ticket %} · {{t('Sign-in help requested')}}{% endif %}
+{% if u.locked>stamp %} · Sign-in locked{% endif %}
+{% if u.expires %} · {{'Temporary password expired' if u.expires<=stamp else 'Temporary password pending'}}
+{% elif not u.has_password %} · Provider only{% endif %}</summary>
+{% if u.ticket %}<form class="row" action="/admin/team/requests/close" method="post">{{token()}}
+<input type="hidden" name="ticket" value="{{u.ticket}}"><span>{{u.requested|utc}}</span>
+<button class="quiet">Close request</button></form>{% endif %}
 <p>{{t('Account ID')}} · <bdi>{{u.id}}</bdi></p>
 <div class="row">
 {% if u.role!='owner' or u.id==user.id %}<a class="btn" href="{{url_for('edit_member',target=u.id)}}">{{t('Edit personal details')}}</a>{% endif %}

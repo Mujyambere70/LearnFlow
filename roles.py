@@ -87,6 +87,7 @@ def end_access(t, target, clear_email=False):
     t.run("DELETE FROM sessions WHERE uid=?", (target,))
     t.run("DELETE FROM login_proofs WHERE uid=?", (target,))
     if clear_email:
+        t.run("DELETE FROM login_help WHERE uid=?", (target,))
         t.run("DELETE FROM preferences WHERE uid=? AND channel='email'", (target,))
         t.run("""UPDATE outbox SET state='cancelled',lease=NULL WHERE uid=? AND channel='email'
                  AND state IN ('sending','pending')""", (target,))
@@ -115,6 +116,8 @@ def team_change(t, uid, d):
         if action == "role" and ("active" in d or d.get("previous_role") != old["role"]):
             raise Invalid()
         new = dict(role=role, active=old["active"])
+        if role == "owner":
+            t.run("DELETE FROM login_help WHERE uid=?", (target,))
         if role != "owner" or not new["active"]:
             t.run("DELETE FROM owner_routes WHERE owner_id=?", (target,))
         # A promotion must never reactivate a blocked provider or transfer a
@@ -166,6 +169,13 @@ class StaffMixin:
         with self.tx() as t:
             return authorize(t, uid, ability, path)
 
+    def dismiss_login_help(self, actor, ticket):
+        with self.tx(True) as t:
+            authorize(t, actor, "owner", lock=True)
+            row = t.one("DELETE FROM login_help WHERE ticket=? RETURNING uid", (ticket,))
+            if row:
+                t.log(actor, "sign-in request closed", row["uid"])
+
     def team(self, uid, d=None):
         with self.tx(d is not None) as t:
             if d is not None:
@@ -173,7 +183,11 @@ class StaffMixin:
             authorize(t, uid, "owner", lock=d is not None)
             if d is None:
                 rows = t.all(
-                    "SELECT id,name,email,role,active FROM users ORDER BY name,id"
+                    """SELECT u.id,u.name,u.email,u.role,u.active,u.locked,r.expires,
+                              h.ticket,h.requested,CASE WHEN u.password='' THEN 0 ELSE 1 END has_password
+                       FROM users u LEFT JOIN password_resets r ON r.uid=u.id
+                       LEFT JOIN login_help h ON h.uid=u.id AND h.requested>?
+                       ORDER BY u.name,u.id""", (now()-7*86400,)
                 )
                 grants = t.all("SELECT * FROM manager_grants")
                 return dict(

@@ -4,7 +4,7 @@ import os
 import requests
 from account_links import ConnectionConflict
 from authlib.integrations.flask_client import OAuth
-from authlib.integrations.base_client.errors import OAuthError
+from authlib.common.errors import AuthlibBaseError
 from requests.exceptions import RequestException
 from flask import abort, request, session, redirect, render_template, g
 from db import Invalid, key, now
@@ -74,11 +74,20 @@ def setup(app, store, signin):
                 },
             )
         # Authlib client authentication method. Actual credentials come from the environment.
-        opts["client_kwargs"].update(token_endpoint_auth_method=AUTH_METHOD)
+        opts["client_kwargs"].update(token_endpoint_auth_method=AUTH_METHOD, default_timeout=10)
         enabled[name] = oauth.register(
             name, client_id=client, client_secret=secret, **opts
         )
     app.jinja_env.globals["providers"] = list(enabled)
+
+    def retry(reason, status=400):
+        return render_template("public/connection_error.html", reason=reason), status
+
+    def pending_starts():
+        current = session.get("oauth_start")
+        previous = session.get("oauth_previous", [])
+        attempts = ([current] if current else []) + previous
+        return [a for a in attempts if a[2] == session.get("sid", "") and a[3] > now()]
 
     @app.post("/auth/<name>")
     def start(name):
@@ -88,30 +97,40 @@ def setup(app, store, signin):
             return redirect("/connections")
         if not g.user:
             session.pop("sid", None)
-        session.pop("pending_login", None)
         state = key()
+        options = {}
+        if name in ("Google", "GitHub", "Microsoft"):
+            options["prompt"] = "select_account"
+        if name == "Apple":
+            options["response_mode"] = "form_post"
+        try:
+            response = enabled[name].authorize_redirect(
+                app.config["ORIGIN"] + "/auth/" + name + "/callback",
+                state=state, **options)
+        except (AuthlibBaseError, RequestException, ValueError, KeyError, TypeError):
+            return retry("unavailable", 503)
+        # A second tab or a double tap must not invalidate the first redirect.
+        session["oauth_previous"] = pending_starts()[:2]
         session["oauth_start"] = [name, state, session.get("sid", ""), now()+600,
                                   not g.user and request.form.get("action")=="original"]
-        return enabled[name].authorize_redirect(
-            app.config["ORIGIN"] + "/auth/" + name + "/callback",
-            state=state,
-            **({"response_mode": "form_post"} if name == "Apple" else {})
-        )
+        return response
 
     @app.route("/auth/<name>/callback", methods=["GET", "POST"])
     def callback(name):
         if name not in enabled:
             abort(404)
-        if (request.method == "POST" and name != "Apple") or not request.values.get(
-            "state"
-        ):
-            abort(400)
-        start_data = session.get("oauth_start")
+        if request.method == "POST" and name != "Apple":
+            return retry("expired")
         params = request.form if request.method == "POST" else request.args
-        if (not start_data or start_data[:3] != [name, params.get("state"), session.get("sid", "")]
-                or start_data[3] <= now()):
-            abort(400)
-        session.pop("oauth_start")
+        attempts = pending_starts()
+        start_data = next((a for a in attempts if a[:2] == [name, params.get("state")]), None)
+        if not start_data or len(params.getlist("state")) != 1:
+            return retry("expired")
+        attempts.remove(start_data)
+        session.pop("oauth_start", None)
+        session["oauth_previous"] = attempts
+        if params.get("error") or not params.get("code") or len(params.getlist("code")) != 1:
+            return retry("cancelled")
         try:
             client = enabled[name]
             token = client.authorize_access_token()
@@ -135,8 +154,10 @@ def setup(app, store, signin):
                     or len(str(subject)) > 512 or "\0" in str(subject)):
                 raise Invalid()
             display = str(profile.get("name") or profile.get("display_name") or profile.get("login") or name)[:64].replace("\0", "")
-        except (OAuthError, RequestException, ValueError, KeyError, TypeError, AttributeError):
-            return render_template("public/connection_error.html", conflict=False), 400
+        except RequestException:
+            return retry("unavailable", 503)
+        except (AuthlibBaseError, ValueError, KeyError, TypeError, AttributeError):
+            return retry("cancelled")
         try:
             email = profile.get("email")
             verified_email = email.strip().casefold() if (
@@ -145,6 +166,8 @@ def setup(app, store, signin):
             ) else ""
             sid, pending = store.provider_login(name, str(subject), display, start_data[2],
                                                 verified_email, len(start_data)>4 and start_data[4])
+        except PermissionError:
+            return retry("restricted", 403)
         except ConnectionConflict:
             return render_template("public/connection_error.html", conflict=True), 409
         if pending:
@@ -158,13 +181,15 @@ def setup(app, store, signin):
         sid = session.get("sid", "")
         proof = store.pending_login(token, sid)
         if not proof or proof["provider"] not in enabled or (sid and not g.user):
-            return render_template("public/connection_error.html", conflict=False), 400
+            return retry("expired")
         if request.method == "GET":
             return render_template("public/connect.html", **proof)
         if request.form.get("proof") != token:
-            abort(400)
+            return retry("expired")
         try:
             result = store.finish_login(token, sid, request.form)
+        except PermissionError:
+            return retry("restricted", 403)
         except ConnectionConflict:
             return render_template("public/connection_error.html", conflict=True), 409
         except Invalid:

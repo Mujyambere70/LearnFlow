@@ -342,3 +342,11 @@ I separated account status from role changes. The Team page now filters by role 
 I cancelled queued reminders and revoked cohort invitations on disable. I also made cohort entry check the host's current permission and aligned feedback totals with the reviews students can see.
 
 I tested disabling a signed-in learner and enabling the same account again at 390 pixels. The old session could no longer open Sign-in methods. A fresh login worked. I also disabled a test account while its browser was offline. The workspace cleared the local copy after reconnecting even with no edits waiting to sync.
+
+## Login and account recovery
+
+I found that pressing Sign in without a code could count as an incorrect attempt on an account with an authenticator. I moved code entry to a separate step after a correct password. I tested cancellation, code reuse, expiration, and a reset while an earlier login was still open.
+
+I added provider account selection and a way to switch users on the same device. I tested two Google profiles in an isolated database, including one connected to an Owner. I also checked that password submissions cannot lock a provider-only account and that a second provider tab can be cancelled without losing the first sign-in.
+
+I built a private help queue for the Owner. I used an instructor account to test an expired password, a request for help, a new temporary password and a fresh login after changing it. In a 390 pixel browser window I tested the provider callback with a local service, account switching, the help form, an Owner login with an authenticator and closing a request. I did not change any live credentials.

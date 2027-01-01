@@ -112,6 +112,12 @@ def setup(app, s, require):
             return redirect(request.path)
         return panel("team", **s.team(staff_id()))
 
+    @app.post("/admin/team/requests/close")
+    @require("owner")
+    def close_login_request():
+        s.dismiss_login_help(staff_id(), request.form.get("ticket",""))
+        return redirect("/admin/team?status=help", 303)
+
     @app.route("/admin/team/<target>/status", methods=["GET","POST"])
     @require("owner")
     def edit_status(target):

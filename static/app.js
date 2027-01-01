@@ -137,3 +137,21 @@ document.addEventListener('keydown', event => {
     bar.hidden = false;
     safely(read);
 })();
+
+// Let mobile users check a password before submitting it. Mask it again on exit.
+for (const label of document.querySelectorAll('[data-show-password]')) {
+    const toggle = label.querySelector('input');
+    const form = label.closest('form');
+    const passwords = form.querySelectorAll('input[type=password]');
+    const mask = () => {
+        toggle.checked = false;
+        passwords.forEach(field => { field.type = 'password'; });
+    };
+    toggle.addEventListener('change', () => {
+        passwords.forEach(field => { field.type = toggle.checked ? 'text' : 'password'; });
+    });
+    form.addEventListener('submit', mask);
+    window.addEventListener('pagehide', mask);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) mask(); });
+    label.hidden = false;
+}

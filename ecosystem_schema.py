@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS owner_routes(
  provider TEXT NOT NULL,subject TEXT NOT NULL,
  PRIMARY KEY(owner_id,provider), UNIQUE(provider,subject),
  FOREIGN KEY(provider,subject) REFERENCES identities(provider,subject) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS login_help(
+ uid TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+ ticket TEXT NOT NULL UNIQUE, requested BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS login_help_time ON login_help(requested);
 CREATE TABLE IF NOT EXISTS password_resets(
  uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, expires BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS push_identity(

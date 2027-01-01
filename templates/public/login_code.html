@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Two-step verification')}}{% endblock %}
+{% block body %}
+<section class="panel narrow">
+<h1>{{t('Two-step verification')}}</h1>
+<p>{{t('Enter the six digits from your authenticator app within five minutes.')}}</p>
+{% if invalid %}<p role="alert" tabindex="-1" autofocus>{{t('Use a fresh code. After five failed attempts, wait 15 minutes.')}}</p>{% endif %}
+<form method="post">{{token()}}
+<input type="hidden" name="proof" value="{{session.challenge}}">
+{{input('code','Authenticator code',extra='autocomplete="one-time-code" inputmode="numeric" maxlength="12"')}}
+{{submit('Sign in')}}
+<button class="quiet" name="action" value="cancel" formnovalidate>{{t('Cancel')}}</button>
+</form>
+<p><a href="/login/help">{{t('Need help signing in?')}}</a></p>
+</section>
+{% endblock %}
