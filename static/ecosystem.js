@@ -31,14 +31,54 @@
         finally {clearTimeout(timer); form.querySelector('button').disabled=false;}
     };
     if(script.study==='yes'){
-        let active=Date.now();
-        for(const name of ['keydown','scroll','pointerdown','input']) document.addEventListener(name,()=>active=Date.now(),{passive:true,capture:true});
-        setInterval(()=>{
+        let active=0, lastMinute=-1, readingUntil=0;
+        const reading = document.querySelector('#reading');
+        if (reading) {
+            const startLabel = reading.textContent, timer = document.querySelector('#reading-time');
+            let interval;
+            function stop() {
+                clearInterval(interval);
+                readingUntil = 0;
+                reading.textContent = startLabel;
+                reading.setAttribute('aria-pressed', 'false');
+                timer.textContent = '';
+            }
+            function tick() {
+                const remaining = Math.ceil((readingUntil-Date.now())/1000);
+                if (remaining <= 0 || document.hidden || !document.hasFocus()) return stop();
+                timer.textContent = Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+            }
+            reading.hidden = false;
+            reading.addEventListener('click', () => {
+                if (readingUntil) return stop();
+                readingUntil = Date.now()+300000;
+                reading.textContent = reading.dataset.stop;
+                reading.setAttribute('aria-pressed','true');
+                interval = setInterval(tick,1000);
+                tick();
+            });
+            window.addEventListener('blur',stop);
+            window.addEventListener('pagehide',stop);
+            document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();});
+        }
+        for(const name of ['keydown','scroll','pointerdown','input']) document.addEventListener(name,()=>{
+            if (!document.hidden && document.hasFocus()) {
+                active=Date.now();
+                recordActivity();
+            }
+        },{passive:true,capture:true});
+        function recordActivity(){
+            const now=Date.now(), minute=Math.floor(now/60000);
+            if(document.hidden || !document.hasFocus() || minute===lastMinute) return;
             const watching = Array.from(document.querySelectorAll('video')).some(v =>
                 !v.paused && !v.ended && v.readyState >= 3);
-            if(!document.hidden && document.hasFocus() && (watching || Date.now()-active<65000))
-                fetch('/api/study-minute',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':script.csrf},body:'{}'}).catch(()=>{});
-        },60000);
+            if(!watching && now>=readingUntil && (!active || Math.floor(active/60000)!==minute)) return;
+            lastMinute=minute;
+            fetch('/api/study-minute',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':script.csrf},body:'{}',keepalive:true})
+                .then(response=>{if(!response.ok) lastMinute=-1;}).catch(()=>{lastMinute=-1;});
+        }
+        // Capture continued playback. A single interaction can count only in its own minute.
+        setInterval(recordActivity,10000);
     }
     const settings=document.querySelector('#channels');
     if(settings) settings.onsubmit=async e=>{

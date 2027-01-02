@@ -14,4 +14,4 @@
 {% if today.overdue %}<h3><a href="/planner?view=overdue">{{t('Overdue')}} · {{today.overdue_count}}</a></h3>
 {% for item in today.overdue %}{% include 'ecosystem/deadline.html' %}{% endfor %}{% endif %}</section>
 <section class="panel"><h2>{{t('Grades')}}</h2>{% if today.term %}<strong>{{today.term.title}} · {{today.term.average}} ({{today.term.scale}})</strong>{% endif %}<p><a href="/study/gpa">GPA →</a></p></section>
-</div></section><div id="catalog"></div>
+</div></section>

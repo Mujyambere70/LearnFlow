@@ -64,6 +64,9 @@ CREATE TABLE IF NOT EXISTS semesters (
 CREATE TABLE IF NOT EXISTS code_submissions (
  id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, problem TEXT NOT NULL, source TEXT NOT NULL,
  passed INTEGER NOT NULL, total INTEGER NOT NULL, elapsed INTEGER NOT NULL, created BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS submission_checks (
+ submission TEXT PRIMARY KEY REFERENCES code_submissions(id) ON DELETE CASCADE,
+ revision INTEGER NOT NULL, outcomes TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS deadlines (lid TEXT PRIMARY KEY REFERENCES lessons,day TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_receipts (uid TEXT REFERENCES users NOT NULL,op TEXT NOT NULL,created BIGINT NOT NULL, PRIMARY KEY(uid,op));
 CREATE INDEX IF NOT EXISTS card_list ON cards(deck,id);
@@ -80,6 +83,7 @@ CREATE INDEX IF NOT EXISTS rewards_day ON rewards(day,uid);
 CREATE INDEX IF NOT EXISTS notes_owner ON notes(uid,updated);
 CREATE INDEX IF NOT EXISTS essays_owner ON essays(uid,created);
 CREATE INDEX IF NOT EXISTS results_by_user ON attempts(uid,finished,id);
+CREATE INDEX IF NOT EXISTS practice_problem_user ON code_submissions(problem,uid,created,id);
 CREATE INDEX IF NOT EXISTS practice_by_user ON code_submissions(uid,created,id);
 CREATE INDEX IF NOT EXISTS attempts_owner ON attempts(uid,started);
 CREATE INDEX IF NOT EXISTS semesters_owner ON semesters(uid,created);

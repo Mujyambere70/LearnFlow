@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}{{t('Course checks')}}{% endblock %}
+{% block body %}
+<h1>{{t('Course checks')}}</h1>
+<div class="between"><a href="/builder/{{course.id}}" dir="auto" translate="no">{{course.title}}</a>
+<a href="/builder/{{course.id}}/checks.csv" download>{{t('Export CSV')}}</a></div>
+{% if needs_check %}<p role="alert">{{t('Add a server-checked quiz for certificate eligibility.')}}</p>{% endif %}
+<p>{{t('These checks cover file structure and lesson links. Review video and caption quality separately.')}}</p>
+<section class="panel row">
+<strong>{{t('Lessons')}} · {{lessons|length}}</strong>
+<span>{{t('Lesson video')}} · {{lessons|selectattr('film')|list|length}}</span>
+<span>{{t('Timed captions')}} · {{lessons|selectattr('timed')|list|length}}</span>
+<span>{{t('Questions')}} · {{lessons|sum(attribute='total')}}</span>
+<span>{{t('Python tests')}} · {{lessons|sum(attribute='cases')}}</span>
+</section>
+<div class="cards">{% for row in lessons %}
+<article class="panel"><small translate="no" dir="auto">{{row.unit}}</small>
+<h2><a href="/builder/{{course.id}}#lesson-{{row.id}}" dir="auto" translate="no">{{row.title}}</a></h2>
+<p>{{t('Final exam' if row.final else 'Theory quiz')}} · {{row.total}}{% if row.cases %} · {{t('Python tests')}} · {{row.cases}}{% endif %}</p>
+{% for flag in row.issues %}<p>{{t(flag)}}</p>{% endfor %}
+<a href="/lesson/{{row.id}}">{{t('Preview')}}</a></article>
+{% else %}<p>{{t('No records')}}</p>{% endfor %}</div>
+{% endblock %}

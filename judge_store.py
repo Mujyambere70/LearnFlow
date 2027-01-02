@@ -77,9 +77,13 @@ class JudgeMixin:
         if other and not base:
             raise Invalid()
         with self.tx() as t:
-            attempts = t.all("""SELECT id,created,passed,total,elapsed FROM code_submissions
-                WHERE uid=? AND problem=? ORDER BY created DESC,id DESC LIMIT 21 OFFSET ?""",
+            attempts = t.all("""SELECT s.id,s.created,s.passed,s.total,s.elapsed,c.revision,c.outcomes
+                FROM code_submissions s LEFT JOIN submission_checks c ON c.submission=s.id
+                WHERE s.uid=? AND s.problem=? ORDER BY s.created DESC,s.id DESC LIMIT 21 OFFSET ?""",
                 (uid, slug, page*20))
+            for attempt in attempts:
+                attempt["failed"] = [i for i, result in enumerate(attempt.pop("outcomes") or "", 1)
+                                     if result == "0"]
             selected = []
             for sid in (base, other):
                 if not sid:
@@ -165,6 +169,9 @@ class JudgeMixin:
                 ):
                     return dict(saved=True)
                 raise Invalid()
+            # Keep the original test positions. Neither student output nor inputs are needed.
+            t.run("INSERT INTO submission_checks VALUES(?,?,?)",
+                  (ticket[4], p["revision"], "".join("1" if ok else "0" for ok in passed)))
             xp = 0
             if all(passed) and self.reward(t, uid, "solve:" + p["slug"], p["xp"]):
                 xp = p["xp"]
@@ -231,12 +238,17 @@ class JudgeMixin:
             raise PermissionError()
         with self.tx() as t:
             return t.all(
-                """SELECT c.title,u.name,MAX(s.passed) AS score
+                """WITH ranked AS (
+                    SELECT uid,passed,total,ROW_NUMBER() OVER (PARTITION BY uid ORDER BY
+                        1.0*passed/NULLIF(total,0) DESC,created DESC,id DESC) AS seq
+                    FROM code_submissions WHERE problem=? AND total>0
+                )
+                SELECT DISTINCT c.id,c.title,u.id AS learner,u.name,s.passed AS score,s.total
                 FROM courses c JOIN modules m ON m.cid=c.id JOIN lessons l ON l.mid=m.id
                 JOIN enrollments e ON e.cid=c.id JOIN users u ON e.uid=u.id
-                LEFT JOIN code_submissions s ON s.uid=u.id AND s.problem=?
+                LEFT JOIN ranked s ON s.uid=u.id AND s.seq=1
                 WHERE l.lab=? AND (c.owner=? OR ?=1)
-                GROUP BY c.id,c.title,u.id,u.name ORDER BY c.title,u.name""",
+                ORDER BY c.title,u.name,c.id,learner""",
                 (slug, "code:" + slug, user["id"], int(user["role"] == "owner")),
             )
 

@@ -1,5 +1,6 @@
 import os
 import secrets
+import re
 import hmac
 from pathlib import Path
 from functools import wraps
@@ -7,6 +8,7 @@ from flask import Flask, render_template, request, redirect, g, session, abort
 from markdown_it import MarkdownIt
 from werkzeug.exceptions import HTTPException
 import pyotp
+import course_tools
 import ecosystem_views
 import learning_record
 import flow_views
@@ -161,7 +163,7 @@ def create_app(config=None):
             web=g.web,
             problems=(
                 s.problems()
-                if request.endpoint in ("home", "lesson", "builder")
+                if request.endpoint == "builder" or (request.endpoint == "home" and request.args.get("q", "").strip())
                 else {}
             ),
             csp_nonce=g.get("nonce"),
@@ -387,7 +389,15 @@ def create_app(config=None):
         if request.form.get("lang") in g.site["languages"].split(","):
             session["lang"] = request.form["lang"]
         page = request.form.get("return_to")
-        if page in ("/login", "/register", "/login/activate", "/login/help", "/login/code", "/auth/finish", "/connections"):
+        if page in ("/login", "/register", "/login/activate", "/login/help", "/login/code", "/auth/finish", "/connections") or re.fullmatch(
+                r"/(?:learning|results|planner|analytics|paths|notifications|profile|achievements|portfolio|cohorts|admin"
+                r"|study(?:/(?:notes|practice|cards|writing|gpa|revision/[a-f0-9]{32}))?"
+                r"|builder(?:/[a-f0-9]{32}(?:/checks)?)?|lesson/[a-f0-9]{32}"
+                r"|course/[a-f0-9]{32}(?:/results)?|code(?:/(?!runtime$)[a-z][a-z0-9-]{0,47})?)", page or ""):
+            if page.startswith("/study/revision/"):
+                index = request.form.get("page", 0, type=int)
+                if 0 < index <= 100000:
+                    return redirect(f"{page}?page={index}")
             return redirect(page)
         return redirect("/")
 
@@ -457,6 +467,7 @@ def create_app(config=None):
     flow_views.setup(app, s, require)
     judge_views.setup(app, s, require)
     study_views.setup(app, s, require)
+    course_tools.setup(app, s, require)
     lms_views.setup(app, s, require)
     admin_views.setup(app, s, require)
     sso.setup(app, s, signin)

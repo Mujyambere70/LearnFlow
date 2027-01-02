@@ -58,7 +58,42 @@ def check(folder):
             p.goto(base + "/course/" + course)
             with p.expect_navigation():
                 p.get_by_role("button", name="Enroll", exact=True).click()
+            with p.expect_navigation():
+                p.locator('a[href="/study/revision/'+course+'"]').click()
+            for lang in ("ru", "fr", "es", "ar", "zh", "en"):
+                p.select_option(".locale select", lang)
+                with p.expect_navigation():
+                    p.click(".locale button")
+                expect(p.locator("html")).to_have_attribute("lang", lang)
+                assert p.url.endswith("/study/revision/"+course)
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            p.select_option("main [name=answer0]", "option B")
+            with p.expect_navigation():
+                p.locator("main form button").click()
+            expect(p.locator("#study-result")).to_be_focused()
+            expect(p.locator("#study-result")).to_contain_text("0 / 1")
+            p.select_option("main [name=answer0]", "option A")
+            with p.expect_navigation():
+                p.locator("main form button").click()
+            expect(p.locator("#study-result")).to_contain_text("1 / 1")
+            with app.store.tx() as t:
+                assert not t.one("SELECT 1 FROM completions WHERE uid=?", (uid,))
+            print("Six languages and an uncredited retry at 390px.")
+            p.goto(base + "/code/howler")
+            source = "def solve(text):\n    return text.upper()"
+            p.fill("#source", source)
+            with p.expect_download() as downloaded:
+                p.click("#download-python")
+            assert downloaded.value.suggested_filename == "howler.py"
+            assert downloaded.value.path().read_text() == source
+            print("Downloaded an unsent Python draft.")
             p.goto(base + "/lesson/" + lesson["id"] + "#assessment")
+            p.click("#reading")
+            expect(p.locator("#reading")).to_have_attribute("aria-pressed", "true")
+            expect(p.locator("#reading-time")).not_to_be_empty()
+            p.evaluate("window.dispatchEvent(new Event('blur'))")
+            expect(p.locator("#reading")).to_have_attribute("aria-pressed", "false")
+            expect(p.locator("#reading-time")).to_be_empty()
             p.fill("#written-answer", lesson["answer"])
             p.select_option("#choice1", "option B")
             p.locator("[data-quiz-draft] [data-keep]").click()

@@ -19,7 +19,8 @@
 {% if historical %}<p>{{t('Saved submission')}} · {{latest.created|utc}} · {{latest.passed}} / {{latest.total}}</p>
 <p>{{t('You can edit this copy. Running it uses the current tests.')}}</p>
 <div class="row"><a href="/results?tab=code">{{t('Results')}}</a><a href="/code/{{p.slug}}">{{t('Last result')}}</a></div>{% endif %}
-<div class="between"><label for="source">Python · solve()</label><small>Pyodide · 5 s</small></div>
+<div class="between"><label for="source">Python · solve()</label><small>Pyodide · 5 s</small>
+<button type="button" class="quiet" id="download-python">{{t('Download code')}} (.py)</button></div>
 <div class="editor" dir="ltr"><pre id="lines" aria-hidden="true"></pre><textarea translate="no" id="source" wrap="off" spellcheck="false" maxlength="8000" autocapitalize="off" autocomplete="off" aria-describedby="keys">{{latest.source if latest else p.starter}}</textarea></div>
 <small id="keys">{{t('Tab indents. Escape then Tab leaves the editor.')}}</small>
 <div class="row" id="draft-tools" hidden data-error="{{t('Check failed. Try again.')}}" data-discard="{{t('Discard this change?')}}">
@@ -33,7 +34,7 @@
  data-login="{{t('Sign in again to submit.')}}" data-unsaved="{{t('Save unconfirmed. Check Results before retrying.')}}">
 <h3 id="practice-heading">{{t('Results')}}</h3>
 <strong id="practice-score" role="status"></strong>
-<p id="practice-message"></p>
+<p id="practice-message" role="status"></p>
 <div class="row"><a href="#console">{{t('Test output')}}</a>
 <a href="#source">{{t('Review code')}}</a>
 {% if user.role=='student' %}<a href="/results?tab=code">{{t('Results')}} · PyJudge</a>

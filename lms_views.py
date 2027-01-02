@@ -162,11 +162,10 @@ def setup(app, s, require):
             feedback = cid
             if feedback and receipt.get("id"):
                 feedback["id"] = receipt["id"]
-        PROBLEMS = s.problems()
         details = s.lesson(g.user, lid)
         lab = details["l"]["lab"]
-        if lab.startswith("code:") and lab[5:] in PROBLEMS:
-            details.update(p=PROBLEMS[lab[5:]], **s.code_profile(g.user["id"], lab[5:]))
+        if lab.startswith("code:") and (problem := s.problems().get(lab[5:])):
+            details.update(p=problem, **s.code_profile(g.user["id"], lab[5:]))
         status = 400 if feedback and not details["quiz"]["options"] else 200
         if feedback and feedback.get("changed"):
             status = 409

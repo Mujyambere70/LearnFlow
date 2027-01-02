@@ -8,7 +8,7 @@
 {{ search() }}</div><img src="{{web.media.hero or '/static/books.svg'}}" alt=""></section>
 {% for c in courses if c.started and c.done<c.total %}{% if loop.first %}<section class="panel row"><strong translate="no">{{ c.title }}</strong>{{ progress(c.done,c.total) }}<a class="btn" href="/lesson/{{ c.resume_id }}">{{ t('Resume lesson') }}</a></section>{% endif %}{% endfor %}
 {% else %}<h1>{{ t('Search') }}</h1>{{ search(q) }}<p><a href="/">{{ t('All courses') }}</a></p>{% endif %}
-<div class="between"><h2>{{ t('Explore courses') }}</h2><span class="count">{{ courses|length }}</span></div>
+<div class="between"><h2 id="catalog">{{ t('Explore courses') }}</h2><span class="count">{{ courses|length }}</span></div>
 <div class="cards">
 {% for c in courses %}
 <a class="card" href="/course/{{ c.id }}">

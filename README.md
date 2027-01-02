@@ -604,3 +604,23 @@ There is one pending request per eligible active member for up to seven days. Th
 While signed out, open [Sign in with a temporary password](https://michel-learnflow.fly.dev/login/activate). Enter the email shown under **Admin > Team** and the latest temporary password supplied privately by the Owner. Enter a different password of at least 12 characters twice. If the account uses an authenticator, enter a fresh code. Choose **Change password and sign in** to open Builder.
 
 A temporary password is valid for 24 hours. An expired password needs a replacement from the Owner. The activation link contains no account details or secrets. Sharing the link alone does not grant access. To use Google or GitHub later, connect it from **Profile > Sign-in methods** after activation.
+
+## Course checks, revision and practice history
+
+Open **Builder > Course checks** to see a lesson-by-lesson review and download a CSV. Instructors can check their own courses. Owners and managers with catalog access can check the courses they manage. The review counts theory questions and Python tests, checks for missing video blocks and timed captions, and flags unavailable exercises. A coding course needs a server-checked question or deck for certificate eligibility. The report never exports answer keys or student submissions.
+
+These checks are advisory. A reading can be useful without a video. Play uploaded videos, listen to the sound and review captions in context. The external video flag asks an instructor to open the link manually. The server does not contact outside video hosts during a review.
+
+Students can open **My courses** from the navigation bar. Previous and Next follow the syllabus. Moving between lessons gives no credit. **Track reading for 5 minutes** counts quiet reading while the lesson has focus. It stops on tab changes, window blur, leaving the page or after five minutes. Activity, video playback and reading share one record per student per UTC minute. This is an estimate of participation. It cannot measure attention.
+
+Open **Multiple-choice practice** from an enrolled course or **StudyMate > Practice**. Work through ten questions at a time, see each result and revisit the linked lesson. The server checks the current answers. Changed questions require a fresh attempt. Practice excludes final exams, awards no XP and cannot complete lessons. The original short-answer practice is still available.
+
+**PyJudge > Submission history** shows the failed test numbers for new attempts. Earlier attempts retain their saved totals. Course instructors see the best percentage with the test count from that same submission. The editor can download the current text as a Python file without submitting it. Keep this file private on shared devices.
+
+Practice tests run on the learner's device. The stored test outcomes are browser reports. Only use them as practice feedback. A certificate records the course requirements met in LearnFlow. It cannot establish independent authorship.
+
+### Verification before a release
+
+- Run the unit suite on both databases. Run tools/learning_check.py to check mobile practice, keyboard focus, reading controls and a draft download. The release workflow checks both new pages with axe, including the manager's catalog permissions.
+- Use an isolated copy for tools/load_check.py. This sample measures the application and database on the test host. It cannot predict public traffic, network latency or simultaneous video streaming.
+- For human review, use one student and one instructor on test accounts. Follow a lesson with TalkBack or VoiceOver, change the language, submit an incorrect answer and return to the lesson. Check that the selected answer, result and navigation are announced clearly. Record the device, browser, language and any missed announcements. Check the same flow on a low-memory phone before claiming device support.

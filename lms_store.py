@@ -408,6 +408,7 @@ class LmsMixin:
                 c=c,
                 modules=modules,
                 lessons=rows,
+                has_choices=any(x.get("has_assessment") and not x.get("final") for x in rows),
                 enrolled=enrolled,
                 can_manage=self.can_manage_course(u, c["owner"]),
                 reviews=reviews,
@@ -550,7 +551,18 @@ class LmsMixin:
             files = t.all("""SELECT kind, CASE WHEN kind='video' AND substr(content,1,7)='blocks:'
                               THEN substr(content,8,32) ELSE '' END AS media_version
                               FROM files WHERE lid=? AND kind NOT LIKE 'part:%'""", (lid,))
+            # Course pages group lessons by module, including pinned items.
+            syllabus = t.all("""SELECT l.id,l.title FROM lessons l JOIN modules m ON m.id=l.mid
+                LEFT JOIN catalog_order mo ON mo.kind='module' AND mo.item=m.id
+                LEFT JOIN catalog_order lo ON lo.kind='lesson' AND lo.item=l.id
+                WHERE m.cid=? ORDER BY COALESCE(mo.featured,0) DESC,m.pos,m.id,
+                COALESCE(lo.featured,0) DESC,l.pos,l.id""", (cid,))
+            index = next((i for i, row in enumerate(syllabus) if row["id"] == lid), None)
+            if index is None:
+                raise Missing()
             return dict(
+                previous_lesson=syllabus[index-1] if index else None,
+                next_lesson=syllabus[index+1] if index+1<len(syllabus) else None,
                 l=l, quiz=quiz,
                 pairs=(
                     self.deck_pairs(t, l["lab"][5:])

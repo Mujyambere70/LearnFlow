@@ -3,6 +3,13 @@
     const ui = $('ide').dataset, editor = $('source'), output = $('console');
     const tests = JSON.parse(ui.tests);
     const buttons = [...document.querySelectorAll('.actions button')];
+    $('download-python')?.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([editor.value], {type:'text/plain;charset=utf-8'}));
+        link.download = ui.slug + '.py';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    });
     let escapeTab = false;
     function lines() {
         $('lines').textContent = editor.value.split('\n').map((_,i)=>i+1).join('\n');

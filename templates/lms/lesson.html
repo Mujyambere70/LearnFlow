@@ -69,6 +69,10 @@
 {{bookmark(clip)}}
 {{reader('en',transcript(clip),'/static/lessons/'+clip+'.vtt')}}
 {% elif l.video %}<a href="{{l.video}}" rel="noopener noreferrer">{{t('Watch video')}}</a>{% endif %}
+{% if enrolled and user.role=='student' %}<div class="row">
+<button type="button" class="quiet" id="reading" hidden aria-pressed="false"
+ data-stop="{{t('Stop')}}">{{t('Track reading for 5 minutes')}}</button>
+<span id="reading-time" role="timer" dir="ltr"></span></div>{% endif %}
 <div class="notes" translate="no">{{l.notes|notes|safe}}</div>
 {% if 'attachment' in media %}<a href="/lesson/{{l.id}}/attachment">{{t('Download attachment')}}</a>{% endif %}
 {% if deck %}
@@ -133,4 +137,9 @@
 <div id="quiz-count" role="status" data-missing="{{t('Unanswered questions')}}" data-saving="{{t('Checking your answers…')}}"></div>
 {% endif %}{{submit('Submit quiz' if has_quiz else 'Complete lesson')}}</form>
 {% if has_quiz %}{% set draft_id='lesson:' ~ l.id %}{% include 'lms/draft.html' %}{% endif %}
-{% endif %}</section>{% endif %}{% endblock %}
+{% endif %}</section>{% endif %}
+<nav class="panel between" aria-label="{{t('Lessons')}}">
+{% if previous_lesson %}<a rel="prev" href="/lesson/{{previous_lesson.id}}">{{t('Previous')}} · <bdi translate="no">{{previous_lesson.title}}</bdi></a>{% endif %}
+<a href="/course/{{c.id}}#{{l.id}}">{{t('Lessons')}}</a>
+{% if next_lesson %}<a rel="next" href="/lesson/{{next_lesson.id}}">{{t('Next')}} · <bdi translate="no">{{next_lesson.title}}</bdi></a>{% endif %}
+</nav>{% endblock %}

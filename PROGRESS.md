@@ -356,3 +356,13 @@ I built a private help queue for the Owner. I used an instructor account to test
 I found a gap between provider sign-in and temporary passwords. A member trying to connect Google before changing the temporary password could not finish the connection. When a verified provider email matches a pending activation, LearnFlow now shows the activation form. No provider is connected at this stage.
 
 I added a direct page for entering the temporary password and setting the new one in one step. I tested it at 390 pixels with an instructor, opened Builder and checked that Team stayed inaccessible. I also tested expired and disabled accounts, a wrong password, a missing second factor and a repeated submission.
+
+## Course review, practice and recovery · 2 January 2027
+
+I found that course practice skipped multiple-choice questions. I added separate ungraded sets and linked each question to the lesson. In a private PostgreSQL copy I loaded the four course packs with their lecture files. All 60 lessons had video blocks and timed captions. I counted 344 graded questions and 224 non-exam choices available for revision. I checked failed and successful submissions, the 11/15 and 12/15 exam boundary, the required written answer and all four certificates. This test supplied simulated browser test outcomes. It did not establish independent execution of learner code.
+
+I corrected the instructor grade calculation. For example, 3/3 now ranks above 6/8 and still displays 3/3 if the exercise changes. New attempts keep their failed test numbers through a content restore. Old submissions keep their original scores. A restore clears pending push verification codes. I also checked revoked portfolio access and cancelled reminders after recovery.
+
+I tested switching among six languages at 390 pixels, a wrong and a correct practice answer, a local Python download and stopping the reading timer on lost focus. I checked the course report and CSV for missing video blocks, missing captions, retired exercises and restricted access. The first translation run loaded the catalogs before the new labels were present. Both translation checks passed with the updated catalogs.
+
+I ran the expanded load sample with eight SQLite students and 16 PostgreSQL students. The PostgreSQL run completed 1,104 timed operations in 27.45 seconds. Median latency was 355.8 ms and the 95th percentile was 697.0 ms. The last of 16 in-app reminders arrived after 4.45 seconds. The application peaked at 106.6 MiB on the shared Linux test host. I compared all 76 tables after a native PostgreSQL restore. These measurements came from synthetic accounts in a disposable database.

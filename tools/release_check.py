@@ -148,6 +148,9 @@ def main(folder):
     with s.tx(True) as t:
         t.run("INSERT INTO code_submissions VALUES(?,?,?,?,?,?,?,?)",
               ("retry-example",uid,"hello","print(1)",1,4,50,1711111111))
+        t.run("INSERT INTO submission_checks VALUES(?,?,?)", ("first-code",1,"1000"))
+        t.run("INSERT INTO files VALUES(?,'assessment','text/plain',?)",
+              (lessons[1]["id"], "What is 2 + 3?|5|4|6"))
         t.run("INSERT INTO review_plans VALUES(?,?,?,?,?)", (uid,"code","hello","2099-01-01","planned"))
     course = "/course/" + cid
     receipt = {}
@@ -194,6 +197,7 @@ def main(folder):
                 "/results?tab=theory&outcome=passed",
                 "/results?tab=study",
                 "/learning",
+                "/study/revision/" + cid,
                 "/submissions",
                 "/study/gpa?term=" + term_id,
                 "/study/deck/" + deck + "/cards",
@@ -250,6 +254,7 @@ def main(folder):
                 "/cohorts/" + rid,
                 "/builder",
                 "/builder/" + cid,
+                "/builder/" + cid + "/checks",
                 "/cohorts/" + rid + "/reviews",
                 "/builder/" + cid + "/progress",
                 "/builder/" + cid + "/progress?view=review",
@@ -265,6 +270,7 @@ def main(folder):
                 "/admin/catalog",
                 "/admin/data",
                 "/builder/" + cid,
+                "/builder/" + cid + "/checks",
             ],
             "admin": [
                 "/admin/deliveries",

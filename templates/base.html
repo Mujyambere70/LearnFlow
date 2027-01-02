@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <style nonce="{{ csp_nonce }}">:root{--accent:{{site.accent}}}</style>
 <script nonce="{{ csp_nonce }}">let preferredTheme;try{preferredTheme=localStorage.theme}catch{}document.documentElement.dataset.theme=preferredTheme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
-<script defer src="/static/app.js"></script>{% block head %}{% endblock %}{% if user %}<script defer src="/static/ecosystem.js" data-csrf="{{g.csrf}}" data-study="{{'yes' if user.role=='student' and request.endpoint in ['lesson','study_tab','workspace','room'] else 'no'}}"></script>{% endif %}</head>
+<script defer src="/static/app.js"></script>{% block head %}{% endblock %}{% if user %}<script defer src="/static/ecosystem.js" data-csrf="{{g.csrf}}" data-study="{{'yes' if user.role=='student' and request.endpoint in ['lesson','study_tab','revision_set','workspace','room'] else 'no'}}"></script>{% endif %}</head>
 <body><a class="skip" href="#main">{{ t('Skip to content') }}</a>
 <header><nav class="wrap row">
 <a class="brand" href="/">{% if web.media.logo %}<img width="34" height="34" alt="" src="{{web.media.logo}}">{% elif site.logo %}<img width="34" height="34" alt="" src="data:image/png;base64,{{ site.logo }}">{% else %}<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="var(--accent)"/><path d="M7 10Q12 10 17 14V27Q12 23 7 23M29 10Q24 10 19 14V27Q24 23 29 23" fill="white"/><circle cx="18" cy="8" r="3" fill="#ffb448"/></svg>{% endif %}{{ site.brand }}</a>
@@ -16,12 +16,13 @@
 {% if user.role in ['instructor','owner'] or user.catalog_access %}<a href="/builder">{{ t('Builder') }}</a>{% endif %}
 {% if user.role in ['owner','manager'] %}<a href="/admin">{{ t('Admin') }}</a>{% endif %}
 <button type="button" class="quiet" id="find" aria-keyshortcuts="Control+k Meta+k" ><span class="visually-hidden">{{ t('Search') }} </span><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg><kbd>Ctrl K</kbd></button>
-<form class="row locale" method="post" action="/language">{{ token() }}{% if request.endpoint in ('auth','login_code','activate_login','login_help','finish_provider','connections') %}<input type="hidden" name="return_to" value="{{request.path}}">{% endif %}<select name="lang" aria-label="{{ t('Language') }}">{% for k in site.languages.split(',') %}<option value="{{k}}" {% if k==g.lang %}selected{% endif %}>{{ langs[k] }}</option>{% endfor %}</select><button class="quiet" aria-label="{{ t('Apply') }}">✓</button></form>
+<form class="row locale" method="post" action="/language">{{ token() }}<input type="hidden" name="return_to" value="{{request.path}}">{% if request.endpoint=='revision_set' and page %}<input type="hidden" name="page" value="{{page}}">{% endif %}<select name="lang" aria-label="{{ t('Language') }}">{% for k in site.languages.split(',') %}<option value="{{k}}" {% if k==g.lang %}selected{% endif %}>{{ langs[k] }}</option>{% endfor %}</select><button class="quiet" aria-label="{{ t('Apply') }}">✓</button></form>
 <button class="quiet" type="button" id="theme" aria-label="{{ t('Dark mode') }}">◐</button>
 {% if user %}<a href="/profile">{{ t('Profile') }}</a><form method="post" action="/logout" data-confirm="{{t('Signing out deletes unsynced changes. Cancel to sync them first.')}}">{{ token() }}<button class="quiet">{{ t('Sign out') }}</button></form>
 {% else %}<a href="/login">{{ t('Sign in') }}</a><a class="btn" href="/register">{{ t('Join free') }}</a>{% endif %}
 </nav>
-{% if user %}<nav class="wrap ecosystem" aria-label="Learning tools">
+{% if user %}<nav class="wrap ecosystem" aria-label="{{t('Learning tools')}}">
+{% if user.role=='student' %}<a href="/learning" {% if request.path=='/learning' %}aria-current="page"{% endif %}>{{t('My courses')}}</a>{% endif %}
 <a href="/results" {% if request.endpoint in ('my_results','course_results') %}aria-current="page"{% endif %}>{{t('Results')}}</a>
 <a href="/paths">{{t('Paths')}}</a><a href="/cohorts">{{t('Cohorts')}}</a>
 {% if user.role=='student' %}<a href="/planner" {% if request.endpoint=='study_planner' %}aria-current="page"{% endif %}>{{t('Study planner')}}</a><a href="/analytics">{{t('Progress')}}</a><a href="/portfolio">{{t('Portfolio')}}</a>{% endif %}

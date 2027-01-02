@@ -25,7 +25,12 @@ def sample(url, readers):
     password = secrets.token_urlsafe(24)
     seed(store, password)
     cid = next(c["id"] for c in store.catalog()[0] if c["tags"] == "Programming")
-    lid = store.detail(cid, None)["lessons"][0]["id"]
+    first, second = store.detail(cid, None)["lessons"]
+    lid = first["id"]
+    with store.tx(True) as tx:
+        # Keep the graded write on the first lesson independent of revision.
+        tx.run("INSERT INTO files VALUES(?,'assessment','text/plain',?)",
+               (second["id"], "Warm up|a|b|c"))
     teacher = store.current(store.authenticate("instructor@learnflow.demo", password))["id"]
     room = store.enter(teacher, dict(action="create", title="Load rehearsal"))
     invite = store.room_action(teacher, room, dict(action="issue"))
@@ -71,9 +76,11 @@ def sample(url, readers):
             session["csrf"] = csrf = secrets.token_hex(32)
         for url in ("/", "/study/notes/library", client.history_url, "/results/review", client.public_page, "/analytics", "/paths", "/notifications", "/lesson/"+lid,
                     "/planner?page=1", "/planner?view=overdue&page=1", "/planner?day="+today,
-                    "/study/practice", "/results", "/course/"+cid+"/results", "/code/howler") * 4:
+                    "/study/practice", "/study/revision/"+cid, "/results", "/course/"+cid+"/results", "/code/howler") * 4:
             start = perf_counter()
             result = client.get(url)
+            if url.startswith("/study/revision/") and "Warm up" not in result.text:
+                raise RuntimeError("Missing practice questions")
             if url == client.history_url:
                 if client.past not in result.text or result.text.count("past-version-") != 1:
                     raise RuntimeError("Incorrect note history")

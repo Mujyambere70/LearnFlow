@@ -180,6 +180,7 @@ class AdminMixin:
             t.log(actor, "backup")
             data = {name: t.all(self.table_sql(name)) for name in TABLES if name != "files"}
             data["files"] = []
+            data["submission_checks"] = t.all("SELECT * FROM submission_checks")
             data["lesson_checks"] = t.all("SELECT * FROM lesson_checks")
             if t.one("SELECT 1 FROM files WHERE kind LIKE 'part:%'"):
                 parts = t.one("SELECT count(*) AS total FROM files")["total"]
@@ -196,7 +197,8 @@ class AdminMixin:
         try:
             data = media_archive.unpack(blob, self.fernet)
             checks = data.pop("lesson_checks", [])
-            if not isinstance(checks, list):
+            results = data.pop("submission_checks", [])
+            if not isinstance(checks, list) or not isinstance(results, list):
                 raise Invalid()
             if set(data) == set(BASE_TABLES):
                 data.update({name: [] for name in STUDY_TABLES})
@@ -261,11 +263,15 @@ class AdminMixin:
             # No open Builder form, including an initial edit, predates this restore safely.
             for course in data["courses"]:
                 mark_course_edit(t, course["id"])
+            for result in results:
+                t.run("INSERT INTO submission_checks(submission,revision,outcomes) VALUES(?,?,?)",
+                      (result["submission"], result["revision"], result["outcomes"]))
             # Deleting completions cascades to checks. Restore recorded evidence only.
             for check in checks:
                 t.run("INSERT INTO lesson_checks(uid,lid,method,checked_at) VALUES(?,?,?,?)",
                       (check["uid"], check["lid"], check["method"], check["checked_at"]))
             t.run("DELETE FROM telegram_challenges")
+            t.run("DELETE FROM push_checks WHERE confirmed=0")
             t.run("""UPDATE outbox SET state='cancelled',lease=NULL
                      WHERE state IN ('pending','sending')""")
             t.log(actor, "restore")

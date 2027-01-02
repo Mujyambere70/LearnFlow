@@ -245,7 +245,10 @@ class StudyMixin:
     def study_courses(self, uid):
         with self.tx() as t:
             return t.all(
-                """SELECT c.id,c.title, (
+                """SELECT c.id,c.title, EXISTS(
+     SELECT 1 FROM modules m JOIN lessons l ON l.mid=m.id JOIN files f ON f.lid=l.id
+     WHERE m.cid=c.id AND l.question<>'' AND f.kind='assessment' AND f.content NOT LIKE '!final%'
+     ) AS has_choices, (
      SELECT count(*) FROM modules m JOIN lessons l ON l.mid=m.id
      WHERE m.cid=c.id AND l.question<>'' AND NOT EXISTS
      (SELECT 1 FROM files f WHERE f.lid=l.id AND f.kind='assessment' AND f.content LIKE '!final%')) AS has_quiz FROM courses c LEFT JOIN enrollments e ON c.id=e.cid AND e.uid=?
@@ -585,10 +588,10 @@ class StudyMixin:
     def open_practice(self, uid):
         # Only show active, untimed work. Recheck access again when it opens.
         with self.tx() as t:
-            rows = t.all("""SELECT a.id,a.mode,a.started FROM attempts a
+            rows = t.run("""SELECT a.id,a.mode,a.started FROM attempts a
                 WHERE a.uid=? AND a.finished IS NULL AND a.started>=?
                 AND (a.mode='topic' OR a.mode LIKE 'topic:%' OR a.mode LIKE 'course:%' OR a.mode LIKE 'deck:%')
-                ORDER BY a.started DESC,a.id DESC LIMIT 5""", (uid, now()-86400))
+                ORDER BY a.started DESC,a.id DESC""", (uid, now()-86400))
             available = []
             for row in rows:
                 try:
@@ -596,8 +599,9 @@ class StudyMixin:
                 except (Missing, PermissionError):
                     continue
                 if quiz["questions"]:
-                    row["prompt"] = quiz["questions"][0][:80]
-                    available.append(row)
+                    available.append(dict(row, prompt=quiz["questions"][0][:80]))
+                    if len(available) == 5:
+                        break
             return available
 
     def add_question(self, uid, data):
@@ -754,6 +758,8 @@ class StudyMixin:
             elapsed = now() - a["started"]
             if a["finished"] is None and elapsed > 86400:
                 raise Missing()
+            if a["finished"] is not None and a["finished"] < now()-86400:
+                items = []
             if items and (mode == "course" or mode.startswith(("course:", "deck:", "topic:"))):
                 try:
                     current = self.attempt_material(t, uid, mode, items)

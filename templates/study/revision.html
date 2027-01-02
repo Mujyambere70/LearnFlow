@@ -1,0 +1,27 @@
+{% extends 'study/hub.html' %}
+{% block tool %}
+<section class="panel narrow">
+<h2>{{t('Multiple-choice practice')}}</h2>
+<a translate="no" dir="auto" href="/course/{{course.id}}">{{course.title}}</a>
+<p>{{t('Practice only. Exams are excluded and scores do not change course progress.')}}</p>
+{% if changed %}<p role="alert">{{t('This quiz changed. Review the new questions. No score was recorded.')}}</p>{% endif %}
+{% if score is not none %}<h3 id="study-result" tabindex="-1">{{t('Score')}} · {{score}} / {{questions|length}}</h3>{% endif %}
+{% if questions %}
+<form method="post">{{token()}}<input type="hidden" name="revision" value="{{revision}}">
+{% for entry in questions %}
+<div class="milestone">
+<a href="/lesson/{{entry.lid}}" translate="no" dir="auto">{{entry.title}}</a>
+<label>{{page*10+loop.index}}. <bdi translate="no">{{entry.prompt}}</bdi>
+{% if entry.passed is not none %}<strong>{{t('Correct' if entry.passed else 'Try again')}}</strong>{% endif %}
+<select name="answer{{loop.index0}}" required dir="auto" translate="no"><option value="">…</option>
+{% for option in entry.options %}<option {% if entry.chosen==option %}selected{% endif %} value="{{option}}">{{option}}</option>{% endfor %}
+</select></label></div>
+{% endfor %}
+{{submit('Try again' if score is not none else 'Finish')}}
+</form>
+{% else %}<p>{{t('No records')}}</p>{% endif %}
+<div class="row">{% if page %}<a href="?page={{page-1}}">{{t('Previous')}}</a>{% endif %}
+{% if more %}<a href="?page={{page+1}}">{{t('Next')}}</a>{% endif %}
+<a href="/study/practice">{{t('Practice')}}</a></div>
+</section>
+{% endblock %}

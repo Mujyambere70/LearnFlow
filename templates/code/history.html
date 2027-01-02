@@ -26,6 +26,8 @@
 <article class="panel">
 <div class="between"><strong>{{result(row)}}</strong>
 <span class="badge">{{t('Passed' if row.passed==row.total else 'Needs review')}}</span></div>
+{% if row.failed %}<p>{{t('Failed tests')}} · <bdi dir="ltr">{{row.failed|join(', ')}}</bdi>
+{% if row.revision!=p.revision or row.total!=p.tests|length %} · {{t('Earlier test version')}}{% endif %}</p>{% endif %}
 <div class="row">
 <a href="{{url_for('workspace',slug=p.slug,submission=row.id)}}#ide">{{t('Open this submission')}}</a>
 {% if not base %}<a href="{{url_for('history',slug=p.slug,base=row.id,page=page)}}#compare">{{t('Compare code')}} · A</a>

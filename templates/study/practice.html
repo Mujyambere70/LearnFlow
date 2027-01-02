@@ -52,6 +52,10 @@
 <p><a href="/results?tab=study">{{t('Results')}} · StudyMate</a></p><div class="split">
 <section class="panel"><h2>{{t('Quizzes')}}</h2>
 {% if courses %}{{sets(courses,'course')}}{% endif %}
+{% if user.role=='student' and courses|selectattr('has_choices')|list %}
+<details class="panel"><summary>{{t('Multiple-choice practice')}}</summary>
+{% for c in courses if c.has_choices %}<p><a href="/study/revision/{{c.id}}" dir="auto" translate="no">{{c.title}}</a></p>{% endfor %}
+</details>{% endif %}
 {% if topics %}{{sets(topics,'topic')}}{% endif %}
 {% if unfinished %}
 <details><summary>{{t('Recent unfinished quizzes')}}</summary>
