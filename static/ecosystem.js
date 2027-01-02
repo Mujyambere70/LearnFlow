@@ -30,7 +30,8 @@
         } catch { results.textContent=results.dataset.error; }
         finally {clearTimeout(timer); form.querySelector('button').disabled=false;}
     };
-    if(script.study==='yes'){
+    // The notebook runs OCR and dictation locally. No activity requests from this editor.
+    if(script.study==='yes' && !document.getElementById('scan-language')){
         let active=0, lastMinute=-1, readingUntil=0;
         const reading = document.querySelector('#reading');
         if (reading) {
